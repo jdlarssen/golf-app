@@ -1949,6 +1949,7 @@
       "db_users": "Failed to read players from the database. Please try again.",
       "db_tee": "Failed to read the tee box from the database. Please try again.",
       "db_players": "Failed to save the players. Please try again in a moment.",
+      "already_created": "The round was already created, with what you entered the first time. You can find it in the Clubhouse. Press again only if you want another round.",
       "cup_roster_locked": "The round belongs to a cup. You swap players where you manage the cup, before the round starts.",
       "bundle_host_locked": "Other matches in the cup use the strokes from this round, so you can't change the time, course, tee or players here alone. Until the cup starts, change the time, course and tee in the cup setup. Once the cup has started, you can set the start time of the round, and all the matches follow.",
       "finished_cup_time": "The cup is finished, so the start time of the round can't be changed.",

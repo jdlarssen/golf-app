@@ -31,6 +31,9 @@ import { guestOnlyRoster } from '@/lib/games/guestOnlyRoster';
 import { stampNewGameModeConfig } from '@/lib/games/modeConfigEdit';
 import { parseInviteEmailList } from '@/lib/games/inviteEmail';
 import { sendPublishInvites } from '@/lib/games/sendPublishInvites';
+import { earlierRound } from '@/lib/games/earlierRound';
+import { isUuid } from '@/lib/url/isUuid';
+import type { Database } from '@/lib/database.types';
 import { textGuardError, type TextGuardError } from '@/lib/moderation/textGuardError';
 // Course handicap is no longer frozen at create-time: the new flow has the
 // admin press "Start runden nå" (D5) to flip 'scheduled' → 'active' and
@@ -53,6 +56,8 @@ export type CreateGameErrorCode =
   | 'bad_side_ctp_holes'
   | 'db_game'
   | 'db_players'
+  // An earlier try made the round, and it says something else than the form.
+  | 'already_created'
   // #3019: the word filter or the 120-character cap on the name (0259).
   | TextGuardError;
 
@@ -77,6 +82,13 @@ export async function createAndPublishGame(
   return createGameInternal(formData, 'publish');
 }
 
+/**
+ * `id` in the form is the same for every try from one wizard, and becomes the id of
+ * the round. A second press, or a try after a lost answer, finds the round from the
+ * first (`earlierRound`): it gets what the first try did not get to, and nobody is
+ * told twice. A round that has started is left as it is, and so is one that says
+ * something else than the form.
+ */
 async function createGameInternal(
   formData: FormData,
   mode: 'draft' | 'publish',
@@ -295,79 +307,83 @@ async function createGameInternal(
     courseTeeIds = new Set((tees ?? []).map((t) => t.id));
   }
 
-  const { data: game, error: gameError } = await supabase
+  const fields: Database['public']['Tables']['games']['Insert'] = {
+    name: payload.name,
+    course_id: payload.course_id,
+    tee_box_id: payload.tee_box_id,
+    hcp_allowance_pct: payload.hcp_allowance_pct,
+    require_peer_approval: payload.require_peer_approval,
+    score_visibility: payload.score_visibility,
+    // game_mode + mode_config persisterer modus-valget fra form-en. Payload-
+    // builderen defaultes til best_ball før fase 4-UI lander, så
+    // dagens admin-flyt produserer samme rad som før migrering 0030.
+    game_mode: payload.game_mode,
+    // #2253/#2625: a new game is stamped with the rules it is created under
+    // (solo and team strokeplay rank on net to par). At creation, or when a
+    // draft switches format (`editedModeConfig`); never on another edit.
+    mode_config: stampNewGameModeConfig(payload.mode_config),
+    registration_mode: payload.registration_mode,
+    registration_type: payload.registration_type,
+    // #369: kun satt til true når registration_mode = 'manual_approval' +
+    // checkbox er avhuket — gamePayload.ts force-false ellers.
+    let_friends_skip_gate: payload.let_friends_skip_gate,
+    // #2482: «Plasser og frist» — the organiser's cap, deadline and list.
+    registration_cap: payload.registration_cap,
+    signup_deadline: payload.signup_deadline,
+    waitlist_enabled: payload.waitlist_enabled,
+    // #1049: startkontingent + betalingsmåte. entry_fee_kr = 0 (default) betyr
+    // ingen kontingent; payment_link er null når det ikke er noe beløp.
+    entry_fee_kr: payload.entry_fee_kr,
+    payment_link: payload.payment_link,
+    // #1051: premiebord (jsonb). Tomt array = ingen premier (feature av).
+    prizes,
+    side_tournament_enabled: sideEnabled,
+    side_ld_count: sideLdCount,
+    side_ctp_count: sideCtpCount,
+    // #2283: the hole per slot; null when the toggle is off or no slot has
+    // one. The generated type says number[], the column also holds a null
+    // element for a slot without a hole (`games_side_holes_valid`).
+    side_ld_holes: sideLdHoles as number[] | null,
+    side_ctp_holes: sideCtpHoles as number[] | null,
+    // v1.2.0: parser garanterer tomt array hvis `enabled === false`, så denne
+    // raden trygt persisteres uavhengig av master-toggle-staten.
+    side_disabled_categories: sideDisabledCategories,
+    // Publishing puts the game in 'scheduled' state — visible to players,
+    // but not yet active. The admin separately presses "Start runden nå"
+    // (D5) to flip status to 'active' and freeze handicaps.
+    status: mode === 'publish' ? 'scheduled' : 'draft',
+    scheduled_tee_off_at: scheduledTeeOffAt,
+    // #3099: the zone the organiser's clock was in; set once, never edited.
+    timezone,
+    // #2258: «Shotgun-start» by the tee-off time; first_tee otherwise.
+    start_type: payload.start_type,
+    // #3198: «Hull», all three columns.
+    ...holeColumns(payload.hole_range),
+    // #2460: false unless the round may repeat (repeatAllowed above).
+    repeat_weekly: payload.repeat_weekly,
+    // #2450: «Minn gjengen på runden», on unless the organiser turned it off.
+    evening_reminder: payload.evening_reminder,
+    // #2451: the minutes between the flights; null for a cup match or a
+    // format that goes out as one group (teeIntervalAllowed above).
+    tee_interval_minutes: payload.tee_interval_minutes,
+    // #2479: the named teams with players; {} when no team has a name.
+    team_names: payload.team_names,
+    created_by: userId,
+    started_at: null,
+    group_id: groupId,
+    tournament_id: tournamentId,
+    tournament_match_label: tournamentMatchLabel,
+  };
+  const formId = String(formData.get('id') ?? '');
+  const id = isUuid(formId) ? formId : undefined;
+  const { data: made, error: gameError } = await supabase
     .from('games')
-    .insert({
-      name: payload.name,
-      course_id: payload.course_id,
-      tee_box_id: payload.tee_box_id,
-      hcp_allowance_pct: payload.hcp_allowance_pct,
-      require_peer_approval: payload.require_peer_approval,
-      score_visibility: payload.score_visibility,
-      // game_mode + mode_config persisterer modus-valget fra form-en. Payload-
-      // builderen defaultes til best_ball før fase 4-UI lander, så
-      // dagens admin-flyt produserer samme rad som før migrering 0030.
-      game_mode: payload.game_mode,
-      // #2253/#2625: a new game is stamped with the rules it is created under
-      // (solo and team strokeplay rank on net to par). At creation, or when a
-      // draft switches format (`editedModeConfig`); never on another edit.
-      mode_config: stampNewGameModeConfig(payload.mode_config),
-      registration_mode: payload.registration_mode,
-      registration_type: payload.registration_type,
-      // #369: kun satt til true når registration_mode = 'manual_approval' +
-      // checkbox er avhuket — gamePayload.ts force-false ellers.
-      let_friends_skip_gate: payload.let_friends_skip_gate,
-      // #2482: «Plasser og frist» — the organiser's cap, deadline and list.
-      registration_cap: payload.registration_cap,
-      signup_deadline: payload.signup_deadline,
-      waitlist_enabled: payload.waitlist_enabled,
-      // #1049: startkontingent + betalingsmåte. entry_fee_kr = 0 (default) betyr
-      // ingen kontingent; payment_link er null når det ikke er noe beløp.
-      entry_fee_kr: payload.entry_fee_kr,
-      payment_link: payload.payment_link,
-      // #1051: premiebord (jsonb). Tomt array = ingen premier (feature av).
-      prizes,
-      side_tournament_enabled: sideEnabled,
-      side_ld_count: sideLdCount,
-      side_ctp_count: sideCtpCount,
-      // #2283: the hole per slot; null when the toggle is off or no slot has
-      // one. The generated type says number[], the column also holds a null
-      // element for a slot without a hole (`games_side_holes_valid`).
-      side_ld_holes: sideLdHoles as number[] | null,
-      side_ctp_holes: sideCtpHoles as number[] | null,
-      // v1.2.0: parser garanterer tomt array hvis `enabled === false`, så denne
-      // raden trygt persisteres uavhengig av master-toggle-staten.
-      side_disabled_categories: sideDisabledCategories,
-      // Publishing puts the game in 'scheduled' state — visible to players,
-      // but not yet active. The admin separately presses "Start runden nå"
-      // (D5) to flip status to 'active' and freeze handicaps.
-      status: mode === 'publish' ? 'scheduled' : 'draft',
-      scheduled_tee_off_at: scheduledTeeOffAt,
-      // #3099: the zone the organiser's clock was in; set once, never edited.
-      timezone,
-      // #2258: «Shotgun-start» by the tee-off time; first_tee otherwise.
-      start_type: payload.start_type,
-      // #3198: «Hull», all three columns.
-      ...holeColumns(payload.hole_range),
-      // #2460: false unless the round may repeat (repeatAllowed above).
-      repeat_weekly: payload.repeat_weekly,
-      // #2450: «Minn gjengen på runden», on unless the organiser turned it off.
-      evening_reminder: payload.evening_reminder,
-      // #2451: the minutes between the flights; null for a cup match or a
-      // format that goes out as one group (teeIntervalAllowed above).
-      tee_interval_minutes: payload.tee_interval_minutes,
-      // #2479: the named teams with players; {} when no team has a name.
-      team_names: payload.team_names,
-      created_by: userId,
-      started_at: null,
-      group_id: groupId,
-      tournament_id: tournamentId,
-      tournament_match_label: tournamentMatchLabel,
-    })
+    .insert({ ...(id ? { id } : {}), ...fields })
     .select('id')
     .single();
+  const game = made ?? (id && gameError?.code === '23505' ? { id } : null);
 
-  if (gameError || !game) {
+  if (!game) {
     const guard = textGuardError(gameError);
     if (guard) return { error: guard };
     console.error('[createGameInternal] game insert failed', gameError);
@@ -406,20 +422,48 @@ async function createGameInternal(
   });
   const regularRows = rows.filter((r) => !guestIds.has(r.user_id));
   const guestRows = rows.filter((r) => guestIds.has(r.user_id));
-  // Tom regularRows-insert beholdes (PostgREST no-op) så flyten er identisk
-  // med før-#1009 når ingen gjester finnes.
-  let { error: gpError } = await supabase.from('game_players').insert(regularRows);
-  if (!gpError && guestRows.length > 0) {
-    const res = await getAdminClient().from('game_players').insert(guestRows);
-    gpError = res.error;
+  // The addresses go out at publish, and only without a cup link (the wizard has no
+  // e-mail card there).
+  const emails =
+    mode === 'publish' && !tournamentId ? parseInviteEmailList(formData.getAll('invite_email')) : [];
+  let missing = { regular: regularRows, guests: guestRows };
+  let started = false;
+  if (!made) {
+    const earlier = await earlierRound({
+      id: game.id,
+      userId,
+      fields,
+      ...missing,
+      teeOffNow: formData.get('tee_off_now') === '1',
+      othersMayJoin: emails.length > 0 || payload.registration_mode !== 'invite_only',
+    });
+    if (earlier.kind === 'unusable') return { error: 'db_game' };
+    if (earlier.kind === 'differs') return { error: 'already_created' };
+    started = earlier.kind === 'started';
+    missing = earlier.kind === 'same' ? earlier : { regular: [], guests: [] };
   }
-  if (gpError) {
+
+  // Each insert is all or nothing, so a player who is there already means that
+  // another try of the same round wrote them all.
+  const failed = (error: { code?: string } | null) => error && !(id && error.code === '23505');
+  // Tom regularRows-insert beholdes for en ny runde (PostgREST no-op) så flyten er
+  // identisk med før-#1009 når ingen gjester finnes.
+  let gpError = null;
+  if (made || missing.regular.length > 0) {
+    gpError = (await supabase.from('game_players').insert(missing.regular)).error;
+  }
+  if (!failed(gpError) && missing.guests.length > 0) {
+    gpError = (await getAdminClient().from('game_players').insert(missing.guests)).error;
+  }
+  if (failed(gpError)) {
     // #737: rull tilbake den committede games-raden. Uten dette etterlater en
     // feilet spiller-insert en foreldreløs game uten spillere — skaperen ser en
     // tom, ødelagt runde i listene sine, og ingen kan rydde den. Skaperen har
     // DELETE-RLS på egne games (0071), så request-klienten kan slette her;
     // game_players cascade-ryddes av FK (0001). Speiler #675-rollbacken i cup/liga.
     console.error('[createGameInternal] game_players insert failed', gpError);
+    // Only the try that made the round takes it away.
+    if (!made) return { error: 'db_players' };
     // #2223: check the rollback too. An error or 0 rows leaves the orphan
     // behind, so log it with the game id; the answer stays db_players.
     const { data: rolledBack, error: rollbackError } = await supabase
@@ -441,7 +485,7 @@ async function createGameInternal(
   // withdrawn players, nobody already invited) lives in notifyRosterInvites.
   // Best-effort: it throws on a DB error, and neither that nor a refusal ever
   // stops the publish.
-  if (mode === 'publish') {
+  if (mode === 'publish' && !started) {
     try {
       const notified = await notifyRosterInvites({ gameId: game.id, inviterUserId: userId });
       if (!notified.ok) {
@@ -456,25 +500,22 @@ async function createGameInternal(
   }
 
   // #2321: the addresses from the wizard's «Inviter på e-post» go out now
-  // that the game exists. Only on publish (a draft sends nothing, the form says
-  // so) and only without a cup link (the wizard has no e-mail card there). The
-  // gate the core's file header asks for is the insert above: the logged-in
-  // user just created this game with `created_by` = themselves. A failed
-  // address never stops the publish; it only adds the warning banner.
+  // that the game exists. The gate the core's file header asks for is above: the
+  // logged-in user created this game with `created_by` = themselves, in this try
+  // or an earlier one. A failed address never stops the publish; it only adds the
+  // warning banner.
   let invitesFailed = false;
-  if (mode === 'publish' && !tournamentId) {
-    const emails = parseInviteEmailList(formData.getAll('invite_email'));
-    if (emails.length > 0) {
-      const { failed } = await sendPublishInvites({
-        client: supabase,
-        gameId: game.id,
-        inviterUserId: userId,
-        inviterName: gateProfile?.name ?? null,
-        isAdmin,
-        emails,
-      });
-      invitesFailed = failed > 0;
-    }
+  if (emails.length > 0 && !started) {
+    const sent = await sendPublishInvites({
+      client: supabase,
+      gameId: game.id,
+      inviterUserId: userId,
+      inviterName: gateProfile?.name ?? null,
+      isAdmin,
+      emails,
+      once: true,
+    });
+    invitesFailed = sent.failed > 0;
   }
 
   // Hvis spillet er koblet til en cup, refresh cup-sidene så /admin/cup/[id]

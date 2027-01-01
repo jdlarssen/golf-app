@@ -1,5 +1,6 @@
 import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { stableId } from '@/lib/ids/stableId';
 import { notify } from './notify';
 import { displayNameForOthers } from '@/lib/users/displayName';
 import { playerTeeOff, type TeeTimePlayer } from '@/lib/games/flightTeeTimes';
@@ -83,8 +84,10 @@ export async function notifyInvitedToGame(opts: {
   recipientUserId: string;
   gameId: string;
   inviterUserId: string;
+  /** One notification per player and round, also when two callers send it at the same time. */
+  once?: boolean;
 }): Promise<void> {
-  const { recipientUserId, gameId, inviterUserId } = opts;
+  const { recipientUserId, gameId, inviterUserId, once } = opts;
   const admin = getAdminClient();
 
   const { data: game, error: gameError } = await admin
@@ -124,6 +127,7 @@ export async function notifyInvitedToGame(opts: {
 
   try {
     await notify({
+      ...(once ? { id: stableId(['invite', gameId, recipientUserId]) } : {}),
       userId: recipientUserId,
       kind: 'invite',
       payload: {

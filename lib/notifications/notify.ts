@@ -27,6 +27,8 @@ export async function notify<K extends NotificationKind>(opts: {
   userId: string;
   kind: K;
   payload: NotificationPayload<K>;
+  /** Set for a notification that goes out once (`stableId`): a second one with the same id is not sent. */
+  id?: string;
 }): Promise<{
   shouldAlsoSendMail: boolean;
   /**
@@ -36,7 +38,7 @@ export async function notify<K extends NotificationKind>(opts: {
    */
   inserted?: boolean;
 }> {
-  const { userId, kind, payload } = opts;
+  const { id, userId, kind, payload } = opts;
 
   // Validér payload mot zod-skjema før insert — bedre å feile tidlig
   // her enn å ha en korrupt JSONB-rad som /innboks ikke kan rendre.
@@ -52,6 +54,7 @@ export async function notify<K extends NotificationKind>(opts: {
     admin
       .from('notifications')
       .insert({
+        ...(id ? { id } : {}),
         user_id: userId,
         kind,
         payload,
@@ -76,7 +79,8 @@ export async function notify<K extends NotificationKind>(opts: {
   ]);
 
   if (insertRes.error) {
-    console.error('[notifications] insert failed', insertRes.error);
+    const sentBefore = id !== undefined && insertRes.error.code === '23505';
+    if (!sentBefore) console.error('[notifications] insert failed', insertRes.error);
     // Returner false så caller IKKE sender mail heller — vi vil ikke ha
     // en situasjon der mail går ut men in-app er tom (verre UX enn ingen).
     // Dette fanger også cascade-race: hvis bruker slettes (ON DELETE CASCADE

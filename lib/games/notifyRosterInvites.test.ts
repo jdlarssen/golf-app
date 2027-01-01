@@ -160,6 +160,11 @@ describe('notifyRosterInvites', () => {
     }
   });
 
+  it('each notification goes out once, also when two calls run at the same time', async () => {
+    await notifyRosterInvites({ gameId: GAME_ID, inviterUserId: ORGANISER });
+    for (const [opts] of notifyInvitedMock.mock.calls) expect(opts).toMatchObject({ once: true });
+  });
+
   it('et andre kall gir 0 nye varsler — dedupen leser radene det første skrev', async () => {
     await notifyRosterInvites({ gameId: GAME_ID, inviterUserId: ORGANISER });
     notifyInvitedMock.mockClear();

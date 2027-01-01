@@ -34,6 +34,8 @@ export async function sendPublishInvites(params: {
   inviterName: string | null;
   isAdmin: boolean;
   emails: readonly string[];
+  /** See `inviteEmailToGameCore`. */
+  once?: boolean;
 }): Promise<{ failed: number }> {
   const { emails, ...rest } = params;
   if (emails.length === 0) return { failed: 0 };

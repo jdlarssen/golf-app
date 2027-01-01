@@ -559,6 +559,9 @@ function WizardBody({
   // that is said, and not an older error from the address.
   const [refused, setRefused] = useState<EditGameResult>(NO_REFUSAL);
   const refusal = useRefusalMessage(refused);
+  // One press gives one round: every try sends the same id until the round is there. Kept in
+  // the local draft too, for the one who closes the page before the answer comes.
+  const roundIdRef = useRef(draft?.roundId);
 
   // #498: format-arket. #2260: «Reglene» på kortet og på den valgte raden
   // åpner det på sitt format (focusKey = slug); «?»-knappen i toppen er borte.
@@ -997,6 +1000,11 @@ function WizardBody({
   // `lastWrittenRef` er da null, så innholdet ser ut som en usendt endring.
   const submittedRef = useRef(false);
 
+  function storeDraft(key: string): boolean {
+    const stored = { ...draftSnapshot, roundId: roundIdRef.current };
+    return saveWizardDraft(key, stored, draftContext, Date.now(), resume);
+  }
+
   useEffect(() => {
     if (!persists) return;
     if (isNewCupFlow) {
@@ -1015,7 +1023,7 @@ function WizardBody({
     submittedRef.current = false;
     const id = setTimeout(() => {
       lastWrittenRef.current = draftJson;
-      setSavedOk(saveWizardDraft(storageKey, draftSnapshot, draftContext, Date.now(), resume));
+      setSavedOk(storeDraft(storageKey));
     }, DRAFT_WRITE_DEBOUNCE_MS);
     writeTimerRef.current = id;
     return () => clearTimeout(id);
@@ -1046,7 +1054,7 @@ function WizardBody({
     if (!persists || isNewCupFlow || submittedRef.current) return;
     if (draftJson === lastWrittenRef.current) return;
     lastWrittenRef.current = draftJson;
-    setSavedOk(saveWizardDraft(storageKey, draftSnapshot, draftContext, Date.now(), resume));
+    setSavedOk(storeDraft(storageKey));
   }
 
   // #1999: `pagehide` og `visibilitychange` er de to som faktisk kommer når
@@ -1080,17 +1088,25 @@ function WizardBody({
    * save (#1379), a crash or a lost connection leave the draft stored, and the
    * next change writes it again. Leaving mid-save keeps it too.
    */
-  function handleSubmitStart() {
+  function handleSubmitStart(): string | undefined {
+    const isNewId = mode.kind === 'create' && !roundIdRef.current;
+    if (isNewId) roundIdRef.current = crypto.randomUUID();
     if (writeTimerRef.current) {
       clearTimeout(writeTimerRef.current);
       writeTimerRef.current = null;
     }
-    if (persists && !isNewCupFlow && draftJson !== lastWrittenRef.current) {
+    if (persists && !isNewCupFlow && (isNewId || draftJson !== lastWrittenRef.current)) {
       lastWrittenRef.current = draftJson;
-      saveWizardDraft(storageKey, draftSnapshot, draftContext, Date.now(), resume);
+      storeDraft(storageKey);
     }
     // #1999: sperr flushen mens innsendingen står åpen.
     submittedRef.current = true;
+    return roundIdRef.current;
+  }
+
+  function handleRefused(answer: EditGameResult) {
+    if (answer.error === 'already_created') roundIdRef.current = undefined;
+    setRefused(answer);
   }
 
   function handleSubmitResult(ok: boolean) {
@@ -1099,6 +1115,7 @@ function WizardBody({
       submittedRef.current = false;
       return;
     }
+    roundIdRef.current = undefined;
     if (storageKey) clearWizardDraft(storageKey);
     lastWrittenRef.current = null;
     setSavedOk(false);
@@ -1611,7 +1628,7 @@ function WizardBody({
             onGoToStep={goToStep}
             onSubmitStart={handleSubmitStart}
             onSubmitResult={handleSubmitResult}
-            onRefused={setRefused}
+            onRefused={handleRefused}
             refusal={refusal}
           />
         </div>

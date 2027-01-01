@@ -24,6 +24,7 @@ import { isPlausibleInviteEmail, normalizeInviteEmail } from '@/lib/games/invite
 import { inBundle, readFailed, type BundleLinks } from '@/lib/games/roundBundle';
 import { getBlockedPairIds } from '@/lib/moderation/blockedPairs';
 import { getCoPlayerIds } from '@/lib/users/getCoPlayerIds';
+import { stableId } from '@/lib/ids/stableId';
 
 // E-post-invitasjons-kjernen (#1919): ett hjem for «arrangøren inviterer en
 // e-post inn i en runde».
@@ -160,8 +161,14 @@ export async function inviteEmailToGameCore(params: {
    * leses her, og bare når adressen har en konto.
    */
   coPlayerIds?: ReadonlySet<string>;
+  /**
+   * For the addresses of a new round, which a second try sends again: an address
+   * that already has its invitation or its place gets neither mail nor
+   * notification, also when two tries run at the same time.
+   */
+  once?: boolean;
 }): Promise<InviteOutcome> {
-  const { client, gameId, inviterUserId, inviterName, isAdmin } = params;
+  const { client, gameId, inviterUserId, inviterName, isAdmin, once } = params;
 
   const email = normalizeInviteEmail(params.rawEmail);
   if (!isPlausibleInviteEmail(email)) {
@@ -185,7 +192,8 @@ export async function inviteEmailToGameCore(params: {
   const bundled = await inBundle(client, gameId, game).catch(readFailed);
   if (bundled !== false) return { ok: false, reason: bundled ? 'cup_roster_locked' : 'db_players' };
 
-  if (await isFull(client, game)) {
+  const full = await isFull(client, game);
+  if (full && !once) {
     return { ok: false, reason: 'game_full' };
   }
 
@@ -197,6 +205,13 @@ export async function inviteEmailToGameCore(params: {
     coPlayerIds: params.coPlayerIds,
   });
 
+  if (full) {
+    // The first try may have taken the last places itself.
+    return (await reachedBefore({ gameId, email, userId: existingUser?.id }))
+      ? { ok: true, kind: existingUser ? 'added' : 'sent', email }
+      : { ok: false, reason: 'game_full' };
+  }
+
   if (existingUser) {
     return addExistingUser({
       client,
@@ -206,6 +221,7 @@ export async function inviteEmailToGameCore(params: {
       email,
       groupId: game.group_id,
       recipientUserId: existingUser.id,
+      once,
     });
   }
 
@@ -226,7 +242,28 @@ export async function inviteEmailToGameCore(params: {
     isAdmin,
     email,
     game,
+    once,
   });
+}
+
+/** The id of the invitation a new round sends an address (`once`). */
+function onceInvitationId(gameId: string, email: string): string {
+  return stableId(['invitation', gameId, email]);
+}
+
+/** True when an earlier try gave the address its place or its invitation (`once`). */
+async function reachedBefore(args: {
+  gameId: string;
+  email: string;
+  userId: string | undefined;
+}): Promise<boolean> {
+  const { gameId, email, userId } = args;
+  const admin = getAdminClient();
+  const head = { count: 'exact', head: true } as const;
+  const { count } = userId
+    ? await admin.from('game_players').select('user_id', head).eq('game_id', gameId).eq('user_id', userId)
+    : await admin.from('invitations').select('id', head).eq('id', onceInvitationId(gameId, email));
+  return (count ?? 0) > 0;
 }
 
 /**
@@ -362,6 +399,7 @@ async function addExistingUser(args: {
   email: string;
   groupId: string | null;
   recipientUserId: string;
+  once?: boolean;
 }): Promise<InviteOutcome> {
   const { client, gameId, inviterUserId, isAdmin, email, recipientUserId } = args;
 
@@ -378,6 +416,7 @@ async function addExistingUser(args: {
     gameId,
     inviterUserId,
     recipientUserId,
+    once: args.once,
   });
   if (!written.ok) return written;
   return { ok: true, kind: 'added', email };
@@ -422,6 +461,7 @@ async function writeExistingUser(args: {
   gameId: string;
   inviterUserId: string;
   recipientUserId: string;
+  once?: boolean;
 }): Promise<
   | { ok: true; duplicate: boolean }
   | { ok: false; reason: 'game_locked' | 'db_players' | typeof KNOCKOUT_PLAYER_TWICE }
@@ -457,7 +497,7 @@ async function writeExistingUser(args: {
   }
 
   if (!duplicate && recipientUserId !== inviterUserId) {
-    await notifyInvitedToGame({ recipientUserId, gameId, inviterUserId });
+    await notifyInvitedToGame({ recipientUserId, gameId, inviterUserId, once: args.once });
   }
 
   expireGameCache(gameId);
@@ -473,8 +513,9 @@ async function inviteUnknownEmail(args: {
   isAdmin: boolean;
   email: string;
   game: GameSnapshot;
+  once?: boolean;
 }): Promise<InviteOutcome> {
-  const { client, gameId, inviterUserId, inviterName, isAdmin, email, game } = args;
+  const { client, gameId, inviterUserId, inviterName, isAdmin, email, game, once } = args;
   const invitedByName = inviteMailSenderName(inviterName, isAdmin);
   // #2445 (orchestrator's decision 03.10): a draft holds the e-mail, as it
   // holds the notices. The row is written, or its deadline extended, as on a
@@ -500,6 +541,8 @@ async function inviteUnknownEmail(args: {
     token: string;
     expires_at: string;
   }>();
+
+  if (existingInvite && once) return { ok: true, kind: 'sent', email };
 
   if (existingInvite) {
     // «Send på nytt» means «give this person a fresh chance» (#1381/#1613):
@@ -539,6 +582,7 @@ async function inviteUnknownEmail(args: {
   const { data: insertedInvitation, error: insertError } = await client
     .from('invitations')
     .insert({
+      ...(once ? { id: onceInvitationId(gameId, email) } : {}),
       email,
       token: inviteToken,
       invited_by: inviterUserId,
@@ -547,6 +591,8 @@ async function inviteUnknownEmail(args: {
     })
     .select('id')
     .single<{ id: string }>();
+  // Another try wrote the invitation, and sends it.
+  if (once && insertError?.code === '23505') return { ok: true, kind: 'sent', email };
   if (insertError) {
     console.error('[inviteToGameCore] invitations insert failed', insertError);
     return { ok: false, reason: 'invite_failed' };

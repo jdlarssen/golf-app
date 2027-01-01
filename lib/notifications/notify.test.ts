@@ -136,6 +136,24 @@ describe('notify (validation-rekkefølge)', () => {
     expect(sendPushMock).not.toHaveBeenCalled();
   });
 
+  it('a notification with an id of its own is sent once: the second one is neither pushed nor mailed', async () => {
+    const { notify } = await import('./notify');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    userSelectMock.mockResolvedValue({ data: { last_seen_at: null, locale: 'no' } });
+    insertMock.mockResolvedValue({ data: null, error: { code: '23505', message: 'duplicate key' } });
+    const sent = await notify({
+      id: NOTE_ID,
+      userId: '00000000-0000-0000-0000-000000000001',
+      kind: 'invite',
+      payload: { game_id: '00000000-0000-0000-0000-000000000002', game_name: 'Vinter-cup', invited_by_name: 'Ola' },
+    });
+    expect(insertMock).toHaveBeenCalledWith(expect.objectContaining({ id: NOTE_ID }));
+    expect(sent).toEqual({ shouldAlsoSendMail: false, inserted: false });
+    expect(sendPushMock).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
   it('malformed payload (manglende felt) → kaster FØR insert kalles', async () => {
     const { notify } = await import('./notify');
 

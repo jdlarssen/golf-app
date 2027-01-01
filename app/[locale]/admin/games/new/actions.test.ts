@@ -100,8 +100,15 @@ vi.mock('@/lib/games/guestOwnership', () => ({
 
 // #2570: the guest-only tests insert guest rows through the service role.
 // Only they reach it; every other fixture has no guests.
+let adminMock: ReturnType<typeof buildSupabaseMock> | null = null;
 vi.mock('@/lib/supabase/admin', () => ({
-  getAdminClient: () => buildSupabaseMock([{ data: null, error: null }]),
+  getAdminClient: () => adminMock ?? buildSupabaseMock([{ data: null, error: null }]),
+}));
+
+// What a try finds when its round is already there has its own tests.
+const earlierRoundMock = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+vi.mock('@/lib/games/earlierRound', () => ({
+  earlierRound: (...args: unknown[]) => earlierRoundMock(...args),
 }));
 
 // F2 (#272): server-action kaller isValidActiveGameMode før insert. Mocker
@@ -171,6 +178,7 @@ function signIn(id: string, email?: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  adminMock = null;
 });
 
 describe('createGameDraft', () => {
@@ -1181,6 +1189,103 @@ describe('createGameInternal — rollback on player-insert failure (#737)', () =
     // so the wizard can show it without losing what the organiser typed.
     expect(res).toEqual({ error: 'db_players' });
     expect(redirectMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('one press gives one round', () => {
+  const ID = '22222222-2222-4222-8222-222222222222';
+  const taken = { data: null, error: { code: '23505', message: 'duplicate key' } };
+  const form = () => {
+    const data = fullPublishFormData({ id: ID });
+    data.append('invite_email', 'a@example.test');
+    return data;
+  };
+  const writes = (client = supabaseMock) =>
+    client.__fromCalls.filter((c) => ['insert', 'update', 'delete'].includes(c.method)).map((c) => `${c.method} ${c.table}`);
+  /** The gate, the round that is already there, and then `rest`. */
+  const secondTry = (...rest: { data: unknown; error: unknown }[]) => {
+    supabaseMock = buildSupabaseMock([{ data: { is_admin: false, name: 'Ola' }, error: null }, taken, ...rest]);
+    signIn('me');
+  };
+
+  it('the id of the form is the id of the round; one that is no uuid is left out', async () => {
+    const { createAndPublishGame } = await import('./actions');
+    for (const [id, sent] of [[ID, ID], ['tull', undefined]]) {
+      supabaseMock = buildSupabaseMock([
+        { data: { is_admin: false }, error: null },
+        { data: { id: 'made' }, error: null },
+        { data: null, error: null },
+      ]);
+      signIn('me');
+      await expect(createAndPublishGame(fullPublishFormData({ id: id! }))).rejects.toBeInstanceOf(RedirectError);
+      const insert = supabaseMock.__fromCalls.find((c) => c.method === 'insert' && c.table === 'games');
+      expect((insert!.args[0] as { id?: string }).id).toBe(sent);
+      expect(earlierRoundMock).not.toHaveBeenCalled();
+    }
+  });
+
+  it('the round is there with everyone: nothing is written, what is not sent is sent, and you land on it', async () => {
+    secondTry();
+    earlierRoundMock.mockResolvedValueOnce({ kind: 'same', regular: [], guests: [] });
+    const { createAndPublishGame } = await import('./actions');
+    await expect(createAndPublishGame(form())).rejects.toBeInstanceOf(RedirectError);
+
+    expect(writes()).toEqual(['insert games']);
+    expect(notifyRosterInvitesMock).toHaveBeenCalledWith({ gameId: ID, inviterUserId: 'me' });
+    expect(sendPublishInvitesMock).toHaveBeenCalledWith(expect.objectContaining({ gameId: ID, once: true }));
+    expect(lastRedirect()).toBe(`/games/${ID}/klar`);
+  });
+
+  it('the players are missing: they are written, and a failure never deletes the round', async () => {
+    const regular = [{ game_id: ID, user_id: 'u0' }];
+    const { createAndPublishGame } = await import('./actions');
+    secondTry({ data: null, error: null });
+    earlierRoundMock.mockResolvedValue({ kind: 'same', regular, guests: [] });
+    await expect(createAndPublishGame(form())).rejects.toBeInstanceOf(RedirectError);
+    expect(supabaseMock.__fromCalls.find((c) => c.table === 'game_players')?.args).toEqual([regular]);
+
+    secondTry({ data: null, error: { message: 'boom' } });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await createAndPublishGame(form())).toEqual({ error: 'db_players' });
+    expect(writes()).toEqual(['insert games', 'insert game_players']);
+    earlierRoundMock.mockReset();
+  });
+
+  it('two tries at once: players the other one wrote are no failure', async () => {
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: false }, error: null },
+      { data: { id: ID }, error: null },
+      taken,
+    ]);
+    signIn('me');
+    const { createAndPublishGame } = await import('./actions');
+    await expect(createAndPublishGame(form())).rejects.toBeInstanceOf(RedirectError);
+    expect(writes()).toEqual(['insert games', 'insert game_players']);
+  });
+
+  it('the round has started: nothing is written or sent, and you land on it', async () => {
+    secondTry();
+    earlierRoundMock.mockResolvedValueOnce({ kind: 'started' });
+    const { createAndPublishGame } = await import('./actions');
+    await expect(createAndPublishGame(form())).rejects.toBeInstanceOf(RedirectError);
+    expect(writes()).toEqual(['insert games']);
+    expect(notifyRosterInvitesMock).not.toHaveBeenCalled();
+    expect(sendPublishInvitesMock).not.toHaveBeenCalled();
+    expect(lastRedirect()).toBe(`/games/${ID}/klar`);
+  });
+
+  it.each([
+    ['differs', 'already_created'],
+    ['unusable', 'db_game'],
+  ])('the round that is there is %s: nothing is written or sent, and the form says %s', async (kind, error) => {
+    secondTry();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    earlierRoundMock.mockResolvedValueOnce({ kind });
+    const { createAndPublishGame } = await import('./actions');
+    expect(await createAndPublishGame(form())).toEqual({ error });
+    expect(writes()).toEqual(['insert games']);
+    expect(notifyRosterInvitesMock).not.toHaveBeenCalled();
+    expect(sendPublishInvitesMock).not.toHaveBeenCalled();
   });
 });
 

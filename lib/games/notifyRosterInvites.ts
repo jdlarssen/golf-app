@@ -19,7 +19,8 @@ import { notifyInvitedToGame } from '@/lib/notifications/notifyInvitedToGame';
 // `invite`-varsel for runden, hoppes over. Et nytt forsøk etter et nettbrudd gir
 // derfor ingen doble varsler, og et andre kall svarer `invited: 0`. Dedupen ser
 // på varsel-radene, og `notify()` skriver alltid en rad, så et vellykket varsel
-// er alltid synlig for neste kall.
+// er alltid synlig for neste kall. To kall samtidig skriver samme rad (`once`),
+// så bare det ene sender.
 //
 // **Authz ligger hos kalleren.** Modulen leser og varsler med admin-klienten og
 // spør aldri hvem som ringer. Ruta gater med `authenticatedUserId` +
@@ -98,7 +99,7 @@ export async function notifyRosterInvites(params: {
   // lag, så én spiller som feiler aldri stopper varselet til de andre.
   const results = await Promise.allSettled(
     recipients.map((recipientUserId) =>
-      notifyInvitedToGame({ recipientUserId, gameId, inviterUserId }),
+      notifyInvitedToGame({ recipientUserId, gameId, inviterUserId, once: true }),
     ),
   );
   results.forEach((r, i) => {

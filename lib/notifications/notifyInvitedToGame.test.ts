@@ -97,6 +97,19 @@ describe('notifyInvitedToGame', () => {
     });
   });
 
+  it('`once` gives the same id every time for the same player and round', async () => {
+    gameMock.mockResolvedValue({ data: { id: GAME_ID, name: 'Vinter-cup', status: 'scheduled' }, error: null });
+    userMock.mockResolvedValue({ data: { id: INVITER_ID, name: 'Ola', email: null }, error: null });
+    const { notifyInvitedToGame } = await import('./notifyInvitedToGame');
+    for (const recipientUserId of [RECIPIENT_ID, RECIPIENT_ID, INVITER_ID]) {
+      await notifyInvitedToGame({ recipientUserId, gameId: GAME_ID, inviterUserId: INVITER_ID, once: true });
+    }
+    const ids = notifyMock.mock.calls.map(([call]) => (call as { id?: string }).id);
+    expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[0]);
+  });
+
   it('inviter mangler navn: bruker maskert e-post i invited_by_name (#2271)', async () => {
     gameMock.mockResolvedValueOnce({
       data: { id: GAME_ID, name: 'Vinter-cup', status: 'scheduled' },

@@ -149,6 +149,8 @@ export type WizardDraft = {
    * list (empty when missing or invalid), so the version is not bumped.
    */
   inviteEmails?: string[];
+  /** The id of the round, from the first try to save it until it is known to be there. */
+  roundId?: string;
   values: PersistedInitialValues;
 };
 
@@ -553,6 +555,7 @@ function parseEnvelope(raw: string): StoredEnvelope | null {
         draft.inviteEmails.every((e: unknown) => typeof e === 'string')
           ? draft.inviteEmails
           : [],
+      roundId: typeof draft.roundId === 'string' ? draft.roundId : undefined,
       values: draft.values,
     },
     resume: parseResume(e.resume),

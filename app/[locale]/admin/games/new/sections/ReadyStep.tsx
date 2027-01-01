@@ -31,6 +31,7 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react';
+import { unstable_rethrow } from 'next/navigation';
 import { useTranslations, useLocale } from 'next-intl';
 import type { AppLocale } from '@/i18n/routing';
 import type { GameFormMode } from '../GameForm';
@@ -78,8 +79,9 @@ type Props = {
    * #1400: kalles idet et publiser-/utkast-forsøk sendes manuelt (se
    * `dispatchManually`), så veiviseren får samme «submit startet»-hook som
    * form-ens onSubmit gir på den native stien (utkast-tømming i GameWizard).
+   * For a new round it answers with the id this try gives the round.
    */
-  onSubmitStart?: () => void;
+  onSubmitStart?: () => string | undefined;
   /**
    * Audit 20.11 (p11): the attempt came back; `ok` is true for a result
    * without an error or a Next redirect (`settleSubmit`). GameWizard clears
@@ -188,11 +190,19 @@ export function ReadyStep({ state, mode, emailInviteCount, onGoToStep, onSubmitS
     async (_prev: null, formData: FormData): Promise<null> => {
       // Audit 20.11 (p11): a success redirects, and Next rejects the promise
       // with the redirect; settleSubmit reads that as the success it is.
-      const answer = await settleSubmit(
-        async () => (await save?.(formData)) ?? NO_ERROR,
-        (ok) => onSubmitResult?.(ok),
-      );
-      if (answer.error) onRefused(answer);
+      try {
+        const answer = await settleSubmit(
+          async () => (await save?.(formData)) ?? NO_ERROR,
+          (ok) => onSubmitResult?.(ok),
+        );
+        if (answer.error) onRefused(answer);
+      } catch (err) {
+        if (mode.kind !== 'create') throw err;
+        unstable_rethrow(err);
+        // The round may be there. The next try sends the same id and finds it.
+        console.error('[ReadyStep] no answer', err);
+        onRefused({ error: 'db_game' });
+      }
       return null;
     };
   const [, publishAction, publishPending] = useActionState(send(actions?.publish), null);
@@ -221,8 +231,9 @@ export function ReadyStep({ state, mode, emailInviteCount, onGoToStep, onSubmitS
       return;
     }
     e.preventDefault();
-    onSubmitStart?.();
+    const roundId = onSubmitStart?.();
     const formData = new FormData(form);
+    if (roundId) formData.set('id', roundId);
     startTransition(() => action(formData));
   }
 

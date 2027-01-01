@@ -1949,6 +1949,7 @@
       "db_users": "Klarte ikke å lese spillere fra databasen. Prøv igjen.",
       "db_tee": "Klarte ikke å lese tee-boksen fra databasen. Prøv igjen.",
       "db_players": "Klarte ikke å lagre spillerne. Prøv igjen om litt.",
+      "already_created": "Runden er alt opprettet, med det du fylte inn første gang. Du finner den i Klubbhuset. Trykk igjen bare hvis du vil ha en runde til.",
       "cup_roster_locked": "Runden hører til en cup. Spillere bytter du der du styrer cupen, før runden starter.",
       "bundle_host_locked": "Andre matcher i cupen bruker slagene fra denne runden. Derfor kan du ikke endre tid, bane, tee eller spillere bare her. Før cupen starter, endrer du tid, bane og tee i cupoppsettet. Når cupen er i gang, kan du sette starttiden til runden, og alle matchene følger med.",
       "finished_cup_time": "Cupen er ferdig, så starttiden til runden kan ikke endres.",
