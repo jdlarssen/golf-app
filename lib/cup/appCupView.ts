@@ -112,6 +112,8 @@ export type AppCupLiveGroup = {
   mine: boolean;
   /** The round card. */
   gameId: string;
+  /** A finished cup: the caller sends a guest's result from this round. */
+  guestResult?: true;
 };
 
 export type AppCupLiveMatch = {

@@ -769,6 +769,43 @@ describe('Cup — en bygget runde mens den spilles', () => {
   });
 });
 
+describe('Cup — runden til hver gruppe når cupen er ferdig', () => {
+  const match = (gameId: string, canOpen: boolean) => cupMatch({ gameId, status: 'finished', mine: false, canOpen, boardOpen: !canOpen });
+  const entry = (group: number) => ({
+    group, type: 'Singel', holes: 'hull 1–18', firstHole: 1, lastHole: 18, side1: 'Selma', side2: 'Tuva', winPoints: 1, standing: null, points: null,
+  });
+  const group = (n: number, guestResult?: true) => ({
+    label: `Gruppe ${n}`, names: ['Selma', 'Tuva'], through: 18, points: null, mine: false, gameId: `card-${n}`, ...(guestResult && { guestResult }),
+  });
+  const done = (over: Partial<AppCupView> = {}): AppCupView => ({
+    ...liveCup({ status: 'finished', canManage: true, results: RESULTS, matches: [match('m1', true), match('m2', true), match('m3', false)] }),
+    live: { groups: [group(1), group(2, true), group(3)], matches: { m1: entry(0), m2: entry(1), m3: entry(2) }, score: null },
+    ...over,
+  });
+
+  it('én dør per gruppe du kan åpne, med en linje om gjestene der det er noen', async () => {
+    answer({ ok: true, view: done() });
+    const { navigate } = await renderCup();
+    expect(await screen.findByTestId('cup-open-round-card-1')).toHaveTextContent('Runden til Gruppe 1');
+    expect(screen.getByTestId('cup-open-round-card-2')).toHaveTextContent('Runden til Gruppe 2Her sender du resultatet til gjestene.');
+    expect(screen.queryByTestId('cup-open-round-card-3')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('cup-open-round-card-2'));
+    expect(navigate).toHaveBeenCalledWith('GameHome', { gameId: 'card-2' });
+  });
+
+  it.each([
+    ['cupen pågår', done({ status: 'active', results: null })],
+    ['du ikke styrer cupen', done({ canManage: false })],
+    ['matchene har egne slag', done({ live: null })],
+  ])('ingen dør når %s', async (_, view) => {
+    answer({ ok: true, view });
+    await renderCup();
+    await screen.findByTestId('cup-name');
+    expect(screen.queryAllByTestId(/^cup-open-round-/)).toEqual([]);
+  });
+});
+
 it('cupen vises på nytt når telefonen våkner', async () => {
   answer({ ok: true, view: liveCup() }, { ok: true, view: liveCup({ name: 'Nytt navn' }) });
   await renderCup();

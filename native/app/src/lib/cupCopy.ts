@@ -73,6 +73,9 @@ export const CUP_APP_TEXT = {
   /** #3174: en runde med mange matcher. */
   mineFold: 'Matchene dine',
   allHeading: 'Alle matchene',
+  /** Døra til rundens side for hver gruppe, når cupen er ferdig. */
+  roundDoor: 'Runden til {group}',
+  roundDoorGuests: 'Her sender du resultatet til gjestene.',
   sideHeading: 'Sidepoeng',
   sideLater: 'Arrangøren registrerer sidepoengene etter runden.',
   lineupPending: 'Kapteinene setter opp lagene',

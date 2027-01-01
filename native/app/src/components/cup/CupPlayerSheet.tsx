@@ -148,7 +148,9 @@ export function CupPlayerSheet({
             disabled={busy}
             testID="cup-player-captain"
           />
-          <Text style={[text.p13, { color: colors.muted }]}>{ROLE_TEXT.roleHelper}</Text>
+          <Text style={[text.p13, { color: colors.muted }]} testID="cup-player-captain-help">
+            {player.isGuest && captain ? ROLE_TEXT.guestCaptainHelper : ROLE_TEXT.roleHelper}
+          </Text>
         </View>
       )}
       {error ? (

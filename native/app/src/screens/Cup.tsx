@@ -143,6 +143,12 @@ function CupRoom({ route, navigation }: ScreenProps<'Cup'>) {
   const rest = listed.filter((match) => !match.mine);
   const finished = view.results !== null;
   const draft = view.status === 'draft';
+  // Matchene i en bygget runde åpner tavla. «Send resultatet til gjesten» står på rundens
+  // side, så arrangøren trenger en vei til den for hver gruppe.
+  const finishedRounds =
+    finished && view.canManage && !stale
+      ? (live?.groups ?? []).filter(({ rows }) => rows.some(({ match }) => match.canOpen)).map(({ group }) => group)
+      : [];
   // En rad eller boksen for laguttaket står rett over lagenes poeng.
   const rowAbove = (!stale && (view.canManage || view.lineup.door !== null)) || view.lineup.revealed !== null;
   const header = finished
@@ -311,6 +317,19 @@ function CupRoom({ route, navigation }: ScreenProps<'Cup'>) {
           open={liveOpen}
           onOpenCard={(gameId) => openOrReturn(navigation, 'GameHome', { gameId })}
         />
+      ) : null}
+      {finishedRounds.length > 0 ? (
+        <View style={styles.roundDoors}>
+          {finishedRounds.map((group) => (
+            <Door
+              key={group.gameId}
+              text={formatMessage(CUP_APP_TEXT.roundDoor, { group: group.label })}
+              sub={group.guestResult ? CUP_APP_TEXT.roundDoorGuests : undefined}
+              onPress={() => openOrReturn(navigation, 'GameHome', { gameId: group.gameId })}
+              testID={`cup-open-round-${group.gameId}`}
+            />
+          ))}
+        </View>
       ) : null}
       {view.sideAwards ? (
         <CupLiveSideAwards
@@ -487,6 +506,7 @@ const styles = StyleSheet.create({
   heading: { fontSize: 12, fontFamily: FONTS.sansSemiBold, marginTop: 16, marginBottom: 6 },
   // Lagboksene har 4 selv; 4 til gir radenes 8.
   scoresBelowRow: { marginTop: 4 },
+  roundDoors: { marginTop: 12 },
   doorRow: {
     minHeight: TAP,
     flexDirection: 'row',
