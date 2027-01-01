@@ -104,17 +104,21 @@ export async function endGameWithSideWinners(
   // pipeline step (that all lives in `endGameCore`); the status pre-check
   // preserves the old order (an inactive game short-circuits to `not_active`
   // before any winner-slot redirect).
-  const { data: game } = await supabase
+  const { data: game, error: gameError } = await supabase
     .from('games')
     .select('id, status, side_ld_count, side_ctp_count')
     .eq('id', gameId)
-    .single<{
+    .maybeSingle<{
       id: string;
       status: GameStatus;
       side_ld_count: number;
       side_ctp_count: number;
     }>();
 
+  if (gameError) {
+    console.error('[endGameWithSideWinners] game read failed', { gameId, gameError });
+    redirect({ href: `${detailPath}?error=db_finish`, locale });
+  }
   if (!game || game.status !== 'active') {
     redirect({ href: `${detailPath}?error=not_active`, locale });
   }
