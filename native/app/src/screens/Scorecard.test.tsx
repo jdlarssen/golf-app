@@ -1069,7 +1069,7 @@ describe('Scorecard', () => {
   });
 
   // #3174: en match er ofte avgjort før hull 18, og en gjest kan ikke levere selv.
-  describe('en gjest med tomme hull på et rundekort', () => {
+  describe('en gjest med tomme hull', () => {
     const { submitCard } = require('../data/submitCard') as { submitCard: jest.Mock };
     const { seedGameScores } = require('../data/seedScores') as { seedGameScores: jest.Mock };
     let alert: jest.SpyInstance;
@@ -1081,11 +1081,11 @@ describe('Scorecard', () => {
       alert.mockRestore();
       seedGameScores.mockImplementation(async () => 0);
     });
-    const open = async (opts: { mine?: string | null; guest?: boolean; full?: boolean } = {}) => {
+    const open = async (opts: { mine?: string | null; guest?: boolean; full?: boolean; game?: object } = {}) => {
       const mine = opts.mine === undefined ? '2026-09-01T12:32:00.000Z' : opts.mine;
       mockState.bundle = {
         ...mockRevealBundle,
-        game: { ...mockRevealBundle.game, id: 'rk', gameMode: 'solo_strokeplay', modeConfig: { kind: 'solo_strokeplay', team_size: 1 }, scoreVisibility: 'live', tournamentId: 'cup', isRoundCard: true },
+        game: { ...mockRevealBundle.game, id: 'rk', gameMode: 'solo_strokeplay', modeConfig: { kind: 'solo_strokeplay', team_size: 1 }, scoreVisibility: 'live', tournamentId: 'cup', isRoundCard: true, ...opts.game },
         players: [
           ...mockRevealBundle.players,
           ...(opts.full ? [{ ...mockRevealBundle.players.find((player) => player.userId === 'other')!, userId: 'even', name: 'Even Moe', nickname: null }] : []),
@@ -1119,6 +1119,25 @@ describe('Scorecard', () => {
       expect(text).toContain('matchen kan bli stående uten vinner');
       await act(async () => buttons.find((b) => b.text === 'Lever likevel')!.onPress());
       expect(submitCard).toHaveBeenCalledWith('rk', ['other'], undefined, ['other']);
+    });
+
+    it.each(['solo_strokeplay', 'stableford', 'modified_stableford', 'best_ball'])('en vanlig runde, %s: det samme, uten linja om matchen', async (gameMode) => {
+      await open({ game: { gameMode, modeConfig: null, tournamentId: null, isRoundCard: false } });
+      await waitFor(() => expect(screen.getByTestId('deliver-for-flight')).toBeEnabled());
+      expect(screen.getByTestId('flight-empty-holes')).toHaveTextContent(/mangler slag på 2 hull\./);
+      await fireEvent.press(screen.getByTestId('deliver-for-flight'));
+      const [, text, buttons] = alert.mock.calls[0]! as [string, string, { text: string; onPress: () => void }[]];
+      expect(text).toMatch(/mangler slag på 2 hull\. De blir stående som ikke spilt\./);
+      expect(text).not.toContain('matchen');
+      await act(async () => buttons.find((b) => b.text === 'Lever likevel')!.onPress());
+      expect(submitCard).toHaveBeenCalledWith('rk', ['other'], undefined, ['other']);
+    });
+
+    it('en vanlig runde før mitt kort er levert: gjesten blir ikke med', async () => {
+      await open({ mine: null, game: { gameMode: 'stableford', modeConfig: null, tournamentId: null, isRoundCard: false } });
+      await waitFor(() => expect(screen.getByTestId('submit-scorecard')).toBeEnabled());
+      await fireEvent.press(screen.getByTestId('submit-scorecard'));
+      expect(submitCard).toHaveBeenCalledWith('rk', [], undefined, []);
     });
 
     it('et fullt kort leveres for seg, uten spørsmål om gjestens tomme hull', async () => {

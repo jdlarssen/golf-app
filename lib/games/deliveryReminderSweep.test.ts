@@ -244,6 +244,14 @@ describe('deliveryReminderGroups', () => {
       ]);
     });
 
+    it('a guest with an empty hole may still be playing, so nobody is reminded', () => {
+      const players = [{ ...kari, submitted_at: OLD }, player('gjest', { team_number: 2, is_guest: true })];
+      expect(groups(players, [...nine('kari'), ...nine('gjest').slice(1)], { game: match })).toEqual([]);
+      expect(groups(players, nine('gjest'), { game: match })).toEqual([
+        { recipientId: 'kari', cardUserIds: ['gjest'], otherCardUserIds: ['gjest'] },
+      ]);
+    });
+
     it('a guest has no account, so the scorekeeper gets the reminder for that card', () => {
       const players = [kari, player('gjest', { team_number: 2, is_guest: true })];
       expect(groups(players, [...nine('kari'), ...nine('gjest')], { game: match })).toEqual([

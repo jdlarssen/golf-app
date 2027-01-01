@@ -160,8 +160,8 @@ export function splitDayGuestPool(
  *    hen (`canApproveScorecardFor`, TS-tvillingen til `can_score_for`).
  *    Aktøren må selv være aktiv. Eget kort kan være levert allerede.
  * 3. **Fullt kort.** Hvert hull har slag, talt som `filledHolesByPlayer`.
- *    Unntaket er en gjest på et rundekort (#3174): en match er ofte avgjort før
- *    hull 18, og ingen gjest kan levere selv. Kortet kan da leveres med tomme
+ *    Unntaket er en gjest (#3174): hen kan ha plukket opp ballen, eller matchen
+ *    er avgjort, og ingen gjest kan levere selv. Kortet kan da leveres med tomme
  *    hull, men først når aktøren har levert sitt eget. Så går det aldri med i
  *    leveringen av aktørens kort mens gjesten fortsatt spiller. Er et av de
  *    tomme hullene ett laget deler ball på, må makkeren med konto ha levert.
@@ -215,8 +215,7 @@ export function flightDeliveryCards(
     );
   const guestMayLack = (guest: DeliveryPlayer, missing: readonly number[]) =>
     missing.length === 0 ||
-    (game.is_round_card &&
-      actorDelivered &&
+    (actorDelivered &&
       !(partnerStillPlays(guest) && missing.some((hole) => modeCollapsesToTeamCard(cardMode, hole))));
 
   return players.flatMap((p) => {

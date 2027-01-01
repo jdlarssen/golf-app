@@ -758,7 +758,7 @@ async function FlightOnlyBody({
   const tSubmit = await getTranslations('game.submit');
   const joinNames = await nameJoiner();
   const matchNote = matchCard ? tSubmit('emptyHoleInMatch') : undefined;
-  // Only a guest on a cup group's scorecard can have holes left. Those cards get a
+  // Only a guest can have holes left. Those cards get a
   // button of their own, so the full ones can go in alone.
   const groups = [
     cards.filter((card) => card.missingHoles === 0),
