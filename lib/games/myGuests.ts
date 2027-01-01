@@ -1,5 +1,5 @@
 import 'server-only';
-import { guestTeeOf, isUnchangedGuest, pickEarlierGuests, type EarlierGuest } from '@/lib/games/earlierGuests';
+import { guestsToOffer, guestTeeOf, isUnchangedGuest, pickEarlierGuests, type EarlierGuest } from '@/lib/games/earlierGuests';
 import { getAdminClient } from '@/lib/supabase/admin';
 
 /** The newest guests are enough. */
@@ -56,6 +56,32 @@ export async function myEarlierGuestsOrNull(organiserId: string): Promise<Earlie
     console.error('[myEarlierGuestsOrNull] read failed', error);
     return null;
   }
+}
+
+/**
+ * The guests from before a player can bring to the round («Ta med en gjest»): their
+ * own, without those who are on the roster, withdrawn or not, and those the player has
+ * brought to this round before. Left out here and not in the browser, so the page sends
+ * only the player's own guests. `null`: one of the lists could not be read.
+ */
+export async function guestsToBring(hostId: string, gameId: string): Promise<EarlierGuest[] | null> {
+  const admin = getAdminClient();
+  const [earlier, seats, requests] = await Promise.all([
+    myEarlierGuestsOrNull(hostId),
+    admin.from('game_players').select('user_id, users!game_players_user_id_fkey(name)').eq('game_id', gameId),
+    admin
+      .from('game_registration_requests')
+      .select('user_id, users!game_registration_requests_user_id_fkey(name)')
+      .eq('game_id', gameId)
+      .eq('brought_by_user_id', hostId),
+  ]);
+  if (seats.error || requests.error) {
+    console.error('[guestsToBring] read failed', { gameId, error: seats.error ?? requests.error });
+    return null;
+  }
+  if (!earlier) return null;
+  const inRound = [...seats.data, ...requests.data].map((row) => ({ id: row.user_id, name: row.users.name }));
+  return guestsToOffer(earlier, inRound, Infinity);
 }
 
 /**

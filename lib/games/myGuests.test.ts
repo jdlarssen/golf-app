@@ -5,15 +5,17 @@ import { createAdminClientMock, type QueryResponse } from '@/lib/supabase/testin
 /** Type A (#3174): when a guest from before is used again. The list is `app/api/games/guests`. */
 
 let found: QueryResponse;
-const fake = createAdminClientMock({ respond: () => found });
+let inGame: Record<string, QueryResponse> = {};
+const fake = createAdminClientMock({ respond: (op) => inGame[op.table] ?? found });
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => fake.client }));
 
-import { canUseGuestAgain, myEarlierGuestsOrNull } from './myGuests';
+import { canUseGuestAgain, guestsToBring, myEarlierGuestsOrNull } from './myGuests';
 
 const SAME = { name: 'Anna', hcp: '24,6', tee: 'D' };
 
 beforeEach(() => {
   fake.reset();
+  inGame = {};
   found = { data: { name: 'Anna', hcp_index: '24.6', gender: 'ladies', level: 'normal' } };
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -52,5 +54,54 @@ describe('myEarlierGuestsOrNull', () => {
     expect(await myEarlierGuestsOrNull('arrangør')).toBeNull();
     found = { data: [] };
     expect(await myEarlierGuestsOrNull('arrangør')).toEqual([]);
+  });
+});
+
+// «Ta med en gjest»: the page sends the browser only those who can be brought.
+describe('guestsToBring', () => {
+  const guest = (id: string, name: string) => ({
+    id,
+    name,
+    hcp_index: 9,
+    gender: 'mens',
+    level: 'normal',
+    game_players: [{ games: { id: `round-${id}`, created_at: '2026-10-01T10:00:00Z' } }],
+    tournament_participants: [],
+  });
+  const names = (list: { name: string }[] | null) => list?.map(({ name }) => name);
+
+  beforeEach(() => {
+    found = { data: [guest('anna', 'Anna'), guest('bo', 'Bo'), guest('cato', 'Cato'), guest('dina', 'Dina')] };
+    inGame = { game_players: { data: [] }, game_registration_requests: { data: [] } };
+  });
+
+  it('the player’s own guests, all of them when the round has none', async () => {
+    expect(names(await guestsToBring('spiller', 'runde'))).toEqual(['Anna', 'Bo', 'Cato', 'Dina']);
+    expect(fake.ops.find((op) => op.table === 'users')!.filters).toContainEqual({
+      op: 'eq',
+      column: 'guest_created_by',
+      value: 'spiller',
+    });
+  });
+
+  it('not one on the roster, nor one the player has brought to this round before', async () => {
+    inGame = {
+      game_players: { data: [{ user_id: 'anna', users: { name: 'Anna' } }, { user_id: 'x', users: { name: 'Bo' } }] },
+      game_registration_requests: { data: [{ user_id: 'cato', users: { name: 'Cato' } }] },
+    };
+    expect(names(await guestsToBring('spiller', 'runde'))).toEqual(['Dina']);
+    // A guest who has withdrawn has a row too, so no status is asked for.
+    expect(fake.ops.find((op) => op.table === 'game_players')!.filters).toEqual([
+      { op: 'eq', column: 'game_id', value: 'runde' },
+    ]);
+    expect(fake.ops.find((op) => op.table === 'game_registration_requests')!.filters).toEqual([
+      { op: 'eq', column: 'game_id', value: 'runde' },
+      { op: 'eq', column: 'brought_by_user_id', value: 'spiller' },
+    ]);
+  });
+
+  it.each(['users', 'game_players', 'game_registration_requests'])('a failed read of %s is not an empty list', async (table) => {
+    inGame[table] = { data: null, error: { message: 'boom' } };
+    expect(await guestsToBring('spiller', 'runde')).toBeNull();
   });
 });
