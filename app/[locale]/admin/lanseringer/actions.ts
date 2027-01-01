@@ -5,8 +5,8 @@ import { redirect } from '@/i18n/navigation';
 import { revalidatePath } from '@/lib/i18n/revalidateLocalePath';
 import { getServerClient } from '@/lib/supabase/server';
 import { requireAdmin } from '@/lib/admin/auth';
-import { publishProductUpdate } from '@/lib/productUpdates/publish';
-import { editProductUpdate } from '@/lib/productUpdates/edit';
+import { publishProductUpdate, type PublishProductUpdateResult } from '@/lib/productUpdates/publish';
+import { editProductUpdate, type EditProductUpdateResult } from '@/lib/productUpdates/edit';
 import { validateProductUpdateInput } from '@/lib/productUpdates/validateUpdateInput';
 import { stampLaunchBoard } from '@/lib/loops/launchMarker';
 import { isUuid } from '@/lib/url/isUuid';
@@ -41,38 +41,36 @@ export async function publishProductUpdateAction(formData: FormData) {
   const formId = String(formData.get('id') ?? '');
   const id = isUuid(formId) ? formId : undefined;
 
+  let result: PublishProductUpdateResult;
   try {
-    const result = await publishProductUpdate({
+    result = await publishProductUpdate({
       id,
       ...parsed.value,
       createdByUserId: userId,
     });
-    if (result.repeated === 'changed') {
-      revalidatePath('/admin/lanseringer');
-      redirect({ href: '/admin/lanseringer?error=already_published', locale });
-    }
-
-    // ✅-markøren på Utroperens tavle (#1305) — best-effort, kun prod, og før
-    // redirect() siden den kaster. En feil her logges og stopper ingenting.
-    try {
-      if (!result.repeated) await stampLaunchBoard(parsed.value.title);
-    } catch (err) {
-      console.error('[publishProductUpdateAction] stampLaunchBoard', err);
-    }
-
-    revalidatePath('/admin/lanseringer');
-    redirect({
-      href: `/admin/lanseringer?published=1&recipients=${result.recipientCount}`,
-      locale,
-    });
   } catch (err) {
-    // redirect() i Next.js kaster en spesiell error som vi MÅ slippe gjennom.
-    if (err instanceof Error && err.message.includes('NEXT_REDIRECT')) {
-      throw err;
-    }
     console.error('[publishProductUpdateAction]', err);
     redirect({ href: `/admin/lanseringer?error=publish_failed${id ? `&form=${id}` : ''}`, locale });
   }
+
+  if (result.repeated === 'changed') {
+    revalidatePath('/admin/lanseringer');
+    redirect({ href: '/admin/lanseringer?error=already_published', locale });
+  }
+
+  // ✅-markøren på Utroperens tavle (#1305) — best-effort, kun prod. En feil her
+  // logges og stopper ingenting.
+  try {
+    if (!result.repeated) await stampLaunchBoard(parsed.value.title);
+  } catch (err) {
+    console.error('[publishProductUpdateAction] stampLaunchBoard', err);
+  }
+
+  revalidatePath('/admin/lanseringer');
+  redirect({
+    href: `/admin/lanseringer?published=1&recipients=${result.recipientCount}`,
+    locale,
+  });
 }
 
 export async function editProductUpdateAction(formData: FormData) {
@@ -94,19 +92,17 @@ export async function editProductUpdateAction(formData: FormData) {
     redirect({ href: `/admin/lanseringer/${id}/rediger?error=${parsed.error}`, locale });
   }
 
+  let result: EditProductUpdateResult;
   try {
-    const result = await editProductUpdate({ id, ...parsed.value });
-
-    revalidatePath('/admin/lanseringer');
-    redirect({
-      href: `/admin/lanseringer?edited=1&notifs=${result.notificationCount}`,
-      locale,
-    });
+    result = await editProductUpdate({ id, ...parsed.value });
   } catch (err) {
-    if (err instanceof Error && err.message.includes('NEXT_REDIRECT')) {
-      throw err;
-    }
     console.error('[editProductUpdateAction]', err);
     redirect({ href: `/admin/lanseringer/${id}/rediger?error=edit_failed`, locale });
   }
+
+  revalidatePath('/admin/lanseringer');
+  redirect({
+    href: `/admin/lanseringer?edited=1&notifs=${result.notificationCount}`,
+    locale,
+  });
 }
