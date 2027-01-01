@@ -2249,8 +2249,8 @@
           "Slagene du får på handicap er med når hullet avgjøres.",
           "Den som leder med flere hull enn det er igjen å spille, har vunnet."
         ],
-        "long": "Du spiller én mot én, hull for hull. Den som bruker færrest nettoslag på et hull vinner hullet. Det er antall vunne hull som avgjør kampen — ikke total score. Handicap-slagene er med i beregningen, og den spilleren som leder med flere hull enn det er igjen å spille, har vunnet og kampen stoppes der.",
-        "example": "Hull 4, par 4: du scorer 4 (netto 4), motspiller scorer 5 (netto 4 med ett slag). Likt → hull deles. Hull 9, par 3: du scorer 3 (netto 3), motspiller scorer 4 (netto 4). Du vinner hullet og leder 1 up. Etter 16 hull: du leder 3 up med 2 hull igjen → 3&2, kampen er avgjort."
+        "long": "Du spiller én mot én, hull for hull. Den som bruker færrest nettoslag på et hull vinner hullet. Det er antall vunne hull som avgjør matchen, ikke total score. Handicap-slagene er med i beregningen, og den spilleren som leder med flere hull enn det er igjen å spille, har vunnet, og matchen stopper der.",
+        "example": "Hull 4, par 4: du scorer 4 (netto 4), motspiller scorer 5 (netto 4 med ett slag). Likt → hull deles. Hull 9, par 3: du scorer 3 (netto 3), motspiller scorer 4 (netto 4). Du vinner hullet og leder 1 up. Etter 16 hull: du leder 3 up med 2 hull igjen → 3&2, matchen er avgjort."
       },
       "fourball_matchplay": {
         "summary": "To mot to, hull for hull. Hver spiller spiller sin egen ball, og lagets beste score teller på hvert hull.",
@@ -2497,7 +2497,7 @@
           },
           {
             "heading": "Innsats og gruppestørrelse",
-            "body": "Dere kan være fra to til fire spillere, altså én flight. Fire er best, for da er det nok folk til at kampen om bango faktisk står. Vanlig oppgjør er en fast sum per poeng, eller at den med flest poeng tar potten. Noen legger til en fjerde kategori for lengste drive på fairway. Runden går raskt, for ingen står og venter på at noen skal telle slag på et hull de alt har mistet. Kombiner det gjerne med en vanlig stableford-runde, så har dere to konkurranser i gang samtidig uten ekstra jobb."
+            "body": "Dere kan være fra to til fire spillere, altså én flight. Fire er best, for da er det flest som kjemper om bango. Vanlig oppgjør er en fast sum per poeng, eller at den med flest poeng tar potten. Noen legger til en fjerde kategori for lengste drive på fairway. Runden går raskt, for ingen står og venter på at noen skal telle slag på et hull de alt har mistet. Kombiner det gjerne med en vanlig stableford-runde, så har dere to konkurranser i gang samtidig uten ekstra jobb."
           }
         ],
         "example": "Hull 5, par 4: A chipper opp på green med andreslag (bingo). B og C er i ruff, og D er i bunkeren, så ingen av dem er på green ennå. Alle kommer på green til slutt. C ligger 60 cm fra hullet, B 1,5 m, D 2 m, A 3 m. C tar bango. Putte-rekkefølge: A putter først (lengst borte), så D og B. C putter sist og går i hull direkte: bongo til C.",
@@ -2516,7 +2516,7 @@
           },
           {
             "q": "Hvor mange bør spille?",
-            "a": "Fire er best. Da blir kampen om bango skarpest, og runden går fortsatt raskt. Dere kan være fra to til fire, altså én flight."
+            "a": "Fire er best. Da er det flest som kjemper om bango, og runden går fortsatt raskt. Dere kan være fra to til fire, altså én flight."
           }
         ]
       },
@@ -8869,7 +8869,7 @@
             "id": "opplegget",
             "chip": "Opplegget",
             "heading": "Fire ting klubbkvelden trenger",
-            "body": "Klubbkvelden krever fire ting: et flightoppsett, en spillform som skalerer, netto handicap for alle, og godkjenning av scorekortene. Får du de fire på plass, går kvelden nesten av seg selv.\n\nFlightene setter du på forhånd, ikke på parkeringsplassen. Tre eller fire spillere per flight. Bland nivåene hvis kvelden skal være sosial, del dem etter nivå hvis du vil ha jevn kamp innad i flighten.\n\nAvtal starttidene med klubben i god tid. Skal hele feltet være ferdig samtidig, spør om shotgun-start, der alle flightene begynner på hvert sitt hull. Da kan du planlegge både servering og premieutdeling til et klokkeslett som holder."
+            "body": "Klubbkvelden krever fire ting: et flightoppsett, en spillform som skalerer, netto handicap for alle, og godkjenning av scorekortene. Får du de fire på plass, går kvelden nesten av seg selv.\n\nFlightene setter du på forhånd, ikke på parkeringsplassen. Tre eller fire spillere per flight. Bland nivåene hvis kvelden skal være sosial, del dem etter nivå hvis du vil ha det jevnt i hver flight.\n\nAvtal starttidene med klubben i god tid. Skal hele feltet være ferdig samtidig, spør om shotgun-start, der alle flightene begynner på hvert sitt hull. Da kan du planlegge både servering og premieutdeling til et klokkeslett som holder."
           },
           {
             "id": "spillform",
@@ -8941,7 +8941,7 @@
       {
         "id": "turneringsdagen",
         "heading": "Turneringsdagen: flighter, tempo og scorekort",
-        "body": "Sett flightene på forhånd, ikke på parkeringsplassen. Er dere over rundt seksti spillere, gjør du det kvelden før. Tre eller fire spillere per flight. Bland nivåene hvis du vil ha en sosial runde, del dem etter nivå hvis du vil ha jevn kamp innad i flighten.\n\nSi tre ting på første tee: når dere spiser, hva premiene er, og hvem som fører score. I Tørny fører hver spiller sine egne slag på mobilen, og resultatlista oppdaterer seg mens dere går. Hele papirjobben forsvinner, og alle ser hvor de ligger på veien inn.\n\nDårlig dekning er ikke noe problem. Appen lagrer slagene lokalt på telefonen og synker når nettet er tilbake, så et hull i skogen uten mobildekning ødelegger ingenting.\n\nEtter runden leverer hver spiller scorekortet sitt, markøren godkjenner, og resultatet er klart. Ingen skal sitte i klubbhuset og summere kolonner mens ølen blir varm."
+        "body": "Sett flightene på forhånd, ikke på parkeringsplassen. Er dere over rundt seksti spillere, gjør du det kvelden før. Tre eller fire spillere per flight. Bland nivåene hvis du vil ha en sosial runde, del dem etter nivå hvis du vil ha det jevnt i hver flight.\n\nSi tre ting på første tee: når dere spiser, hva premiene er, og hvem som fører score. I Tørny fører hver spiller sine egne slag på mobilen, og resultatlista oppdaterer seg mens dere går. Hele papirjobben forsvinner, og alle ser hvor de ligger på veien inn.\n\nDårlig dekning er ikke noe problem. Appen lagrer slagene lokalt på telefonen og synker når nettet er tilbake, så et hull i skogen uten mobildekning ødelegger ingenting.\n\nEtter runden leverer hver spiller scorekortet sitt, markøren godkjenner, og resultatet er klart. Ingen skal sitte i klubbhuset og summere kolonner mens ølen blir varm."
       },
       {
         "id": "golfbox",
