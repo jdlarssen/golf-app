@@ -295,7 +295,7 @@ jest.mock('../data/db', () => ({
     gameId === 'front9-game'
       ? mockState.front.map((holeNumber) => ({ gameId: 'front9-game', userId: 'me', holeNumber, strokes: 4 }))
       : gameId === 'back9-game' && mockState.back
-        ? mockState.back.map((holeNumber) => ({ gameId: 'back9-game', userId: 'me', holeNumber, strokes: 4 }))
+        ? mockState.back.map((holeNumber) => ({ gameId: 'back9-game', userId: 'me', holeNumber, strokes: 4, clientUpdatedAt: '2026-08-30T08:00:00.000Z' }))
         : mockState.scores,
   ),
   listTeeShotsForGame: jest.fn(async () => mockState.teeShots),
@@ -735,6 +735,50 @@ describe('Hole', () => {
     });
   });
 
+  // #3174: stripa følger rekkefølgen gruppa går i (`groupOrder`), ikke hullnumrene.
+  describe('hullstripa: hull som mangler score', () => {
+    const MISSING = /^Hull \d+ – mangler score$/;
+    const missing = () => screen.queryAllByLabelText(MISSING).map((el) => el.props.accessibilityLabel.match(/\d+/)[0]);
+    const played = (start: number, count: number, skip: number[] = []) => {
+      const walked = roundFrom(start).slice(0, count * 2);
+      return walked.filter((row) => !skip.includes(row.holeNumber));
+    };
+    const otherHalf = (label: string) => fireEvent.press(screen.getByLabelText(label));
+
+    it('fra hull 10: hull 11 er hoppet over, og hull 1–9 gjenstår bare', async () => {
+      mockState.scores = played(10, 4, [11]);
+      await renderHole(14);
+      await waitFor(() => expect(missing()).toEqual(['11']));
+      await otherHalf('Vis hull 1–9');
+      expect(missing()).toEqual([]);
+    });
+
+    it('fra hull 10, på hull 3: hullet som ble hoppet over på de siste ni, mangler', async () => {
+      mockState.scores = played(10, 11, [14]);
+      await renderHole(3);
+      await waitFor(() => expect(screen.getByLabelText('Hull 2 – score ført')).toBeTruthy());
+      expect(missing()).toEqual([]);
+      await otherHalf('Vis hull 10–18');
+      expect(missing()).toEqual(['14']);
+    });
+
+    it('ingenting er ført, og du står på hull 10: hull 1–9 mangler ikke', async () => {
+      await renderHole(10);
+      await otherHalf('Vis hull 1–9');
+      expect(missing()).toEqual([]);
+    });
+
+    it.each([
+      ['hull 2 er hoppet over', () => played(1, 11, [2]), 12, ['2']],
+      ['ingenting er ført', () => [], 4, ['1', '2', '3']],
+    ])('fra hull 1 er alt som før: %s', async (_what, scores, holeNumber, expected) => {
+      mockState.scores = scores();
+      await renderHole(holeNumber);
+      if (holeNumber > 9) await otherHalf('Vis hull 1–9');
+      await waitFor(() => expect(missing()).toEqual(expected));
+    });
+  });
+
   describe('skjermer som alt ligger under hullet (#2746)', () => {
     const stack = (under: string) =>
       stackNavigation([
@@ -936,6 +980,13 @@ describe('Hole', () => {
         await fireEvent.press(screen.getByTestId(button));
         expect(nav.navigate.mock.calls).toEqual([['Scorecard', { gameId: 'back9-game' }]]);
         expect(nav.replace).not.toHaveBeenCalled();
+      });
+
+      it('hullstripa: et tomt hull i den halvdelen mangler score', async () => {
+        await on9(back.filter((hole) => hole !== 14));
+        await waitFor(() => expect(screen.getByLabelText('Vis hull 10–18')).toBeTruthy());
+        await fireEvent.press(screen.getByLabelText('Vis hull 10–18'));
+        await waitFor(() => expect(screen.getByLabelText('Hull 14 – mangler score')).toBeTruthy());
       });
 
       it('hull 14 er tomt: dit', async () => {

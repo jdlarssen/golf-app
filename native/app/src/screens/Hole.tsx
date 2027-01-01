@@ -456,7 +456,7 @@ function HoleScreen({ route, navigation }: ScreenProps<'Hole'>) {
           ? { minimum: minTeeShots, rows: teeShots.rows, reload: teeShots.reload }
           : null
       }
-      siblingFilled={sibling.filled}
+      siblingEntered={sibling.entered}
       siblingKnown={sibling.known}
       sync={sync}
       goToHole={goToHole}
@@ -539,7 +539,7 @@ function HoleView({
   choices,
   putts,
   teeShots,
-  siblingFilled,
+  siblingEntered,
   siblingKnown,
   sync,
   goToHole,
@@ -567,9 +567,9 @@ function HoleView({
    * før den lokale basen er lest (tellingen og låsene ville vært feil).
    */
   teeShots: { minimum: number; rows: LocalTeeShot[]; reload: () => Promise<void> } | null;
-  /** #2752: hullene jeg har ført i den andre halvdelen av en delt cup-dag. `null`: ingen vet. */
-  siblingFilled: readonly number[] | null;
-  /** De samme hullene når slagene er hentet, ellers `null` (#3174). Knappene spør her, stripa spør `siblingFilled`. */
+  /** #2752: hullene jeg har ført i den andre halvdelen av en delt cup-dag, og når. `null`: ingen vet. */
+  siblingEntered: ReadonlyMap<number, number> | null;
+  /** De samme hullene når slagene er hentet, ellers `null` (#3174). Knappene spør her, stripa spør `siblingEntered`. */
   siblingKnown: readonly number[] | null;
   /** #2348: rundens køer (`useRoundSyncState`), lest i hullskjermen. */
   sync: ReturnType<typeof useRoundSyncState>;
@@ -1132,6 +1132,14 @@ function HoleView({
     allHolesFilled &&
     groupOrder(ownHoles, bundle.game.startType ?? 'first_tee', entered).at(-1) === holeNumber;
   const deliversHere = holeNumber === lastOwnHole || endsHere;
+  // #3174: stripa sier «mangler score» om hullene gruppa har gått forbi. På en delt cup-dag er det
+  // begge halvdelene. Er ingenting ført, gikk gruppa ut på hullet du står på.
+  const enteredToday = new Map([...entered, ...(siblingEntered ?? [])]);
+  const stripOrder = groupOrder(
+    roundHoles,
+    bundle.game.startType ?? 'first_tee',
+    enteredToday.size > 0 ? enteredToday : new Set([holeNumber]),
+  );
   const countdownOn =
     sunlight &&
     jumpArmed &&
@@ -1216,7 +1224,8 @@ function HoleView({
           <HoleStrip
             holeNumber={holeNumber}
             holes={roundHoles}
-            filled={[...myFilled, ...(siblingFilled ?? [])]}
+            order={stripOrder}
+            filled={[...myFilled, ...(siblingEntered?.keys() ?? [])]}
             onGo={goToHole}
             initialMeasure={stripMeasure}
             onMeasure={onStripMeasure}

@@ -77,8 +77,8 @@ export const STRIP_LABELS = {
   missing: 'Hull {n} – mangler score',
 } as const;
 
-function stripLabel(n: number, filled: boolean, current: number): string {
-  const key = filled ? 'done' : n < current ? 'missing' : 'plain';
+function stripLabel(n: number, filled: boolean, passed: boolean): string {
+  const key = filled ? 'done' : passed ? 'missing' : 'plain';
   return STRIP_LABELS[key].replace('{n}', String(n));
 }
 
@@ -139,6 +139,7 @@ export type StripMeasure = { width: number; measured: Record<string, number> };
 export function HoleStrip({
   holeNumber,
   holes: allHoles,
+  order = allHoles,
   filled,
   onGo,
   initialMeasure,
@@ -147,6 +148,8 @@ export function HoleStrip({
   holeNumber: number;
   /** Hullene i runden, stigende. */
   holes: readonly number[];
+  /** De samme hullene i rekkefølgen gruppa går dem (`groupOrder`). Uten den: stigende. */
+  order?: readonly number[];
   /** Hullene med score på raden du fører. */
   filled: readonly number[];
   onGo: (hole: number) => void;
@@ -156,6 +159,8 @@ export function HoleStrip({
   onMeasure?: (measure: StripMeasure) => void;
 }) {
   const halves = stripHalves(allHoles);
+  // #3174: hullene gruppa har gått forbi. Et tomt hull mangler score bare der.
+  const passed = order.slice(0, Math.max(0, order.indexOf(holeNumber)));
   const [page, setPage] = useState(() => startPage(halves, holeNumber));
   // Stripas bredde, og hvor raden står rullet når bredden er ny (#3042).
   const [frame, setFrame] = useState(() => {
@@ -226,6 +231,7 @@ export function HoleStrip({
         other={other}
         holeNumber={holeNumber}
         filled={filled}
+        passed={passed}
         onGo={onGo}
         onOther={() => show(1 - p, !reduceMotion)}
         fit={fits[p]}
@@ -298,6 +304,7 @@ function StripRow({
   other,
   holeNumber,
   filled,
+  passed,
   onGo,
   onOther,
   fit,
@@ -309,6 +316,7 @@ function StripRow({
   other: readonly number[] | null;
   holeNumber: number;
   filled: readonly number[];
+  passed: readonly number[];
   onGo: (hole: number) => void;
   onOther: () => void;
   fit: ChipFit;
@@ -340,7 +348,7 @@ function StripRow({
             testID={`hole-strip-${n}`}
             accessibilityRole="button"
             accessibilityState={{ selected: isCurrent }}
-            accessibilityLabel={stripLabel(n, isFilled, holeNumber)}
+            accessibilityLabel={stripLabel(n, isFilled, passed.includes(n))}
           >
             <View
               testID={`hole-strip-${n}-pill`}
