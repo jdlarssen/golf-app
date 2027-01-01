@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, use, useActionState, useEffect, useRef, type ReactNode } from 'react';
+import { createContext, use, useActionState, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Input } from './Input';
 import { SubmitButton } from './SubmitButton';
 
@@ -40,9 +40,22 @@ export function EmailInviteScope({
   return <Scope value={{ refused, submit }}>{children}</Scope>;
 }
 
-/** The receipt for the last invitation. Gone once the next one is refused. */
+/**
+ * The page's receipts. The one that stood there when an address was refused
+ * leaves. One that comes later («Avslå», «Send på nytt») shows, though the
+ * refusal still stands in the form.
+ *
+ * `children` is a new object each time the server draws the page, and the same
+ * one when only the form answers. That tells an old receipt from a new one.
+ */
 export function UntilRefused({ children }: { children: ReactNode }) {
-  return useScope().refused ? null : children;
+  const { refused } = useScope();
+  const [last, setLast] = useState<{ refused: RefusedEmail | null; receipt: ReactNode }>({
+    refused,
+    receipt: null,
+  });
+  if (last.refused !== refused) setLast({ refused, receipt: children });
+  return refused && last.receipt === children ? null : children;
 }
 
 export function EmailInviteForm({
