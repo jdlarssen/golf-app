@@ -22,11 +22,9 @@ import { getPickerOrderStats } from '@/lib/wizard/pickerOrderStats';
  * the literal `false` for the same reason, and for #435: no co-player e-post
  * in a non-admin page payload.
  *
- * The friend and club lookups are best-effort and their fallbacks live HERE,
- * inside the cached function. A rejected promise would be cached too and throw
- * in both boundaries, taking down the banner and the whole wizard for one
- * optional lookup. `getNewGameFormData` still throws on a failed users query:
- * that is the page's error boundary, as before.
+ * A failed read throws, in both boundaries, and the page shows the error screen.
+ * «We could not read your friends» must not look like «you have no friends», and
+ * the wizard drops players it cannot find from a saved draft.
  *
  * #2321: the players come back in the picker's order — you first, then the
  * people you last played with. «Last played» needs the friend and club ids, so
@@ -39,13 +37,10 @@ export const getCreateGamePlayerRoster = cache(async (userId: string) => {
       getNewGameFormData(false),
       // #464: friends are the picker source for kompis/cup. Fetched as full
       // PlayerOption rows because users-RLS hides friends you never played with.
-      getFriendPlayerOptions(userId).catch(() => []),
+      getFriendPlayerOptions(userId),
       // #464: club members are the picker source for klubb intent, and must be
       // merged in or members who are not co-players vanish from the roster.
-      getClubMemberPlayerOptions(userId).catch(() => ({
-        memberIdsByClub: {},
-        options: [],
-      })),
+      getClubMemberPlayerOptions(userId),
     ]);
 
   const friendPlayerIds = friends.map((f) => f.id);

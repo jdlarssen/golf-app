@@ -27,8 +27,8 @@ describe('invite eligibility: accepted friendships only, in both homes', () => {
     const source = read('lib/games/inviteEligibility.ts');
     expect(source).toMatch(/getFriendIds\(creatorUserId\)/);
     // The list every picker shows comes from the same reader.
-    expect(read('lib/friends/getFriendPlayerOptions.ts')).toMatch(/getFriendIds\(userId\)/);
-    expect(read('lib/wizard/getWizardMountData.ts')).toMatch(/getFriendIds\(userId\)/);
+    expect(read('lib/friends/getFriendPlayerOptions.ts')).toMatch(/readFriendIds\(userId\)/);
+    expect(read('lib/wizard/getWizardMountData.ts')).toMatch(/readFriendIds\(userId\)/);
 
     const rows: FriendshipRow[] = [
       { id: '1', requester_id: 'me', addressee_id: 'friend', status: 'accepted' },

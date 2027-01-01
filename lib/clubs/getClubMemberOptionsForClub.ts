@@ -1,5 +1,6 @@
 import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { readInChunks } from '@/lib/notifications/inboxReads';
 import type { PlayerOption } from '@/app/[locale]/admin/games/new/GameForm';
 
 type MemberRow = { user_id: string };
@@ -20,7 +21,8 @@ type MemberUserRow = {
  * en oppgitt `clubId` framfor kallerens egne klubber — en global admin som ikke
  * selv er medlem av målklubben skal likevel kunne hente klubbens medlemmer ved
  * opprettelse av en klubb-liga. Speiler ellers samme mønster: admin-client,
- * e-post-fri (#435), best-effort → tom liste ved feil.
+ * e-post-fri (#435). Throws when a read fails: an empty list means «no members».
+ * The member ids go in slices.
  */
 export async function getClubMemberOptionsForClub(
   clubId: string,
@@ -32,24 +34,17 @@ export async function getClubMemberOptionsForClub(
     .select('user_id')
     .eq('group_id', clubId)
     .returns<MemberRow[]>();
-  if (membersErr || !members) {
-    if (membersErr)
-      console.error('[getClubMemberOptionsForClub] member lookup failed', membersErr);
-    return [];
-  }
-  const memberUserIds = members.map((m) => m.user_id);
-  if (memberUserIds.length === 0) return [];
+  if (membersErr) throw membersErr;
 
-  const { data: users, error: usersErr } = await admin
-    .from('users')
-    .select('id, name, nickname, hcp_index, profile_completed_at, gender, level')
-    .in('id', memberUserIds)
-    .returns<MemberUserRow[]>();
-  if (usersErr || !users) {
-    if (usersErr)
-      console.error('[getClubMemberOptionsForClub] user lookup failed', usersErr);
-    return [];
-  }
+  const users = await readInChunks(
+    members.map((m) => m.user_id),
+    (slice) =>
+      admin
+        .from('users')
+        .select('id, name, nickname, hcp_index, profile_completed_at, gender, level')
+        .in('id', slice)
+        .returns<MemberUserRow[]>(),
+  );
 
   return users.map((u) => ({
     id: u.id,

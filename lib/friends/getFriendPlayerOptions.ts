@@ -1,6 +1,7 @@
 import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { getFriendIds } from './getFriendIds';
+import { readInChunks } from '@/lib/notifications/inboxReads';
+import { readFriendIds } from './getFriendIds';
 import type { PlayerOption } from '@/app/[locale]/admin/games/new/GameForm';
 
 type FriendUserRow = {
@@ -23,26 +24,26 @@ type FriendUserRow = {
  * dette ville de ikke vært i veiviserens spiller-liste. Ingen e-post (samme
  * personvern som #435).
  *
- * Best-effort: ved feil returneres tom liste.
+ * Throws when a read fails, so the page shows the error screen: an empty list means
+ * «no friends yet», and the wizard drops players it cannot find from a saved draft.
+ * The ids go in slices, since one address cannot hold a long list.
  */
 export async function getFriendPlayerOptions(
   userId: string,
 ): Promise<PlayerOption[]> {
-  const connectionIds = await getFriendIds(userId);
+  const connectionIds = await readFriendIds(userId);
   if (connectionIds.length === 0) return [];
 
   const admin = getAdminClient();
-  const { data, error } = await admin
-    .from('users')
-    .select('id, name, nickname, hcp_index, profile_completed_at, gender, level')
-    .in('id', connectionIds)
-    .returns<FriendUserRow[]>();
-  if (error || !data) {
-    if (error) console.error('[getFriendPlayerOptions] lookup failed', error);
-    return [];
-  }
+  const users = await readInChunks(connectionIds, (slice) =>
+    admin
+      .from('users')
+      .select('id, name, nickname, hcp_index, profile_completed_at, gender, level')
+      .in('id', slice)
+      .returns<FriendUserRow[]>(),
+  );
 
-  return data.map((u) => ({
+  return users.map((u) => ({
     id: u.id,
     name: u.name,
     nickname: u.nickname ?? null,

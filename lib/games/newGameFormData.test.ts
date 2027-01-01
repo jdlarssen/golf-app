@@ -81,7 +81,7 @@ vi.mock('@/lib/supabase/admin', () => ({
 // 0251: whose guest it is. The lookup is the test's; the filter is the rule's.
 const foreignGuestIds = vi.fn<() => Promise<Set<string>>>(async () => new Set());
 vi.mock('@/lib/games/guestOwnership', () => ({
-  withoutForeignGuests: async <T extends { id: string; isGuest?: boolean }>(
+  withoutForeignGuestsOrThrow: async <T extends { id: string; isGuest?: boolean }>(
     _actor: string,
     rows: T[],
   ) => {
