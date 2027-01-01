@@ -119,4 +119,61 @@ describe('loadFlightDeliveryCards', () => {
       /roster: nede/,
     );
   });
+
+  describe('a split cup day', () => {
+    const back9 = { game_mode: 'best_ball' as const, mode_config: null, hole_from: 10, hole_to: 18, tournament_id: 'cup', source_game_id: null, is_round_card: false };
+    const guest = { users: { name: 'Gjest', is_guest: true } };
+    const roster = [rosterRow('kari', { team_number: 1 }), rosterRow('gjest', { team_number: 2, ...guest }), rosterRow('ola', { team_number: 2 })];
+    const half = (user_id: string, from: number) => fullCard(user_id, 'kari').filter((s) => s.hole_number >= from && s.hole_number < from + 9);
+    const TEE = '2026-08-07T08:00:00Z';
+    const hosts = [
+      { id: GAME_ID, game_mode: 'best_ball', hole_from: 10, hole_to: 18, scheduled_tee_off_at: TEE, created_at: null },
+      { id: 'front', game_mode: 'greensome_matchplay', hole_from: 1, hole_to: 9, scheduled_tee_off_at: TEE, created_at: null },
+    ];
+    const frontRoster = ['kari', 'gjest', 'ola'].map((user_id) => ({ game_id: 'front', user_id, team_number: user_id === 'kari' ? 1 : 2, withdrawn_at: null, submitted_at: null }));
+    const reads = (status = 'active', frontScores = half('gjest', 1)) =>
+      buildSupabaseMock([
+        { data: roster, error: null },
+        { data: half('gjest', 10), error: null },
+        { data: hosts.map((h) => (h.id === 'front' ? { ...h, status } : h)), error: null },
+        { data: [{ game_id: 'front', submitted_at: null, team_number: 1 }], error: null },
+        { data: frontRoster, error: null },
+        { data: frontScores.map((s) => ({ ...s, game_id: 'front', updated_at: TEE, client_updated_at: TEE })), error: null },
+      ]);
+    const card = { userId: 'gjest', name: 'Gjest', isGuest: true, missingHoles: 0 };
+
+    it('every hole is in on both halves → the guest’s card', async () => {
+      // The team's strokes on 1–9 sit on one row, here the guest's own (the first id).
+      adminMock = reads();
+      await expect(loadFlightDeliveryCards(GAME_ID, 'kari', back9)).resolves.toEqual([card]);
+    });
+
+    it('a hole short on 1–9 → no card', async () => {
+      adminMock = reads('active', half('gjest', 1).slice(1));
+      await expect(loadFlightDeliveryCards(GAME_ID, 'kari', back9)).resolves.toEqual([]);
+    });
+
+    it('holes 1–9 are over → only 10–18 counts, and no stroke is read there', async () => {
+      adminMock = reads('finished', []);
+      await expect(loadFlightDeliveryCards(GAME_ID, 'kari', back9)).resolves.toEqual([card]);
+      expect(adminMock.__fromCalls.filter((c) => c.table === 'scores' && c.method === 'select')).toHaveLength(1);
+    });
+
+    it('no guest left → one read', async () => {
+      adminMock = buildSupabaseMock([{ data: [rosterRow('kari'), rosterRow('ola'), rosterRow('gjest', { ...guest, submitted_at: TEE })], error: null }]);
+      await expect(loadFlightDeliveryCards(GAME_ID, 'kari', back9)).resolves.toEqual([]);
+      expect(adminMock.__fromCalls.filter((c) => c.method === 'select')).toHaveLength(1);
+    });
+
+    it('throws when the read of 1–9 fails', async () => {
+      adminMock = buildSupabaseMock([
+        { data: roster, error: null },
+        { data: half('gjest', 10), error: null },
+        { data: hosts, error: null },
+        { data: [{ game_id: 'front', submitted_at: null, team_number: 1 }], error: null },
+        { data: null, error: { message: 'nede' } },
+      ]);
+      await expect(loadFlightDeliveryCards(GAME_ID, 'kari', back9)).rejects.toThrow(/nede/);
+    });
+  });
 });

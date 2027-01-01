@@ -934,3 +934,136 @@ describe('submitScorecardCore — hvem sitt utslag (#2580)', () => {
     expect(adminMock.__fromCalls.some((c) => c.table === 'team_tee_shots')).toBe(false);
   });
 });
+
+describe('submitScorecardCore — the guests on a split cup day', () => {
+  const TEE = '2026-08-07T08:00:00Z';
+  const hosts = [
+    { id: GAME_ID, game_mode: 'best_ball', hole_from: 10, hole_to: 18, scheduled_tee_off_at: TEE, created_at: null },
+    { id: 'front', game_mode: 'greensome_matchplay', hole_from: 1, hole_to: 9, scheduled_tee_off_at: TEE, created_at: null },
+  ];
+  const back9 = activeGame({ game_mode: 'best_ball', hole_from: 10, hole_to: 18, tournament_id: 'cup' });
+  const guest = (userId: string) => ({ userId, name: userId, isGuest: true, missingHoles: 0 });
+  /** The guests' open cards for 1–9, as the core reads them after the write. */
+  const open = (...rows: [string, number][]) => ({ data: rows.map(([user_id, team_number]) => ({ user_id, team_number })), error: null });
+  const mine = (submitted_at: string | null = null) => ({ data: [{ game_id: 'front', submitted_at, team_number: 1 }], error: null });
+  const caller = (written: string[], own = membership({ team_number: 1 })) =>
+    buildSupabaseMock([
+      { data: back9, error: null },
+      { data: own, error: null },
+      { data: written.map((user_id) => ({ user_id })), error: null },
+      { data: { name: 'Ola Nordmann' }, error: null },
+    ]);
+  const filters = (mock: ReturnType<typeof buildSupabaseMock>, column: string) => mock.__fromCalls.filter((c) => c.table === 'game_players' && c.args[0] === column && (c.method === 'in' || c.method === 'eq')).map((c) => [c.method, c.args[1]]);
+
+  it('guests on two teams go with my card, and both teams’ cards for 1–9', async () => {
+    loadCardsMock.mockResolvedValueOnce([guest('gjest-1'), guest('gjest-2')]);
+    const supabase = caller([USER_ID, 'gjest-1', 'gjest-2']);
+    adminMock = buildSupabaseMock([{ data: hosts, error: null }, mine(), open(['gjest-1', 1], ['gjest-2', 2]), { data: [{ user_id: USER_ID }], error: null }]);
+
+    // Build 18 and older send no `alsoFor` here; the answer counts the guests all the same.
+    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID)).resolves.toEqual({ ok: true, alreadySubmitted: false, submitted: 3, alsoDelivered: 2 });
+
+    expect(updateCalls(supabase)).toHaveLength(1);
+    expect(filters(supabase, 'user_id')).toContainEqual(['in', [USER_ID, 'gjest-1', 'gjest-2']]);
+    expect(updateCalls(adminMock)).toHaveLength(1);
+    expect(filters(adminMock, 'team_number')).toEqual([['in', [1, 2]]]);
+    expect(notified('scorecard_submitted').map((n) => n.payload.player_id)).toEqual([USER_ID, 'gjest-1', 'gjest-2']);
+  });
+
+  it('two phones at once: the one that came second takes its own card only', async () => {
+    // Both read the guest as open. The first one's write has the guest; the second finds the row delivered.
+    loadCardsMock.mockResolvedValueOnce([guest('gjest-2')]);
+    const supabase = caller([USER_ID]);
+    adminMock = buildSupabaseMock([
+      { data: [{ user_id: 'gjest-2', submitted_at: TEE, withdrawn_at: null }], error: null }, // the reread
+      { data: hosts, error: null },
+      mine(),
+      { data: [{ user_id: USER_ID }], error: null },
+    ]);
+
+    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID)).resolves.toEqual({ ok: true, alreadySubmitted: false, submitted: 1, alsoDelivered: 0 });
+    // The guest's team on 1–9 belongs to the first phone's delivery.
+    expect(filters(adminMock, 'team_number')).toEqual([['eq', 1]]);
+    expect(filters(adminMock, 'user_id').filter(([method]) => method === 'in')).toEqual([['in', ['gjest-2']]]); // the reread alone
+    expect(notified('scorecard_submitted').map((n) => n.payload.player_id)).toEqual([USER_ID]);
+  });
+
+  it('my card is in from before → the guest’s goes, and only that team’s on 1–9', async () => {
+    loadCardsMock.mockResolvedValueOnce([guest('gjest-2')]);
+    const supabase = caller(['gjest-2'], membership({ team_number: 1, submitted_at: TEE }));
+    adminMock = buildSupabaseMock([{ data: hosts, error: null }, mine(TEE), open(['gjest-2', 2]), { data: [{ user_id: 'gjest-2' }], error: null }]);
+
+    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID)).resolves.toMatchObject({ ok: true, submitted: 1, alsoDelivered: 1 });
+    expect(filters(adminMock, 'team_number')).toEqual([['eq', 2]]);
+  });
+
+  it('my card for 1–9 was opened again → the guest’s delivery leaves it open', async () => {
+    loadCardsMock.mockResolvedValueOnce([guest('gjest-2')]);
+    const supabase = caller(['gjest-2'], membership({ team_number: 1, submitted_at: TEE }));
+    adminMock = buildSupabaseMock([{ data: hosts, error: null }, mine(), open(['gjest-2', 2]), { data: [{ user_id: 'gjest-2' }], error: null }]);
+
+    await submitScorecardCore(asClient(supabase), GAME_ID, USER_ID);
+    expect(filters(adminMock, 'team_number')).toEqual([['eq', 2]]);
+  });
+
+  it('holes 1–9 are over → nothing is written there', async () => {
+    loadCardsMock.mockResolvedValueOnce([guest('gjest-2')]);
+    const supabase = caller([USER_ID, 'gjest-2']);
+    adminMock = buildSupabaseMock([{ data: hosts.map((h) => (h.id === 'front' ? { ...h, status: 'finished' } : h)), error: null }, mine(TEE)]);
+
+    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID)).resolves.toMatchObject({ ok: true, submitted: 2 });
+    expect(updateCalls(adminMock)).toEqual([]);
+  });
+
+  it('the write on 1–9 fails → every card on 10–18 is taken back, and nobody is told', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    loadCardsMock.mockResolvedValueOnce([guest('gjest-2')]);
+    const supabase = caller([USER_ID, 'gjest-2']);
+    adminMock = buildSupabaseMock([
+      { data: hosts, error: null },
+      mine(),
+      open(['gjest-2', 2]),
+      { data: null, error: { message: 'nede' } },
+      { data: [{ user_id: USER_ID }, { user_id: 'gjest-2' }], error: null },
+    ]);
+
+    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID)).resolves.toEqual({ ok: false, reason: 'db' });
+    expect(updateCalls(adminMock).map((c) => (c.args[0] as { submitted_at: unknown }).submitted_at)).toEqual([expect.any(String), null]);
+    expect(filters(adminMock, 'user_id')).toContainEqual(['in', [USER_ID, 'gjest-2']]);
+    expect(notifyMock).not.toHaveBeenCalled();
+    log.mockRestore();
+  });
+
+  it('the guests could not be read → my own card goes as before', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    loadCardsMock.mockRejectedValueOnce(new Error('nede'));
+    const supabase = caller([USER_ID]);
+    adminMock = buildSupabaseMock([{ data: hosts, error: null }, mine(), { data: [{ user_id: USER_ID }], error: null }]);
+
+    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID)).resolves.toMatchObject({ ok: true, submitted: 1 });
+    log.mockRestore();
+  });
+
+  it('the page named the guests, and they could not be read → db, nothing is written', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    loadCardsMock.mockRejectedValueOnce(new Error('nede'));
+    const supabase = caller([USER_ID]);
+
+    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID, { alsoFor: ['gjest-2'] })).resolves.toEqual({ ok: false, reason: 'db' });
+    expect(updateCalls(supabase)).toEqual([]);
+    log.mockRestore();
+  });
+
+  it('any other game: nobody goes along unasked', async () => {
+    loadCardsMock.mockResolvedValueOnce([guest('gjest-2')]);
+    const supabase = buildSupabaseMock([
+      { data: activeGame(), error: null },
+      { data: membership(), error: null },
+      { data: [{ user_id: USER_ID }], error: null },
+      { data: { name: 'Ola Nordmann' }, error: null },
+    ]);
+    await expect(submitScorecardCore(asClient(supabase), GAME_ID, USER_ID)).resolves.toMatchObject({ submitted: 1, alsoDelivered: 0 });
+    expect(loadCardsMock).not.toHaveBeenCalled();
+    loadCardsMock.mockReset().mockResolvedValue([]);
+  });
+});

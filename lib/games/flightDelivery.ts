@@ -1,8 +1,9 @@
 import { cardModeOf, modeCollapsesToTeamCard, type GameMode } from '@/lib/scoring/modes/types';
-import { holeRangeForGame, isFullRound } from '@/lib/scoring/holeSegment';
+import { halfForRange, holeRangeForGame, isFullRound } from '@/lib/scoring/holeSegment';
 import { canApproveScorecardFor, type FlightPlayer } from './flightScope';
 import { ownedScoresByPlayer } from './filledHoles';
 import { holeNumbersForRange } from './holeScope';
+import { frontNineLeft } from './segmentSiblingRules';
 import { enteredAllBy } from '../league/leagueMarker';
 
 // Levering for flighten (#2200): den som fører slagene, kan levere kortene til
@@ -57,27 +58,91 @@ export function flightDeliveryPool(
   actorId: string,
   input: { players: readonly DeliveryPlayer[]; game: DeliveryGame },
 ): string[] {
-  const { players, game } = input;
-  const mode = game.game_mode;
+  // A part of a cup round is delivered through its sibling (#1466), and only the
+  // guests go along there (`splitDayGuests`). A match of its own over nine holes
+  // has no sibling, so its cards go as any other (#3198).
+  if (input.game.tournament_id != null && !isFullRound(holeRangeForGame(input.game))) return [];
+  return openCardsInFlight(actorId, input).map((p) => p.user_id);
+}
 
+/** The flightmates' undelivered cards the actor may keep, whatever part of a round the game is. */
+function openCardsInFlight(
+  actorId: string,
+  { players, game }: { players: readonly DeliveryPlayer[]; game: DeliveryGame },
+): DeliveryPlayer[] {
+  const mode = game.game_mode;
   if (modeCollapsesToTeamCard(mode, 18)) return [];
-  // A part of a cup round is delivered through its sibling (#1466). A match of its
-  // own over nine holes has none, so its cards go as any other (#3198).
-  if (game.tournament_id != null && !isFullRound(holeRangeForGame(game))) return [];
   if (game.source_game_id != null) return [];
 
   const actor = players.find((p) => p.user_id === actorId);
   if (!actor || actor.withdrawn_at != null) return [];
 
   const flight = [...players];
-  return players
-    .filter(
-      (p) =>
-        p.user_id !== actorId &&
-        p.withdrawn_at == null &&
-        p.submitted_at == null &&
-        canApproveScorecardFor(flight, mode, actorId, p.user_id),
-    )
+  return players.filter(
+    (p) =>
+      p.user_id !== actorId &&
+      p.withdrawn_at == null &&
+      p.submitted_at == null &&
+      canApproveScorecardFor(flight, mode, actorId, p.user_id),
+  );
+}
+
+/**
+ * #1466: holes 10–18 of a split cup day, where one delivery covers the whole
+ * round. A derived match has no card of its own.
+ */
+export function deliversSplitDay(
+  game: Pick<DeliveryGame, 'hole_from' | 'hole_to' | 'tournament_id' | 'source_game_id'>,
+): boolean {
+  return halfForRange(holeRangeForGame(game)) === 'back9' && game.tournament_id != null && game.source_game_id == null;
+}
+
+/**
+ * #3174: the guests whose cards go in when a player with an account delivers a
+ * split cup day, in roster order. A guest cannot deliver, so the card would stay
+ * open until the organiser finished the match without it.
+ *
+ * Every hole must have strokes, on both halves: the delivery locks them both.
+ * `frontNine` holds the holes on each open card for 1–9 (`segmentCards`); a guest
+ * without one has nothing left there. A flightmate with an account is not here:
+ * they deliver their own, and the installed apps cannot say that theirs goes along.
+ */
+export function splitDayGuests(
+  actorId: string,
+  input: {
+    players: readonly DeliveryPlayer[];
+    scores: readonly DeliveryScore[];
+    game: DeliveryGame;
+    frontNine: ReadonlyMap<string, Iterable<number>>;
+  },
+): string[] {
+  const { game, players, frontNine } = input;
+  const range = holeRangeForGame(game);
+  const holes = holeNumbersForRange(range);
+  const owned = ownedScoresByPlayer({
+    players,
+    scores: input.scores.filter((s) => s.strokes != null),
+    mode: cardModeOf(game.game_mode, game.mode_config),
+  });
+  return splitDayGuestPool(actorId, input).filter((guest) => {
+    const filled = new Set((owned.get(guest) ?? []).map((row) => row.hole_number));
+    return (
+      holes.every((hole) => filled.has(hole)) &&
+      frontNineLeft(range, { mySubmittedAt: null }, frontNine.get(guest) ?? null).length === 0
+    );
+  });
+}
+
+/** Who {@link splitDayGuests} can name, before any strokes are read. */
+export function splitDayGuestPool(
+  actorId: string,
+  input: { players: readonly DeliveryPlayer[]; game: DeliveryGame },
+): string[] {
+  if (!deliversSplitDay(input.game)) return [];
+  // A guest's card delivered through a scoring link takes nobody along.
+  if (input.players.some((p) => p.user_id === actorId && p.is_guest)) return [];
+  return openCardsInFlight(actorId, input)
+    .filter((p) => p.is_guest)
     .map((p) => p.user_id);
 }
 

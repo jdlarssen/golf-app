@@ -36,7 +36,7 @@ import { getRatingForGender, playerTee, type TeeBoxRatings } from '@/lib/games/t
 import { parForPlayer, teeFigureForRound, type HoleParByGender } from '@/lib/games/parDisplay';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { isHoleInRange, firstHoleForRange } from '@/lib/games/holeScope';
-import { findSegmentSibling } from '@/lib/games/segmentSibling';
+import { findSegmentSibling, type SegmentSibling } from '@/lib/games/segmentSibling';
 import { frontNineLeft } from '@/lib/games/segmentSiblingRules';
 import { segmentCards } from '@/lib/games/segmentCards';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -44,7 +44,7 @@ import {
   loadFlightDeliveryCards,
   type FlightDeliveryCard,
 } from '@/lib/games/loadFlightDelivery';
-import type { DeliveryGame } from '@/lib/games/flightDelivery';
+import { deliversSplitDay, type DeliveryGame } from '@/lib/games/flightDelivery';
 import { formatWholeHcpDisplay } from '@/lib/handicap/signFormat';
 import {
   cardModeOf,
@@ -52,7 +52,7 @@ import {
   type GameMode,
   type ScoringGender,
 } from '@/lib/scoring/modes/types';
-import { halfForRange, holeRangeForGame, type HoleRange } from '@/lib/scoring/holeSegment';
+import { holeRangeForGame, type HoleRange } from '@/lib/scoring/holeSegment';
 import type { AppLocale } from '@/i18n/routing';
 import { readMinTeeShots, teeShotDeliveryAdvice } from '@/lib/games/teeShots';
 import { readTeamTeeShotStatuses } from '@/lib/games/teeShotRead';
@@ -245,13 +245,12 @@ export default async function SubmitPage({
       : players.filter((p) => p.team_number === me.team_number);
 
   // K11-3: the cards «Lever» waits on when my own card is already in, and the
-  // holes my team shares, `player:hole` on a teammate's row (#3174). No
-  // sibling is passed: FlightOnlyBody's gate covers this game only
-  // (`blockingGameIds={[gameId]}`), so a front9 stroke is outside it either
-  // way, and inside this game the delivery locks [me, ...mates]. ReviewBody
-  // asks with the sibling it already loads.
+  // holes my team shares, `player:hole` on a teammate's row (#3174). On a split
+  // cup day a guest's delivery locks holes 1–9 too, so that game is in the gate.
+  // ReviewBody asks with the sibling it loads itself.
   const teamIds = myTeam.map((p) => p.user_id);
-  const deliveredUserIds = deliveredCardIds(userId, game, teamIds, null, flightCards);
+  const frontSibling = me.submitted_at ? await front9SiblingOf(id, userId, game) : null;
+  const deliveredUserIds = deliveredCardIds(userId, game, teamIds, frontSibling, flightCards);
 
   const matchCard = emptyHoleCanLeaveMatchOpen({
     tournamentId: game.tournament_id,
@@ -296,6 +295,7 @@ export default async function SubmitPage({
           // #2200: my own card is in; only the flightmates' cards are left.
           <FlightOnlyBody
             gameId={id}
+            frontNineGameId={frontSibling?.gameId}
             cards={flightCards}
             submitAction={submitAction}
             deliveredUserIds={deliveredUserIds}
@@ -394,15 +394,12 @@ async function ReviewBody({
   // both halves. Surface that when the front9 sibling is still undelivered.
   // findSegmentSibling only resolves for a back9 host with a tournament; every
   // other submit page pays nothing (the gate below short-circuits the lookup).
-  const front9Sibling =
-    halfForRange(holeRange) === 'back9' && tournamentId != null
-      ? await findSegmentSibling(currentUserId, {
-          gameId,
-          holeRange,
-          sourceGameId: null,
-          tournamentId,
-        })
-      : null;
+  const front9Sibling = await front9SiblingOf(gameId, currentUserId, {
+    hole_from: holeRange.from,
+    hole_to: holeRange.to,
+    tournament_id: tournamentId,
+    source_game_id: null,
+  });
   const showWholeRoundNotice =
     front9Sibling != null && front9Sibling.mySubmittedAt == null;
   // K11-3: the cards «Lever» waits on; the sibling decides it too (#1466).
@@ -672,6 +669,21 @@ async function ReviewBody({
   );
 }
 
+/** #1466: the game with holes 1–9 of my split cup day, when this is holes 10–18. No read for any other game. */
+async function front9SiblingOf(
+  gameId: string,
+  userId: string,
+  game: Parameters<typeof deliversSplitDay>[0],
+): Promise<SegmentSibling | null> {
+  if (!deliversSplitDay(game)) return null;
+  return findSegmentSibling(userId, {
+    gameId,
+    holeRange: holeRangeForGame(game),
+    sourceGameId: null,
+    tournamentId: game.tournament_id,
+  });
+}
+
 /**
  * #2200: whose cards I kept, and may deliver with my own. A failed read offers
  * none rather than blocking my own delivery; the core reads the list again.
@@ -712,6 +724,7 @@ async function nameJoiner() {
  */
 async function FlightOnlyBody({
   gameId,
+  frontNineGameId,
   cards,
   submitAction,
   deliveredUserIds,
@@ -722,6 +735,8 @@ async function FlightOnlyBody({
   matchCard,
 }: {
   gameId: string;
+  /** #3174: the game with holes 1–9 of a split cup day, which this delivery locks too. */
+  frontNineGameId: string | undefined;
   cards: readonly FlightDeliveryCard[];
   submitAction: (formData: FormData) => void | Promise<void>;
   /** K11-3: the cards this delivery locks; undefined in a team format. */
@@ -783,7 +798,7 @@ async function FlightOnlyBody({
                   ? [t('confirmOthers', { names }), missingLines.join('\n'), matchNote].filter(Boolean).join('\n\n')
                   : undefined
               }
-              blockingGameIds={[gameId]}
+              blockingGameIds={frontNineGameId ? [gameId, frontNineGameId] : [gameId]}
               alsoFor={group.map((c) => c.userId)}
               emptyHolesOk={group.filter((c) => c.missingHoles > 0).map((c) => c.userId)}
               deliveredUserIds={deliveredUserIds}
