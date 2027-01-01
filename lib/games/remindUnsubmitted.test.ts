@@ -138,6 +138,9 @@ vi.mock('@/lib/notifications/deliveryReminder', () => ({
   sendDeliveryReminder: vi.fn(),
 }));
 
+const frontMock = vi.hoisted(() => vi.fn());
+vi.mock('./frontNineCards', () => ({ undeliveredFrontNineCards: frontMock }));
+
 import { sendDeliveryReminder } from '@/lib/notifications/deliveryReminder';
 import { previewReminder, sendReminders } from './remindUnsubmitted';
 
@@ -574,6 +577,21 @@ describe('sendReminders — split-dag (#1466)', () => {
       'select game_players',
       'update game_players',
     ]);
+  });
+});
+
+describe('holes 10–18 of a split cup day (#3174)', () => {
+  it('a player with holes 1–9 left is unfinished and is not reminded', async () => {
+    db.game = { ...db.game!, hole_from: 10, hole_to: 18, tournament_id: 'cup-1' };
+    db.players = [player('startet-pa-10'), player('ferdig')];
+    db.scores = ['startet-pa-10', 'ferdig'].flatMap((id) => holes(id, 9).map((row) => ({ ...row, hole_number: row.hole_number + 9 })));
+    frontMock.mockResolvedValue(new Map([['startet-pa-10', { filled: new Set([1, 2]), newestAt: 0 }]]));
+
+    await expect(previewReminder(GAME_ID)).resolves.toMatchObject({
+      targetUserIds: ['ferdig'],
+      unremindable: { unfinished: 1, guests: 0, splitDay: 0 },
+    });
+    frontMock.mockReset();
   });
 });
 

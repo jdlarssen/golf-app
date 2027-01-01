@@ -1,3 +1,5 @@
+import { openFrontNine, type FrontNineCard } from './segmentSiblingRules';
+
 /**
  * Leverings-status per spiller for admin-spillerstatus-flaten (#376).
  *
@@ -76,6 +78,8 @@ type ReminderSelectionOpts<T extends ReminderRosterRow> = {
    * back9-spillet). Tom/utelatt for vanlige spill og back9-spill.
    */
   undeliveredSiblingUserIds?: ReadonlySet<string>;
+  /** #3174: de uleverte kortene for hull 1–9, når spillet er hull 10–18 av en delt cup-dag. */
+  frontNineCards?: ReadonlyMap<string, FrontNineCard>;
 };
 
 /**
@@ -97,7 +101,7 @@ function reminderReach<T extends ReminderRosterRow>(
   if (p.submitted_at || p.withdrawn_at) return null;
   if (p.users?.is_guest) return 'guest';
   if (opts.undeliveredSiblingUserIds?.has(p.user_id)) return 'split_day';
-  if ((opts.filledByUser.get(p.user_id) ?? 0) < opts.expectedHoles) {
+  if ((opts.filledByUser.get(p.user_id) ?? 0) < opts.expectedHoles || openFrontNine(opts.frontNineCards?.get(p.user_id))) {
     return 'unfinished';
   }
   return 'target';

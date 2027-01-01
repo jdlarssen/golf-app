@@ -6,6 +6,7 @@ import {
   type SweepScore,
 } from './deliveryReminderSweep';
 import type { DeliveryGame } from './flightDelivery';
+import type { FrontNineCard } from './segmentSiblingRules';
 
 // Type A (#2200 del 2): who gets the delivery reminder, and for which cards.
 // A card is due a quarter of an hour after its last hole (the owner's answer
@@ -52,13 +53,14 @@ function card(
   }));
 }
 
-function groups(players: SweepPlayer[], scores: SweepScore[], opts: { game?: DeliveryGame; siblings?: Set<string> } = {}) {
+function groups(players: SweepPlayer[], scores: SweepScore[], opts: { game?: DeliveryGame; siblings?: Set<string>; front?: Map<string, FrontNineCard> } = {}) {
   return deliveryReminderGroups({
     players,
     scores,
     game: opts.game ?? stableford,
     now: NOW,
     undeliveredSiblingUserIds: opts.siblings,
+    frontNineCards: opts.front,
   });
 }
 
@@ -177,6 +179,26 @@ describe('deliveryReminderGroups', () => {
     expect(groups([player('kari')], scores, { game: front9 })).toEqual([
       { recipientId: 'kari', cardUserIds: ['kari'], otherCardUserIds: [] },
     ]);
+  });
+
+  // #3174: a group that started on hole 10 still has holes 1–9 in the other game.
+  describe('split cup day, holes 10–18 are full', () => {
+    const back9: DeliveryGame = { game_mode: 'best_ball', mode_config: null, hole_from: 10, hole_to: 18, tournament_id: 'cup', source_game_id: null, is_round_card: false };
+    const full = card('kari', 'kari', { holes: 9 }).map((row) => ({ ...row, hole_number: row.hole_number + 9 }));
+    const front = (holes: number, newestAt: string) =>
+      new Map([['kari', { filled: new Set(Array.from({ length: holes }, (_, i) => i + 1)), newestAt: Date.parse(newestAt) }]]);
+    const reminder = [{ recipientId: 'kari', cardUserIds: ['kari'], otherCardUserIds: [] }];
+    const JUST_NOW = new Date(NOW - 60_000).toISOString();
+
+    it.each([
+      ['holes 1–9 are not played', front(0, OLD), []],
+      ['one of holes 1–9 is left', front(8, OLD), []],
+      ['holes 1–9 are full, and the last one is a minute old', front(9, JUST_NOW), []],
+      ['holes 1–9 are full and quiet', front(9, OLD), reminder],
+      ['holes 1–9 are delivered, or not hers', new Map(), reminder],
+    ])('%s', (_what, cards, expected) => {
+      expect(groups([player('kari')], full, { game: back9, front: cards })).toEqual(expected);
+    });
   });
 
   // #3198: an app build from before the change cannot deliver another player's

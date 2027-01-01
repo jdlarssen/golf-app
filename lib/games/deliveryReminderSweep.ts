@@ -7,6 +7,7 @@ import {
   type DeliveryScore,
 } from './flightDelivery';
 import { holeCountForRange } from './holeScope';
+import { openFrontNine, type FrontNineCard } from './segmentSiblingRules';
 import { teamScoreOwnerId } from './teamCaptain';
 import { deliveryCoversWholeTeam } from './teamDelivery';
 import { holeRangeForGame, isFullRound } from '@/lib/scoring/holeSegment';
@@ -50,7 +51,9 @@ export type ReminderGroup = {
  *
  * Et kort er med når det er fullt (hvert hull i segmentet har slag), ikke
  * levert, ikke trukket og ikke purret før. En front9-spiller med ulevert
- * back9-søsken purres via back9 (#1466) og er ikke med.
+ * back9-søsken purres via back9 (#1466) og er ikke med. På back9 venter kortet
+ * til hull 1–9 også er fulle, så lenge de er uleverte: en gruppe kan gå ut på
+ * hull 10 (#3174).
  *
  * Mottakeren er den som tastet siste hull, når hen kan levere kortet: sitt eget,
  * lagets kort der én levering dekker laget, eller et kort leveringsregelen lar hen
@@ -78,8 +81,10 @@ export function deliveryReminderGroups(input: {
   game: DeliveryGame;
   now: number;
   undeliveredSiblingUserIds?: ReadonlySet<string>;
+  /** #3174: de uleverte kortene for hull 1–9, når spillet er hull 10–18 (`undeliveredFrontNineCards`). */
+  frontNineCards?: ReadonlyMap<string, FrontNineCard>;
 }): ReminderGroup[] {
-  const { players, scores, game, now, undeliveredSiblingUserIds } = input;
+  const { players, scores, game, now, undeliveredSiblingUserIds, frontNineCards } = input;
   const mode = game.game_mode;
   const expectedHoles = holeCountForRange(holeRangeForGame(game));
   const owned = ownedScoresByPlayer({
@@ -150,6 +155,8 @@ export function deliveryReminderGroups(input: {
 
     const rows = owned.get(p.user_id) ?? [];
     if (rows.length < expectedHoles) continue;
+    const frontNine = frontNineCards?.get(p.user_id);
+    if (openFrontNine(frontNine)) continue;
 
     // Siste hull: nyeste `updated_at`; ved likt tidspunkt vinner høyest hull.
     let last = rows[0];
@@ -161,7 +168,7 @@ export function deliveryReminderGroups(input: {
     if (recipient == null) continue;
     const entry = byRecipient.get(recipient) ?? { cards: [], newestMs: -Infinity };
     entry.cards.push(p.user_id);
-    entry.newestMs = Math.max(entry.newestMs, Date.parse(last.updated_at));
+    entry.newestMs = Math.max(entry.newestMs, Date.parse(last.updated_at), frontNine?.newestAt ?? -Infinity);
     byRecipient.set(recipient, entry);
   }
 
