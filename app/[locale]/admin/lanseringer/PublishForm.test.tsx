@@ -32,6 +32,15 @@ describe('PublishForm', () => {
   });
 });
 
+it('PublishForm shows one message: the one from the page, until the form has a newer one', async () => {
+  vi.mocked(publishProductUpdateAction).mockRejectedValue(new TypeError('Failed to fetch'));
+  render(<PublishForm formId="first" pageError="Du må fylle inn en tittel." />);
+  expect(screen.getByText('Du må fylle inn en tittel.')).toBeInTheDocument();
+  fireEvent.submit(document.querySelector('form')!);
+  expect(await screen.findByText('Klarte ikke å publisere. Prøv igjen om litt.')).toBeInTheDocument();
+  expect(screen.queryByText('Du må fylle inn en tittel.')).not.toBeInTheDocument();
+});
+
 /** Stands where Next's own boundary stands, and shows that the redirect got there. */
 class Redirected extends Component<{ children: ReactNode }, { digest?: string }> {
   state: { digest?: string } = {};

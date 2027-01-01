@@ -56,6 +56,8 @@ export default async function LanseringerPage({
   const errorMessage = errorCode
     ? t(`errors.${errorCode}` as Parameters<typeof t>[0])
     : undefined;
+  // Every other code is about the form for a new update, and is shown in it.
+  const editFailed = errorCode === 'edit_failed';
 
   const successMessage = editedFlag
     ? t('success.edited', { count: Number(editedNotifs ?? '0') })
@@ -76,17 +78,17 @@ export default async function LanseringerPage({
         </p>
       </div>
 
-      {(successMessage || errorMessage) && (
+      {(successMessage || editFailed) && (
         <div className="mt-4 space-y-2">
           {successMessage && <Banner tone="success">{successMessage}</Banner>}
-          {errorMessage && <Banner tone="error">{errorMessage}</Banner>}
+          {editFailed && <Banner tone="error">{errorMessage}</Banner>}
         </div>
       )}
 
       <section className="mt-5">
         <MiniRibbon>{t('publishSection')}</MiniRibbon>
         <Card>
-          <PublishForm formId={formId} />
+          <PublishForm formId={formId} pageError={editFailed ? undefined : errorMessage} />
         </Card>
       </section>
 

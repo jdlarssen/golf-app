@@ -7,6 +7,13 @@ import { Banner } from '@/components/ui/Banner';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { submitIdea } from './actions';
 
+type Props = {
+  formId: string;
+  courseSlug?: string;
+  prefill?: string;
+  /** What the server said about the last try, from the address. */
+  pageError?: 'errorRate' | 'errorEmpty';
+};
 type State = { id: string; text?: string; error?: 'errorSend' | 'errorAlreadySent' };
 
 /**
@@ -14,16 +21,15 @@ type State = { id: string; text?: string; error?: 'errorSend' | 'errorAlreadySen
  * When the answer is lost, the page cannot know whether it was sent: the id and the
  * text stay, and the next press is the same one. When the first one was sent and the
  * text is another now, the next press is a new idea.
+ *
+ * The form belongs to the course the page is about: another course, or none, is a new
+ * form with its own id and text.
  */
-export function IdeaForm({
-  formId,
-  courseSlug,
-  prefill,
-}: {
-  formId: string;
-  courseSlug?: string;
-  prefill?: string;
-}) {
+export function IdeaForm(props: Props) {
+  return <FormForCourse key={props.courseSlug ?? ''} {...props} />;
+}
+
+function FormForCourse({ formId, courseSlug, prefill, pageError }: Props) {
   const t = useTranslations('foreslaaIde');
   const [state, action] = useActionState(
     async (prev: State, formData: FormData): Promise<State> => {
@@ -40,6 +46,9 @@ export function IdeaForm({
     { id: formId },
   );
 
+  // The form's own message is always newer: it comes after the page did.
+  const error = state.error ?? pageError;
+
   return (
     <form action={action}>
       <input type="hidden" name="id" value={state.id} />
@@ -48,7 +57,7 @@ export function IdeaForm({
       {courseSlug && <input type="hidden" name="bane" value={courseSlug} />}
       {prefill && <input type="hidden" name="prefill" value={prefill} />}
       <div className="space-y-4">
-        {state.error && <Banner tone="error">{t(state.error)}</Banner>}
+        {error && <Banner tone="error">{t(error)}</Banner>}
         <div>
           <label htmlFor="idea-text" className="block font-sans text-sm font-medium text-text mb-2">
             {t('fieldLabel')}
