@@ -14,7 +14,7 @@ import { canViewCupPage } from './cupPageAccess';
  */
 
 /** Chainable stub: hver tabell svarer med sin egen `maybeSingle`-rad. */
-function buildClient(byTable: Record<string, unknown>) {
+function buildClient(byTable: Record<string, unknown>, failing: string[] = []) {
   const tables: string[] = [];
   const filters: Array<{ table: string; args: unknown[] }> = [];
   const client = {
@@ -28,7 +28,7 @@ function buildClient(byTable: Record<string, unknown>) {
         },
         maybeSingle: async () => ({
           data: byTable[table] ?? null,
-          error: null,
+          error: failing.includes(table) ? { message: `${table} did not answer` } : null,
         }),
       };
       return builder;
@@ -94,5 +94,17 @@ describe('canViewCupPage (#524, #1547)', () => {
         proxyUserId: 'tilfeldig-forbipasserende',
       }),
     ).resolves.toBe(false);
+  });
+
+  // #3199: a read that fails is not a no. It never opens the page either.
+  const outside = { tournamentId: 'cup-1', groupId: 'klubb-1', roster: ROSTER, proxyUserId: 'medlem' };
+  it.each(['group_members', 'users', 'tournament_participants'])('%s svarer ikke → kaster', async (table) => {
+    buildClient({}, [table]);
+    await expect(canViewCupPage(outside)).rejects.toThrow(`${table} did not answer`);
+  });
+
+  it('en lesing svarer ikke, men en annen sier ja → slipper inn som før', async () => {
+    buildClient({ group_members: { user_id: 'medlem' } }, ['users']);
+    await expect(canViewCupPage(outside)).resolves.toBe(true);
   });
 });

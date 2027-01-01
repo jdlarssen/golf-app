@@ -52,12 +52,14 @@ export async function canViewCupPage({
 
   if (!currentUserId) return false;
   if (isOnRoster(roster, currentUserId)) return true;
-  const { allowed } = await readCupPageAccess(await getServerClient(), {
+  const { allowed, error } = await readCupPageAccess(await getServerClient(), {
     tournamentId,
     groupId,
     roster,
     userId: currentUserId,
   });
+  // #3199: a read that fails is not a no; the page shows the error screen.
+  if (!allowed && error) throw new Error(`canViewCupPage: ${error.message}`);
   return allowed;
 }
 
