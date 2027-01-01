@@ -1,6 +1,7 @@
 'use client';
 
 import { startTransition, useActionState } from 'react';
+import { unstable_rethrow } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Input } from '@/components/ui/Input';
 import { FormSection, FormSectionText } from '@/components/ui/FormSection';
@@ -26,7 +27,10 @@ type Props = {
  * format velges ETTER opprettelse, i Oppsett-rommet (#1472) — den gamle
  * format-multiselecten (som aldri ble persistert) er fjernet herfra.
  */
-const INITIAL_STATE: CupActionError = { error: '' };
+/** `id` becomes the id of the cup. It is kept while the cup may or may not be there. */
+type State = CupActionError & { id?: string };
+
+const INITIAL_STATE: State = { error: '' };
 
 export function CupSetup({
   groupId,
@@ -40,8 +44,18 @@ export function CupSetup({
   // `(formData)` — en action gitt direkte til useActionState må ta
   // `(prevState, formData)` (samme mønster som CreateLigaForm/ReadyStep).
   const [state, formAction, isPending] = useActionState(
-    async (_prev: CupActionError, formData: FormData) =>
-      createTournamentDraft(formData),
+    async (prev: State, formData: FormData): Promise<State> => {
+      const id = prev.id ?? crypto.randomUUID();
+      formData.set('id', id);
+      try {
+        const { error } = await createTournamentDraft(formData);
+        return error === 'already_created' ? { error } : { error, id };
+      } catch (err) {
+        unstable_rethrow(err);
+        console.error('[CupSetup] no answer', err);
+        return { error: 'cup_insert_failed', id };
+      }
+    },
     INITIAL_STATE,
   );
 

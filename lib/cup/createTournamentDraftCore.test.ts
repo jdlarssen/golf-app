@@ -34,6 +34,19 @@ const TAKEN: QueryResult = {
 let admin: ReturnType<typeof buildSupabaseMock>;
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => admin }));
 
+const STORED_FIELDS = {
+  name: 'Høstcupen',
+  team_1_name: 'Nord',
+  team_2_name: 'Sør',
+  fourball_allowance_pct: 90,
+  foursomes_allowance_pct: 50,
+  greensome_allowance_pct: 60,
+  chapman_allowance_pct: 60,
+  gruesome_allowance_pct: 60,
+  win_points: 1,
+  tie_points: 0.5,
+};
+
 /** What the server reads about the cup that has the id. `null`: not the caller's. */
 type Stored = { status: string; matches?: number; players?: number; readFails?: boolean } | null;
 
@@ -44,7 +57,7 @@ async function create(
   const db = buildSupabaseMock(writes);
   admin = buildSupabaseMock([], {}, {
     byTable: {
-      tournaments: [{ data: stored && { status: stored.status }, error: null }],
+      tournaments: [{ data: stored && { ...STORED_FIELDS, status: stored.status }, error: null }],
       games: [stored?.readFails ? { data: null, error: { message: 'boom' } } : { data: null, count: stored?.matches ?? 0, error: null }],
       tournament_participants: [{ data: null, count: stored?.players ?? 0, error: null }],
     },
@@ -99,6 +112,25 @@ describe('createTournamentDraftCore', () => {
     const { result, of } = await create([TAKEN], { id: ID, stored });
     expect(result).toEqual({ ok: true, id: ID });
     expect(of('update')).toHaveLength(0);
+  });
+
+  it.each([
+    ['another name', { status: 'draft', matches: 1 }, { name: 'Vårcupen' }],
+    ['other points', { status: 'draft', players: 1 }, { winPoints: 2 }],
+    ['another team', { status: 'active' }, { team2: 'Vest' }],
+  ])('a form with %s: the cup that is in use is kept, and the caller hears that it differs', async (_what, stored, change) => {
+    const { result, of } = await create([TAKEN], { id: ID, stored, values: { ...values, ...change } });
+    expect(result).toEqual({ ok: true, id: ID, differs: true });
+    expect(of('update')).toHaveLength(0);
+  });
+
+  it('the cup was started before the names were changed: the caller hears that it differs', async () => {
+    const { result } = await create([TAKEN, { data: [], error: null }], {
+      id: ID,
+      stored: { status: 'draft' },
+      values: { ...values, name: 'Vårcupen' },
+    });
+    expect(result).toEqual({ ok: true, id: ID, differs: true });
   });
 
   it('the id belongs to someone else: a plain no, and nothing is changed', async () => {

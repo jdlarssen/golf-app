@@ -1,3 +1,5 @@
+import { Component, type ReactNode } from 'react';
+import { redirect } from 'next/navigation';
 import { describe, it, expect, vi } from 'vitest';
 import { act, render, screen, fireEvent } from '@testing-library/react';
 import { createTournamentDraft } from '@/lib/cup/actions';
@@ -19,6 +21,11 @@ import { CupSetup } from './CupSetup';
 // gir en representativ feilkode så banner-testen under kan verifisere at meldingen
 // rendres; selve retur-i-stedet-for-redirect-regresjonen er unit-testet i
 // lib/cup/actions.test.ts.
+// The real one: whether a redirect gets past the form is part of the question.
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
+}));
 vi.mock('@/lib/cup/actions', () => ({
   createTournamentDraft: vi.fn(async () => ({ error: 'cup_team_dup' })),
 }));
@@ -72,5 +79,46 @@ describe('CupSetup', () => {
     expect(await screen.findByRole('button', { name: 'Oppretter …' })).toBeDisabled();
     await act(async () => answer({ error: 'cup_team_dup' }));
     expect(screen.getByRole('button', { name: 'Opprett cup' })).not.toBeDisabled();
+  });
+
+  it('one press, one cup: a lost answer keeps the id and the fields; a cup that is there gives a new id', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const create = vi.mocked(createTournamentDraft);
+    create.mockClear();
+    create
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({ error: 'already_created' });
+    const { container } = render(<CupSetup />);
+    const submit = () => fireEvent.submit(container.querySelector('form')!);
+    const name = screen.getByLabelText<HTMLInputElement>(/cupnavn/i);
+    fireEvent.change(name, { target: { value: 'Høstcupen' } });
+
+    submit();
+    expect(await screen.findByText('Klarte ikke å opprette cupen. Prøv igjen.')).toBeInTheDocument();
+    expect(name.value).toBe('Høstcupen');
+    submit();
+    expect(await screen.findByText(
+      'Cupen er alt opprettet, med det du fylte inn første gang. Du finner den i lista over cuper. Trykk igjen bare hvis du vil ha en cup til.',
+    )).toBeInTheDocument();
+    submit();
+    await screen.findByText('Lagene må ha forskjellige navn.');
+
+    const [first, second, third] = create.mock.calls.map(([form]) => form.get('id'));
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(second).toBe(first);
+    expect(third).not.toBe(first);
+  });
+
+  it('the way on to the new cup is not taken for a lost answer', async () => {
+    class Caught extends Component<{ children: ReactNode }, { digest?: string }> {
+      state: { digest?: string } = {};
+      static getDerivedStateFromError = (e: { digest?: string }) => ({ digest: e.digest });
+      render() { return this.state.digest ? <p>{this.state.digest}</p> : this.props.children; }
+    }
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(createTournamentDraft).mockImplementationOnce(async () => redirect('/admin/cup/ny'));
+    const { container } = render(<Caught><CupSetup /></Caught>);
+    fireEvent.submit(container.querySelector('form')!);
+    expect(await screen.findByText(/^NEXT_REDIRECT;.*\/admin\/cup\/ny/)).toBeInTheDocument();
   });
 });

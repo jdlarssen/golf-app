@@ -190,6 +190,63 @@ describe('createTournamentDraft — success still redirects (#1397)', () => {
   });
 });
 
+describe('createTournamentDraft — one press, one cup', () => {
+  const ID = '22222222-2222-4222-8222-222222222222';
+  const ROLE = { data: { is_admin: true }, error: null };
+  const TAKEN = {
+    data: null,
+    error: { code: '23505', message: 'duplicate key value violates unique constraint "tournaments_pkey"' },
+  };
+  const inserted = () =>
+    supabaseMock.__fromCalls.find((c) => c.table === 'tournaments' && c.method === 'insert')?.args[0];
+
+  it('the id of the form is the id of the cup', async () => {
+    supabaseMock = buildSupabaseMock([ROLE, { data: { id: ID }, error: null }]);
+    setUser('creator-1');
+    const { createTournamentDraft } = await import('./actions');
+    await createTournamentDraft(cupForm({ id: ID })).catch(() => {});
+    expect(inserted()).toMatchObject({ id: ID, name: 'Ryder Cup' });
+  });
+
+  it('an id that is not a uuid is left out', async () => {
+    supabaseMock = buildSupabaseMock([ROLE, { data: { id: 'T1' }, error: null }]);
+    setUser('creator-1');
+    const { createTournamentDraft } = await import('./actions');
+    await createTournamentDraft(cupForm({ id: 'x' })).catch(() => {});
+    expect(inserted()).not.toHaveProperty('id');
+  });
+
+  it.each([
+    ['the same cup', 'Ryder Cup', null],
+    ['something else', 'Solheim Cup', { error: 'already_created' }],
+  ])('the cup is there and in use, and the form says %s', async (_what, name, answer) => {
+    supabaseMock = buildSupabaseMock([ROLE, TAKEN]);
+    adminMock = buildSupabaseMock([], {}, {
+      byTable: {
+        tournaments: [{
+          data: {
+            status: 'draft', name: 'Ryder Cup', team_1_name: 'Europa', team_2_name: 'USA',
+            fourball_allowance_pct: 90, foursomes_allowance_pct: 50, greensome_allowance_pct: 100,
+            chapman_allowance_pct: 100, gruesome_allowance_pct: 50, win_points: 1, tie_points: 0.5,
+          },
+          error: null,
+        }],
+        games: [{ data: null, count: 0, error: null }],
+        tournament_participants: [{ data: null, count: 2, error: null }],
+      },
+    });
+    setUser('creator-1');
+    const { createTournamentDraft } = await import('./actions');
+    const got = await createTournamentDraft(cupForm({ id: ID, name })).catch((e) => e);
+    if (answer) {
+      expect(got).toEqual(answer);
+      expect(redirectMock).not.toHaveBeenCalled();
+    } else {
+      expect((got as RedirectError).url).toBe(`/admin/cup/${ID}?status=created`);
+    }
+  });
+});
+
 /**
  * swapCupMatchPlayer (#1473) — bytt spiller i en generert, ikke-startet match.
  *

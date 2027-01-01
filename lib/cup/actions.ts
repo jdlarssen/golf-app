@@ -17,6 +17,7 @@ import { startTournamentCore } from './startTournamentCore';
 import { deleteCupCore, revalidateCupDeleted } from './deleteCupCore';
 import { parseCupDraftForm } from './parseCupDraftForm';
 import { createTournamentDraftCore } from './setupCore';
+import { isUuid } from '@/lib/url/isUuid';
 
 // Form-felt-keyene matcher hidden inputs i cup-create-formet + admin-detalj-
 // formene. Holdt eksplisitt for å gjøre call-sites lesbare.
@@ -69,6 +70,11 @@ function cupRedirectBase(
  */
 export type CupActionError = { error: string };
 
+/**
+ * `id` is the same for every try from one form, so a second press or a try after a
+ * lost answer finds the cup from the first (`createTournamentDraftCore`). A cup that
+ * is in use and says something else than the form gives `already_created`.
+ */
 export async function createTournamentDraft(
   formData: FormData,
 ): Promise<CupActionError> {
@@ -110,8 +116,11 @@ export async function createTournamentDraft(
     ? await requireAdminOrClubAdmin(supabase, groupId)
     : await getRoleContext(supabase);
 
-  const created = await createTournamentDraftCore(supabase, { userId, groupId, values });
+  const formId = field('id');
+  const id = isUuid(formId) ? formId : undefined;
+  const created = await createTournamentDraftCore(supabase, { id, userId, groupId, values });
   if (!created.ok) return { error: created.error };
+  if (created.differs) return { error: 'already_created' };
 
   // Klubb-sti: fortsett i klubb-chrome (generer kamper der). Frittstående:
   // admin-cup-detalj som før.
