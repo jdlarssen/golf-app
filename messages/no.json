@@ -3308,6 +3308,8 @@
       "playersCount": "{count, plural, one {# spiller} other {# spillere}}",
       "emailCount": "{count, plural, one {én} other {#}} på e-post",
       "emailOnly": "{count, plural, one {Én} other {#}} har fått invitasjonen på e-post.",
+      "guests": "{names} er med i runden.",
+      "guestsWithLink": "{names} er med i runden. Del lenka, så kan flere melde seg på.",
       "noneWithLink": "Ingen er invitert ennå. Del lenka, så kan gjengen melde seg på.",
       "none": "Ingen er invitert ennå. Gå til spillet for å legge til spillere.",
       "share": "Del i gruppechatten",

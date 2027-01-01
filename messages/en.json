@@ -3308,6 +3308,8 @@
       "playersCount": "{count, plural, one {# player} other {# players}}",
       "emailCount": "{count, plural, one {one} other {#}} by email",
       "emailOnly": "{count, plural, one {One person} other {# people}} got the invitation by email.",
+      "guests": "{names} joined the round.",
+      "guestsWithLink": "{names} joined the round. Share the link so more people can sign up.",
       "noneWithLink": "Nobody is invited yet. Share the link so the group can sign up.",
       "none": "Nobody is invited yet. Go to the game to add players.",
       "share": "Share in the group chat",

@@ -9,6 +9,7 @@ import { formatDisplayLabelKey } from '@/lib/games/formatLabel';
 import { invitationWhen } from '@/lib/games/invitationCard';
 import { isPubliclyViewable, signupShareUrl } from '@/lib/games/publicSignupVisibility';
 import {
+  receiptGuests,
   receiptInvitees,
   receiptLineKind,
   receiptNameParts,
@@ -99,16 +100,18 @@ export default async function PublishReceiptPage({ params }: { params: Params })
     createdBy: game.created_by,
     publisherId: ctx.userId,
   });
+  const guests = receiptGuests(gwp.players);
   const kind = receiptLineKind({
     invitees: invitees.length,
+    guests: guests.length,
     emailInvites,
     hasShareLink: shareUrl != null,
   });
 
   // «Marte, Jonas, Anders og 2 til», with «3 på e-post» last when there are
   // any. Nobody with a name: «3 spillere».
-  function namesList(): string {
-    const { names, more } = receiptNameParts(invitees);
+  function namesList(people: typeof invitees): string {
+    const { names, more } = receiptNameParts(people);
     const parts =
       names.length > 0
         ? [...names, ...(more > 0 ? [t('moreNames', { count: more })] : [])]
@@ -118,12 +121,16 @@ export default async function PublishReceiptPage({ params }: { params: Params })
   }
   const line =
     kind === 'names' || kind === 'names_and_email'
-      ? t('invited', { names: namesList() })
+      ? t('invited', { names: namesList(invitees) })
       : kind === 'email_only'
         ? t('emailOnly', { count: emailInvites })
-        : kind === 'none_with_link'
-          ? t('noneWithLink')
-          : t('none');
+        : kind === 'guests'
+          ? t('guests', { names: namesList(guests) })
+          : kind === 'guests_with_link'
+            ? t('guestsWithLink', { names: namesList(guests) })
+            : kind === 'none_with_link'
+              ? t('noneWithLink')
+              : t('none');
 
   const courseName = row.courses?.name ?? null;
   const name = localizeGameName(game.name, courseName, locale);
