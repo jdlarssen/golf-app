@@ -232,6 +232,7 @@ export function SeatsAndDeadline({
   cap,
   canCap,
   canAddSeat,
+  formatMax,
   flights,
   onLess,
   onMore,
@@ -247,6 +248,8 @@ export function SeatsAndDeadline({
   /** Formatet har et tak å sette (ikke matchplay). */
   canCap: boolean;
   canAddSeat: boolean;
+  /** Formatets eget tak. Det gjelder når arrangøren ikke har valgt et antall (#3199). */
+  formatMax: number | null;
   flights: number | null;
   onLess: () => void;
   onMore: () => void;
@@ -289,7 +292,11 @@ export function SeatsAndDeadline({
               <Text style={[styles.rowTitle, { color: colors.text }]}>{SEATS_TEXT.seatsTitle}</Text>
               {cap === null || flights !== null ? (
                 <Text style={[styles.rowHint, { color: colors.muted }]}>
-                  {cap === null ? SEATS_TEXT.seatsNone : SEATS_TEXT.seatsFlights(flights!)}
+                  {cap !== null
+                    ? SEATS_TEXT.seatsFlights(flights!)
+                    : formatMax !== null
+                      ? SEATS_TEXT.seatsFormatMax(formatMax)
+                      : SEATS_TEXT.seatsNone}
                 </Text>
               ) : null}
             </View>

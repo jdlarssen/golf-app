@@ -106,10 +106,11 @@ describe('paritet med messages/no.json', () => {
   });
 
   it('«Plasser og frist»', () => {
-    const { seatsFlights, ...plain } = ready.seatsAndDeadline;
-    const { seatsFlights: appFlights, ...appPlain } = SEATS_TEXT;
+    const { seatsFlights, seatsFormatMax, ...plain } = ready.seatsAndDeadline;
+    const { seatsFlights: appFlights, seatsFormatMax: appFormatMax, ...appPlain } = SEATS_TEXT;
     expect(appPlain).toEqual(plain);
     for (const n of [1, 3]) expect(appFlights(n)).toBe(plural(seatsFlights, n));
+    expect(appFormatMax(4)).toBe(fill(seatsFormatMax, { max: 4 }));
   });
 
   it('Spillere-radens verdier', () => {

@@ -70,7 +70,7 @@ import {
   showsSeatsAndDeadline,
   showsWaitlist,
 } from '../../../../lib/wizard/seatsAndDeadlineRules';
-import { fitsPlayerCount, organizerCapBounds } from '../../../../lib/wizard/fitsPlayerCount';
+import { fitsPlayerCount, organizerCapBounds, registrationPlayerCap } from '../../../../lib/wizard/fitsPlayerCount';
 import { PLAYER_COUNT_DEFAULT } from '../../../../lib/wizard/playerCount';
 import { startTeamSize } from '../../../../lib/games/teamFormatLimits';
 import { buildTeamNamesPayload, validateTeamCardName, type TeamNames } from '../../../../lib/games/teamNames';
@@ -2179,6 +2179,7 @@ function SeatsAndDeadlineFor({
       cap={cap}
       canCap={bounds !== null}
       canAddSeat={bounds !== null && (cap === null || cap < bounds.max)}
+      formatMax={registrationPlayerCap(mode, modeConfig)}
       flights={flightsOfFour(cap)}
       onLess={() => bounds && onCap(capStep(cap, -1, bounds))}
       onMore={() => bounds && onCap(capStep(cap, 1, bounds))}
