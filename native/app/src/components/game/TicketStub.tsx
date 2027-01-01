@@ -49,6 +49,7 @@ export function TicketStub({
   stub,
   gameId,
   deliverInGameId,
+  deliverUnder,
   courseName,
   teeOffAt,
   calendarEvent,
@@ -64,6 +65,8 @@ export function TicketStub({
   gameId: string;
   /** #3174: hull 10–18 av en delt cup-dag er ført, så broen går til leveringen i det spillet. */
   deliverInGameId?: string;
+  /** #3174: broen går til hull 1, og spillet kan også leveres nå: leveringen står under. */
+  deliverUnder?: boolean;
   /** Til «Vis på kart». Uten bane står ikke knappen. */
   courseName: string | null;
   teeOffAt: string | null;
@@ -209,6 +212,7 @@ export function TicketStub({
           stub={stub}
           gameId={gameId}
           deliverInGameId={deliverInGameId}
+          deliverUnder={deliverUnder}
           runningTotal={runningTotal}
           flightCta={flightCta}
           onNavigate={onNavigate}
@@ -226,6 +230,7 @@ function ActiveStub({
   stub,
   gameId,
   deliverInGameId,
+  deliverUnder,
   runningTotal,
   flightCta,
   onNavigate,
@@ -236,6 +241,7 @@ function ActiveStub({
   stub: Extract<TicketStubModel, { kind: 'active' }>;
   gameId: string;
   deliverInGameId?: string;
+  deliverUnder?: boolean;
   runningTotal: string | null;
   flightCta: string | null;
   onNavigate: Navigate;
@@ -362,6 +368,16 @@ function ActiveStub({
       >
         <Text style={ui.buttonText}>{label}</Text>
       </Tap>
+      {deliverUnder && stub.state === 'ready_to_submit' ? (
+        <Tap
+          accessibilityRole="button"
+          style={[ui.buttonSecondary, styles.cta]}
+          onPress={() => onNavigate('Scorecard', { gameId })}
+          testID="deliver-cta"
+        >
+          <Text style={ui.buttonSecondaryText}>{TICKET_TEXT.reviewAndSubmit}</Text>
+        </Tap>
+      ) : null}
     </View>
   );
 }

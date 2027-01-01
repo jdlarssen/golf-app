@@ -114,6 +114,16 @@ export function frontNineLeft(
   return holeNumbersForRange(rangeForSegment('front9')).filter((hole) => !played.has(hole));
 }
 
+/**
+ * #3174: whether a full card for holes 10–18 goes on to hole 1: none of holes
+ * 1–9 is played. The delivery stands under that button. Once they are begun, an
+ * open hole there is one the player left behind, and the button is the delivery,
+ * as on hole 18 of an ordinary round.
+ */
+export function frontNineNotBegun(...card: Parameters<typeof frontNineLeft>): boolean {
+  return frontNineLeft(...card).length === holeNumbersForRange(rangeForSegment('front9')).length;
+}
+
 /** An undelivered card for one half of the day: the holes with strokes, and when the phone entered each. */
 export type SegmentCard = {
   filled: ReadonlyMap<number, number>;

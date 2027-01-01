@@ -947,10 +947,30 @@ describe('Hole', () => {
         expect(nav.replace).toHaveBeenCalledWith('Hole', expect.objectContaining({ gameId: 'front9-game', holeNumber: 1 }));
       });
 
-      it('hull 12 har ingen levering mens hull 1–9 gjenstår', async () => {
-        await on18([], null, 12);
-        await waitFor(() => expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent('Neste hull'));
-        await waitFor(() => expect(screen.queryByTestId('hole-submit')).toBeNull());
+      // Ingen skal måtte finne fram til hull 18 for å levere.
+      it('hull 12 når 10–18 er ført: samme to knapper som hull 18', async () => {
+        const nav = await on18([], null, 12);
+        await waitFor(() => expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent('Neste hull · 1'));
+        await fireEvent.press(screen.getByTestId('score-rail-deliver'));
+        expect(nav.navigate).toHaveBeenCalledWith('Scorecard', { gameId: GAME_ID });
+        await fireEvent.press(screen.getByTestId('score-rail-next-hole'));
+        expect(nav.replace).toHaveBeenCalledWith('Hole', expect.objectContaining({ gameId: 'front9-game', holeNumber: 1 }));
+      });
+
+      it('hull 12 når 1–9 er påbegynt: leveringen står', async () => {
+        await on18([1, 2, 3], null, 12);
+        await act(async () => { await Promise.resolve(); });
+        expect(screen.getByTestId('hole-submit')).toHaveTextContent('Lever scorekort');
+        expect(screen.getByTestId('score-rail-next-hole')).not.toHaveTextContent(/1$/);
+      });
+
+      it('slagene for 1–9 er ikke hentet: hull 18 leverer, som i en vanlig runde', async () => {
+        const { seedGameScores } = require('../data/seedScores') as { seedGameScores: jest.Mock };
+        seedGameScores.mockImplementation((id: string) => (id === 'front9-game' ? Promise.reject(new Error('uten nett')) : Promise.resolve(0)));
+        await on18([]);
+        await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+        expect(screen.getByTestId('score-rail-next-hole')).toHaveTextContent('Lever scorekort');
+        seedGameScores.mockImplementation(async () => 0);
       });
 
       it.each<[string, number[], string | null]>([

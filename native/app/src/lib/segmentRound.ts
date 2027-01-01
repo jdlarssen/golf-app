@@ -12,7 +12,7 @@ import {
   holeNumbersForRange,
   lastHoleForRange,
 } from '../../../../lib/games/holeScope';
-import { afterFrontNine, frontNineLeft } from '../../../../lib/games/segmentSiblingRules';
+import { afterFrontNine, frontNineLeft, frontNineNotBegun } from '../../../../lib/games/segmentSiblingRules';
 import { halfForRange, rangeForSegment, type HoleRange } from '../../../../lib/scoring/holeSegment';
 import type { BundleGame, BundleHole, GameBundle } from '../data/gameBundle';
 
@@ -128,4 +128,17 @@ export function frontHolesLeft(
   filled: readonly number[] | null,
 ): number[] {
   return frontNineLeft(gameRange(bundle.game), bundle.segmentSibling ?? null, filled);
+}
+
+/**
+ * #3174: hull 1 i spillet med 1–9, når jeg står i spillet med 10–18 og ikke har
+ * begynt der. `null` ellers. Regelen er nettets (`frontNineNotBegun`).
+ */
+export function frontStart(
+  bundle: Pick<GameBundle, 'game' | 'segmentSibling'>,
+  filled: readonly number[] | null,
+): RoundHole | null {
+  return frontNineNotBegun(gameRange(bundle.game), bundle.segmentSibling ?? null, filled)
+    ? roundHole(bundle, FRONT9.from)
+    : null;
 }

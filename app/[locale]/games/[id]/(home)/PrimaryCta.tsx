@@ -6,7 +6,7 @@ import { nextUnfilledHole } from '@/lib/games/nextHole';
 import { holesLockedByTeam } from '@/lib/games/teamDelivered';
 import type { StartType } from '@/lib/games/startType';
 import { findSegmentSibling } from '@/lib/games/segmentSibling';
-import { afterFrontNine, frontNineLeft, type SegmentSibling } from '@/lib/games/segmentSiblingRules';
+import { afterFrontNine, frontNineNotBegun, type SegmentSibling } from '@/lib/games/segmentSiblingRules';
 import { segmentCards } from '@/lib/games/segmentCards';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { scoredHoleNumbers, scoreOwnerUserIds } from '@/lib/games/scoreOwner';
@@ -24,6 +24,8 @@ type SiblingTarget = {
   mySubmittedAt: string | null;
   /** #3174: no hole is left there, so the button goes to its delivery. */
   deliver?: true;
+  /** #3174: this game can be delivered now too, so the delivery stands under the button. */
+  deliverHere?: true;
 };
 
 export async function PrimaryCtaSection({
@@ -165,7 +167,7 @@ export async function PrimaryCtaSection({
   const sibling = siblingMatch
     ? await backNineTarget(siblingMatch, currentUserId, holeRange)
     : state === 'ready_to_submit'
-      ? await openFrontNineSibling(gameId, currentUserId, holeRange, tournamentId)
+      ? await frontNineTarget(gameId, currentUserId, holeRange, tournamentId)
       : null;
 
   // #2200: my own card is delivered, but I kept score for flightmates whose
@@ -218,11 +220,11 @@ async function backNineTarget(match: SegmentSibling, userId: string, holeRange: 
 }
 
 /**
- * #3174: holes 10–18 of a split cup day are full, and I have holes left in the
- * game with 1–9. The one delivery locks both, so the button goes to the first of
- * them. Null otherwise.
+ * #3174: holes 10–18 of a split cup day are full, and I have not begun the game
+ * with 1–9: the button goes to hole 1 there, with the delivery under it. Null
+ * otherwise, and then the button is the delivery.
  */
-async function openFrontNineSibling(
+async function frontNineTarget(
   gameId: string,
   userId: string,
   holeRange: HoleRange,
@@ -231,8 +233,14 @@ async function openFrontNineSibling(
   if (tournamentId == null || halfForRange(holeRange) !== 'back9') return null;
   const match = await findSegmentSibling(userId, { gameId, holeRange, sourceGameId: null, tournamentId });
   if (match == null || match.mySubmittedAt != null) return null;
-  const [holeNumber] = frontNineLeft(holeRange, match, await siblingHoles(match, userId));
-  return holeNumber === undefined ? null : { gameId: match.gameId, gameMode: match.gameMode, holeNumber, mySubmittedAt: null };
+  if (!frontNineNotBegun(holeRange, match, await siblingHoles(match, userId))) return null;
+  return {
+    gameId: match.gameId,
+    gameMode: match.gameMode,
+    holeNumber: firstHoleForRange(rangeForSegment('front9')),
+    mySubmittedAt: null,
+    deliverHere: true,
+  };
 }
 
 /**
@@ -290,7 +298,7 @@ function PrimaryCta({
   /** #1441 (owner-QA finding B) + #1466 §2: resolved back9 sibling, set for a
    *  submitted OR ready-to-submit front9 host. `mySubmittedAt` gates broModus:
    *  when null the ready_to_submit state shows the bridge as the primary CTA.
-   *  #3174: or the front9 sibling, for a full back9 host with holes 1–9 left.
+   *  #3174: or the front9 sibling, for a full back9 host with holes 1–9 not begun.
    *  Null everywhere else — see `PrimaryCtaSection`. */
   sibling: SiblingTarget | null;
   /** #2200: flightmates' cards I kept and can still deliver. 0 = no button. */
@@ -357,6 +365,11 @@ function PrimaryCta({
           <LinkButton href={toSibling.href} full>
             {toSibling.label}
           </LinkButton>
+          {sibling.deliverHere && (
+            <LinkButton href={`/games/${gameId}/submit`} variant="secondary" full>
+              {t('ctaReviewAndSubmit')}
+            </LinkButton>
+          )}
           {subtext && (
             <p className="text-center text-xs text-muted tabular-nums">
               {subtext}
