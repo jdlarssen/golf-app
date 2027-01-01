@@ -1251,6 +1251,25 @@ describe('one press gives one round', () => {
     earlierRoundMock.mockReset();
   });
 
+  it.each([
+    ['nobody is in it: it is taken away', { data: [], error: null }, true],
+    ['another try has filled it: it stays', { data: [{ user_id: 'u0' }], error: null }, false],
+    ['who is in it cannot be read: it stays', { data: null, error: { message: 'down' } }, false],
+  ])('the players fail for the try that made the round, and %s', async (_label, roster, away) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: false }, error: null },
+      { data: { id: ID }, error: null },
+      { data: null, error: { message: 'timeout' } },
+      { data: [{ id: ID }], error: null },
+    ]);
+    adminMock = buildSupabaseMock([roster]);
+    signIn('me');
+    const { createAndPublishGame } = await import('./actions');
+    expect(await createAndPublishGame(form())).toEqual({ error: 'db_players' });
+    expect(writes()).toEqual(['insert games', 'insert game_players', ...(away ? ['delete games'] : [])]);
+  });
+
   it('two tries at once: players the other one wrote are no failure', async () => {
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: false }, error: null },
@@ -1276,6 +1295,7 @@ describe('one press gives one round', () => {
 
   it.each([
     ['differs', 'already_created'],
+    ['draft', 'saved_as_draft'],
     ['unusable', 'db_game'],
   ])('the round that is there is %s: nothing is written or sent, and the form says %s', async (kind, error) => {
     secondTry();

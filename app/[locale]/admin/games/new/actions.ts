@@ -58,6 +58,7 @@ export type CreateGameErrorCode =
   | 'db_players'
   // An earlier try made the round, and it says something else than the form.
   | 'already_created'
+  | 'saved_as_draft'
   // #3019: the word filter or the 120-character cap on the name (0259).
   | TextGuardError;
 
@@ -435,10 +436,11 @@ async function createGameInternal(
       fields,
       ...missing,
       teeOffNow: formData.get('tee_off_now') === '1',
-      othersMayJoin: emails.length > 0 || payload.registration_mode !== 'invite_only',
+      emails,
     });
     if (earlier.kind === 'unusable') return { error: 'db_game' };
     if (earlier.kind === 'differs') return { error: 'already_created' };
+    if (earlier.kind === 'draft') return { error: 'saved_as_draft' };
     started = earlier.kind === 'started';
     missing = earlier.kind === 'same' ? earlier : { regular: [], guests: [] };
   }
@@ -452,6 +454,7 @@ async function createGameInternal(
   if (made || missing.regular.length > 0) {
     gpError = (await supabase.from('game_players').insert(missing.regular)).error;
   }
+  const regularWritten = gpError === null;
   if (!failed(gpError) && missing.guests.length > 0) {
     gpError = (await getAdminClient().from('game_players').insert(missing.guests)).error;
   }
@@ -462,8 +465,18 @@ async function createGameInternal(
     // DELETE-RLS på egne games (0071), så request-klienten kan slette her;
     // game_players cascade-ryddes av FK (0001). Speiler #675-rollbacken i cup/liga.
     console.error('[createGameInternal] game_players insert failed', gpError);
-    // Only the try that made the round takes it away.
+    // Only the try that made the round takes it away, and only when nobody else
+    // has put players in it. A failed read leaves it: the next try finds it.
     if (!made) return { error: 'db_players' };
+    const mine = new Set(regularWritten ? missing.regular.map((r) => r.user_id) : []);
+    const { data: inIt, error: inItError } = await getAdminClient()
+      .from('game_players')
+      .select('user_id')
+      .eq('game_id', game.id);
+    if (inItError || (inIt ?? []).some((r) => !mine.has(r.user_id))) {
+      console.error('[createGameInternal] round kept after a failed try', { gameId: game.id, error: inItError });
+      return { error: 'db_players' };
+    }
     // #2223: check the rollback too. An error or 0 rows leaves the orphan
     // behind, so log it with the game id; the answer stays db_players.
     const { data: rolledBack, error: rollbackError } = await supabase

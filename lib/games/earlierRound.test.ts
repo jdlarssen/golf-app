@@ -32,12 +32,19 @@ const FIELDS = {
 
 let round: Record<string, unknown> | null;
 let roster: Record<string, unknown>[];
+let invited: string[];
 let fail: string | null;
 const fake = createAdminClientMock({
   respond: (op: QueryOp) => {
     if (fail === op.table) return { data: null, error: { message: 'down' } };
     if (op.table === 'games') return { data: round };
     if (op.table === 'game_players') return { data: roster };
+    // Every account has the address «<id>@example.test», with a capital as some do.
+    if (op.table === 'users') {
+      const ids = op.filters.find((f) => f.column === 'id')?.value as string[];
+      return { data: ids.map((id) => ({ id, email: `${id[0].toUpperCase()}${id.slice(1)}@example.test` })) };
+    }
+    if (op.table === 'invitations') return { data: invited.map((email) => ({ email })) };
     throw new Error(`unexpected ${op.table}`);
   },
 });
@@ -47,17 +54,19 @@ import { earlierRound } from './earlierRound';
 
 const look = (over: Partial<Parameters<typeof earlierRound>[0]> = {}) =>
   earlierRound({
-    id: ID, userId: ME, fields: FIELDS, regular: [OLA, PER], guests: [GUEST], teeOffNow: false, othersMayJoin: false, ...over,
+    id: ID, userId: ME, fields: FIELDS, regular: [OLA, PER], guests: [GUEST], teeOffNow: false, emails: [], ...over,
   } as Parameters<typeof earlierRound>[0]);
 
 beforeEach(() => {
   fake.reset();
   vi.spyOn(console, 'error').mockImplementation(() => {});
   fail = null;
+  invited = [];
   round = {
     ...FIELDS, id: ID, short_id: 'abc',
     mode_config: { kind: 'x', team_size: 1 },
     scheduled_tee_off_at: '2027-05-01T08:00:00+00:00',
+    created_at: '2027-04-01T00:00:00.123456+00:00',
   };
   roster = [OLA, PER, GUEST].map((p) => ({ ...p, accepted_at: '2027-04-01T00:00:00+00:00' }));
 });
@@ -95,40 +104,75 @@ describe('earlierRound', () => {
     expect(await look({ regular: regular as never })).toEqual({ kind: 'differs' });
   });
 
-  it('more players than the form has are fine when others can join on their own', async () => {
-    roster.push(player('invited-by-mail'));
+  it('a player the form does not have is fine only when the address is in the form', async () => {
+    roster.push(player('kari', { accepted_at: '2027-04-02T00:00:00+00:00' }));
     expect(await look()).toEqual({ kind: 'differs' });
-    expect(await look({ othersMayJoin: true })).toEqual({ kind: 'same', regular: [], guests: [] });
+    expect(await look({ emails: ['mona@example.test'] })).toEqual({ kind: 'differs' });
+    expect(await look({ emails: ['mona@example.test', 'kari@example.test'] })).toEqual({ kind: 'same', regular: [], guests: [] });
   });
 
-  it('tee-off «Nå»: the moment of the first try stands', async () => {
-    const fields = { ...FIELDS, scheduled_tee_off_at: '2027-05-01T08:00:20.000Z' } as never;
-    expect(await look({ fields })).toEqual({ kind: 'differs' });
+  it('a player taken out of the form is not taken for one who was invited by e-mail', async () => {
+    expect(await look({ regular: [OLA], emails: ['mona@example.test'] })).toEqual({ kind: 'differs' });
+    expect(await look({ guests: [], emails: ['mona@example.test'] })).toEqual({ kind: 'differs' });
+  });
+
+  it('tee-off «Nå»: the moment of the first try stands, when the first try said «Nå» too', async () => {
+    const fields = { ...FIELDS, scheduled_tee_off_at: '2027-05-01T08:03:20.000Z' } as never;
+    expect(await look({ fields, teeOffNow: true })).toEqual({ kind: 'differs' });
+    round = { ...round, created_at: '2027-05-01T08:00:01.123456+00:00' };
     expect(await look({ fields, teeOffNow: true })).toMatchObject({ kind: 'same' });
+    expect(await look({ fields })).toEqual({ kind: 'differs' });
   });
 
-  it.each(['active', 'finished'])('a round that is %s is left as it is, with or without players', async (status) => {
-    round = { ...round, status, started_at: '2027-05-01T08:00:00+00:00' };
-    expect(await look()).toEqual({ kind: 'started' });
-    roster = [];
-    expect(await look()).toEqual({ kind: 'started' });
-    expect(await look({ fields: { ...FIELDS, name: 'Ny' } as never })).toEqual({ kind: 'differs' });
+  describe.each(['active', 'finished'])('a round that is %s', (status) => {
+    beforeEach(() => {
+      // The start gives the players teams and flights of their own.
+      round = { ...round, status, started_at: '2027-05-01T08:00:00+00:00' };
+      roster = roster.map((p) => ({ ...p, flight_number: 7, team_number: 2 }));
+    });
+
+    it('with the players of the form is left as it is', async () => {
+      expect(await look()).toEqual({ kind: 'started' });
+      expect(await look({ fields: { ...FIELDS, name: 'Ny' } as never })).toEqual({ kind: 'differs' });
+    });
+
+    it('without a player of the form, or with one more, is another one', async () => {
+      expect(await look({ regular: [OLA, PER, player('kari')] as never })).toEqual({ kind: 'differs' });
+      expect(await look({ regular: [OLA] })).toEqual({ kind: 'differs' });
+      roster = [];
+      expect(await look()).toEqual({ kind: 'differs' });
+    });
+
+    it('with an address that has neither a place nor an invitation is another one', async () => {
+      const emails = ['mona@example.test', 'kari@example.test'];
+      roster.push(player('kari'));
+      expect(await look({ emails })).toEqual({ kind: 'differs' });
+      invited = ['mona@example.test'];
+      expect(await look({ emails })).toEqual({ kind: 'started' });
+    });
   });
 
-  it('a draft is not the round you publish, and the other way round', async () => {
+  it('a draft is there and the form publishes: said as it is, whatever else has changed', async () => {
     round = { ...round, status: 'draft' };
-    expect(await look()).toEqual({ kind: 'differs' });
-    round = { ...round, status: 'active' };
+    expect(await look()).toEqual({ kind: 'draft' });
+    expect(await look({ fields: { ...FIELDS, name: 'Ny' } as never })).toEqual({ kind: 'draft' });
+  });
+
+  it.each(['scheduled', 'active'])('a round that is %s is not the draft you save', async (status) => {
+    round = { ...round, status };
     expect(await look({ fields: { ...FIELDS, status: 'draft' } as never })).toEqual({ kind: 'differs' });
   });
 
   it('a round that is not yours, or a failed read: the id cannot be used', async () => {
+    const mine = round;
     round = null;
     expect(await look()).toEqual({ kind: 'unusable' });
     expect(fake.ops.find((op) => op.table === 'games')?.filters).toContainEqual({ op: 'eq', column: 'created_by', value: ME });
-    round = { ...FIELDS, id: ID };
-    fail = 'game_players';
-    expect(await look()).toEqual({ kind: 'unusable' });
+    for (const table of ['game_players', 'users', 'invitations']) {
+      fail = table;
+      round = { ...mine, status: 'active' };
+      expect(await look({ emails: ['mona@example.test'] })).toEqual({ kind: 'unusable' });
+    }
   });
 
   it('writes nothing', async () => {
