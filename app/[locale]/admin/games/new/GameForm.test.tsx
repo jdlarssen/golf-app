@@ -1939,6 +1939,42 @@ describe('GameForm — #2209 tee-kategorien sendes for alle valgte spillere', ()
     expect(fd.getAll('player_u0_gender')).toEqual(['M']);
   });
 
+  it('teen byttes i en publisert runde: dame, junior og gjest sendes med sin egen kategori', () => {
+    const men = { has_mens: true, has_ladies: false, has_juniors: false };
+    const all = { has_mens: true, has_ladies: true, has_juniors: true };
+    const people = EIGHT_PLAYERS.slice(0, 4).map((p, i) => ({
+      ...p,
+      ...[{ gender: 'ladies' }, { level: 'junior' }, { gender: 'ladies', isGuest: true }, { gender: 'mens' }][i],
+    })) as PlayerOption[];
+    const { container } = render(
+      <GameForm
+        courses={[{ ...COURSES[0]!, tee_boxes: [{ id: 'tee-57', name: '57', ...men }, { id: 'tee-gul', name: 'Gul', ...all }] }]}
+        players={people}
+        initialValues={{
+          name: 'Skins-runden',
+          course_id: 'course-1',
+          tee_box_id: 'tee-57',
+          scheduled_tee_off_at: FUTURE_TEE_OFF,
+          game_mode: 'skins',
+          team_size: 1,
+          players: people.map((p) => ({ user_id: p.id, team_number: null, flight_number: null })),
+          player_genders: Object.fromEntries(people.map((p) => [p.id, 'M' as const])),
+        }}
+        mode={{ kind: 'edit-scheduled', gameId: 'game-1', updateAction: NO_OP_UPDATE }}
+      />,
+    );
+    const sent = () => {
+      const fd = new FormData(container.querySelector('form')!);
+      return people.map((p) => fd.get(`player_${p.id}_gender`));
+    };
+    const tee = (id: string) => fireEvent.click(container.querySelector(`[data-tee-id="${id}"]`)!);
+    expect(sent()).toEqual(['M', 'M', 'M', 'M']);
+    tee('tee-gul');
+    expect(sent()).toEqual(['D', 'J', 'D', 'M']);
+    tee('tee-57');
+    expect(sent()).toEqual(['M', 'M', 'M', 'M']);
+  });
+
   it('#3105: sender spillerens egen tee, og tomt for rundens tee', () => {
     const twoTees: CourseOption[] = [
       {

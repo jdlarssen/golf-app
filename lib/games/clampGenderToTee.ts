@@ -19,9 +19,10 @@ export interface TeeGenderAvailability {
  * guest: a junior guest has no gender). It is required so every caller says
  * what it knows; `null` keeps the first-available rule.
  *
- * Lives here, not in the web wizard's hook, because both wizards need it: the
- * web hook clamps in `setTeeBoxId`, the native wizard clamps when it reads the
- * draft. One rule, one home (AGENTS trap 4).
+ * Lives here, not in the web wizard's hook, because both wizards need it. Both
+ * clamp when they read the category (`resolveTeeGender`), never when the tee
+ * changes: a clamped value that is stored loses what the player had. One rule,
+ * one home (AGENTS trap 4).
  */
 export function clampGenderToTee(
   g: TeeGenderChoice,
