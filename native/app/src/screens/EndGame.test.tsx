@@ -329,6 +329,52 @@ describe('EndGame', () => {
     mockFocus.all.clear();
   });
 
+  // #3199: telefonens lagrede runde kan være fra før kortene ble levert. Den skal
+  // ikke stå som svar («0 av 4 levert») mens det ekte svaret hentes.
+  describe('mens runden hentes', () => {
+    const open = [player({ userId: mockMe }), player({ userId: 'u-2' })];
+    const delivered = open.map((p) => ({
+      ...p,
+      submittedAt: '2026-09-01T09:00:00.000Z',
+      approvedAt: '2026-09-01T10:00:00.000Z',
+    }));
+
+    async function openPage() {
+      await render(
+        <EndGame
+          {...({
+            route: { params: { gameId: GAME_ID } },
+            navigation: { replace, dispatch, setOptions, goBack: jest.fn(), isFocused: () => true, getState: () => STACK },
+          } as unknown as ScreenProps<'EndGame'>)}
+        />,
+      );
+      await act(async () => {});
+    }
+
+    it('viser at den henter, og så leveringene fra svaret', async () => {
+      setBundle(open);
+      let answer!: (value: Awaited<ReturnType<typeof refreshGameBundle>>) => void;
+      jest.mocked(refreshGameBundle).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      await openPage();
+      expect(screen.getByTestId('end-game-loading')).toBeTruthy();
+      expect(screen.queryByTestId('end-game-submit')).toBeNull();
+
+      const cached = mockBundle;
+      setBundle(delivered);
+      await act(async () => answer(mockBundle as Awaited<ReturnType<typeof refreshGameBundle>>));
+      expect(mockBundle).not.toBe(cached);
+      expect(screen.getByTestId('end-game-all-ready')).toBeTruthy();
+    });
+
+    it('uten nett står den lagrede runden', async () => {
+      setBundle(open);
+      jest.mocked(refreshGameBundle).mockRejectedValueOnce(new Error('uten nett'));
+      await openPage();
+      expect(screen.getByTestId('end-game-submit')).toBeTruthy();
+      expect(screen.queryByTestId('end-game-loading')).toBeNull();
+    });
+  });
+
   // #3174: leveringene til en match står på runden den leser. Skjemaet på matchen
   // ville derfor sagt «Ikke levert» om alle.
   describe('en match som leser en runde', () => {
