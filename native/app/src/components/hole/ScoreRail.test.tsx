@@ -30,6 +30,7 @@ function props(over: Partial<ScoreRailProps> = {}): ScoreRailProps {
     puttsTracking: false,
     puttsAvailable: true,
     skipTo: 'Tore',
+    skipPlace: 'Marte',
     otherTop: '8+',
     otherHint: '8+ eller stryk',
     onPick: jest.fn(),
@@ -143,6 +144,34 @@ describe('varselet før hullsiden går videre (#2929)', () => {
 it('en seat som mangler score: ingen «Neste hull»-knapp', async () => {
   await render(<ScoreRail {...props()} />);
   expect(screen.queryByTestId('score-rail-next-hole')).toBeNull();
+});
+
+// #3174: forsvinner raden hos siste spiller, flytter tallknappene seg 56 pt ned.
+describe('raden under tallknappene hos siste spiller', () => {
+  const place = () => screen.queryByTestId('score-rail-skip-place', { includeHiddenElements: true });
+
+  it.each([
+    ['uten putter', false, false],
+    ['med «Registrer putter»', true, false],
+    ['med putte-chipsene', true, true],
+  ])('%s: plassen til «Neste: …» står, skjult for skjermleseren', async (_what, puttsAvailable, puttsTracking) => {
+    await render(<ScoreRail {...props({ skipTo: null, puttsAvailable, puttsTracking })} />);
+    expect(screen.queryByTestId('score-rail-skip')).toBeNull();
+    expect(place()).toHaveStyle({ minHeight: 44, opacity: 0 });
+    expect(place()).toHaveTextContent('Neste: Marte');
+    expect(screen.queryByText('Neste: Marte')).toBeNull();
+  });
+
+  it('bare én plass om gangen', async () => {
+    await render(<ScoreRail {...props()} />);
+    expect(screen.getByTestId('score-rail-skip')).toBeTruthy();
+    expect(place()).toBeNull();
+  });
+
+  it('er du alene på skinna, er det ingen tom rad', async () => {
+    await render(<ScoreRail {...props({ skipTo: null, skipPlace: null, puttsAvailable: false })} />);
+    expect(place()).toBeNull();
+  });
 });
 
 it('putter på: designets «1», «2» og «3+», og stepperen går ned til 0 for en chip-in', async () => {

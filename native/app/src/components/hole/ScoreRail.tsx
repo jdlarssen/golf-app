@@ -72,6 +72,12 @@ export type ScoreRailProps = {
   puttsAvailable: boolean;
   /** Fornavnet i «Neste: X →», eller `null` når ingen andre mangler score. */
   skipTo: string | null;
+  /**
+   * #3174: fornavnet som holder plassen til «Neste: X» når ingen andre mangler
+   * score, så tallknappene står der de sto. Det er den aktive, som raden nettopp
+   * viste. `null` når skinna bare har én å føre for: da har raden aldri vært der.
+   */
+  skipPlace: string | null;
   /** Talltegnet på «Annet» i sollys og underlinja ellers: «8+» og «8+ eller stryk». */
   otherTop: string;
   otherHint: string;
@@ -235,6 +241,7 @@ export function ScoreRail({
   puttsTracking,
   puttsAvailable,
   skipTo,
+  skipPlace,
   otherTop,
   otherHint,
   onPick,
@@ -488,7 +495,7 @@ export function ScoreRail({
       ) : null}
 
       {/* Sollys har ingen nederste rad (Hull-sollys). */}
-      {!sunlight && (puttsAvailable || skipTo != null) ? (
+      {!sunlight && (puttsAvailable || skipTo != null || skipPlace != null) ? (
         <View style={styles.bottomRow}>
           {puttsTracking ? (
             <View style={styles.puttsRow} testID="rail-putts">
@@ -534,6 +541,16 @@ export function ScoreRail({
             >
               <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.linkText, { color: colors.primary }]}>{`Neste: ${skipTo}`}</Text>
             </Tap>
+          ) : skipPlace != null ? (
+            <View
+              style={[styles.linkButton, styles.skip, styles.placeOnly]}
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              testID="score-rail-skip-place"
+            >
+              <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={styles.linkText}>{`Neste: ${skipPlace}`}</Text>
+            </View>
           ) : null}
         </View>
       ) : null}
@@ -682,6 +699,7 @@ const styles = StyleSheet.create({
     columnGap: 8,
   },
   skip: { marginLeft: 'auto', alignItems: 'flex-end' },
+  placeOnly: { opacity: 0 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   // Tre i bredden: 30 % + vekst fyller raden med to mellomrom.
   option: {

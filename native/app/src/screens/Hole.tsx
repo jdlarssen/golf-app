@@ -1511,6 +1511,7 @@ function HoleView({
             puttsTracking={railPutts}
             puttsAvailable={capturesPutts}
             skipTo={railSkipSeat ? railSkipSeat.shortName : null}
+            skipPlace={railSeat && seats.filter((seat) => !seat.locked).length > 1 ? railSeat.shortName : null}
             otherTop={`${par + 4}+`}
             otherHint={
               isStableford && railSeat?.extraStrokes != null
