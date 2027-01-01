@@ -28,7 +28,8 @@ export type LastRoundOffer = {
  * after `Nyttspill-forslag-samme-som-sist-*`: the kicker, the green card with
  * the last round and its new time, and the «Eller start på nytt» kicker over
  * the tiles. The page starts the read and passes the promise, so it runs
- * alongside the wizard's own data; no round, no card, and step 1 is as before.
+ * alongside the wizard's own data; no round, no card, only the air between the
+ * title and the tiles that the wizard leaves to this card.
  */
 export async function LastRoundCard({
   offer,
@@ -39,7 +40,7 @@ export async function LastRoundCard({
   teeOffDefault: string;
 }) {
   const round = await offer;
-  if (!round) return null;
+  if (!round) return <div className="pt-4" />;
 
   const locale = (await getLocale()) as AppLocale;
   const t = await getTranslations('wizard');
@@ -79,7 +80,7 @@ export async function LastRoundCard({
         </div>
         {people.initials.length > 0 && (
           <div className="flex items-center gap-2.5">
-            <span aria-hidden="true" className="flex shrink-0">
+            <span aria-hidden="true" className="flex max-w-full shrink-0">
               {people.initials.map((initials, i) => (
                 <Avatar key={i} first={i === 0}>
                   {initials}
@@ -95,18 +96,19 @@ export async function LastRoundCard({
             {t('createDoor.lastRound.newTime', { date: newTime })}
           </p>
         )}
-        <div className="flex gap-2">
+        {/* «Endre» goes under «Bruk samme oppsett» when they do not fit side by side. */}
+        <div className="flex flex-wrap gap-2">
           <SmartLink
             href={hrefs.use}
             data-testid="last-round-use"
-            className="flex h-12 grow items-center justify-center rounded-full bg-bg-tint text-[15px] font-semibold leading-[normal] text-surface-strong"
+            className="flex min-h-12 grow-[99999] items-center justify-center rounded-full bg-bg-tint text-center text-[15px] font-semibold leading-[normal] text-surface-strong"
           >
             {t('createDoor.lastRound.use')}
           </SmartLink>
           <SmartLink
             href={hrefs.edit}
             data-testid="last-round-edit"
-            className="flex h-12 items-center justify-center rounded-full border border-bg-tint/40 px-4 text-[14px] font-semibold leading-[normal] text-bg-tint"
+            className="flex min-h-12 grow items-center justify-center rounded-full border border-bg-tint/40 px-4 text-[14px] font-semibold leading-[normal] text-bg-tint"
           >
             {t('createDoor.lastRound.edit')}
           </SmartLink>
@@ -119,11 +121,11 @@ export async function LastRoundCard({
   );
 }
 
-/** 32 px, initials in forest on linen, each overlapping the one before by 4 px. */
+/** 32 px (more with large text), initials in forest on linen, each overlapping the one before by 4 px. */
 function Avatar({ first, children }: { first: boolean; children: string }) {
   return (
     <span
-      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-bg-tint text-[11px] font-semibold leading-[normal] text-surface-strong shadow-[0_0_0_2px_var(--surface-strong)] ${first ? '' : '-ml-1'}`}
+      className={`flex size-[max(2rem,2.9em)] shrink-0 items-center justify-center rounded-full bg-bg-tint text-[11px] font-semibold leading-[normal] text-surface-strong shadow-[0_0_0_2px_var(--surface-strong)] ${first ? '' : '-ml-1'}`}
     >
       {children}
     </span>
