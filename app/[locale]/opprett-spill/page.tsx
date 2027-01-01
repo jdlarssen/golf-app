@@ -198,6 +198,8 @@ async function loadRevansjeContext(
     team_number: p.team_number,
     flight_number: p.flight_number,
     tee_gender: p.tee_gender,
+    // The category is read against the tee the player played from.
+    tee_box_id: p.tee_box_id ?? null,
     withdrawn_at: p.withdrawn_at,
   }));
 
