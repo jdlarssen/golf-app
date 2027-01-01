@@ -62,7 +62,7 @@ export default async function SlettBanePage({
   const [holesRes, teesRes, usage] = await Promise.all([
     supabase
       .from('course_holes')
-      .select('id', { count: 'exact', head: true })
+      .select('hole_number', { count: 'exact', head: true })
       .eq('course_id', id),
     supabase
       .from('tee_boxes')

@@ -66,6 +66,9 @@ const ROWS: Record<string, unknown> = {
   invitations: { id: ID, email: 'mona@example.test', accepted_at: null },
 };
 
+/** Tables with no `id` column: asking for it is an error in the database, so it is one here. */
+const NO_ID = ['course_holes', 'game_players', 'league_players'];
+
 /** The table whose read fails or finds nothing in this test. */
 let broken: { table: string; how: 'fails' | 'no row' } | null;
 /** Rows that replace the default answer in this test. */
@@ -73,6 +76,9 @@ let found: Record<string, unknown[]>;
 const fake = createAdminClientMock({
   tokens: {},
   respond: (op: QueryOp) => {
+    if (NO_ID.includes(op.table) && /(^|,)\s*id\s*(,|$)/.test(op.columns ?? '')) {
+      return { data: null, count: null, error: { message: `column ${op.table}.id does not exist`, code: '42703' } };
+    }
     if (op.table === broken?.table) return broken.how === 'fails' ? { data: null, error: FAILED, count: null } : { data: null };
     if (found[op.table]) return { data: found[op.table], count: found[op.table].length };
     if (op.single) return { data: ROWS[op.table] ?? null };
