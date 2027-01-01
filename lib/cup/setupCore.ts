@@ -1,4 +1,5 @@
 import 'server-only';
+import { isDeepStrictEqual } from 'node:util';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
 import { expireGameCache } from '@/lib/games/expireGameCache';
@@ -34,7 +35,8 @@ export function revalidateCupSetup(id: string, groupId: string | null): void {
 }
 
 export type CreateDraftResult =
-  | { ok: true; id: string }
+  // `differs`: an earlier try made the cup, and it says something else than this one.
+  | { ok: true; id: string; differs?: true }
   // #3019: 'blocked_word' when the word filter (0259) refuses the cup or a team name.
   | { ok: false; error: 'cup_insert_failed' | 'blocked_word' };
 
@@ -43,8 +45,8 @@ export type CreateDraftResult =
  * (0089 klubb-admin, 0090 skaper). `points_to_win` utelates med vilje: et utkast vet
  * ikke hvor mange matcher det får ennå, og `startTournament` utleder målet.
  *
- * `id` is made on the phone and is the same for every try from one wizard (#3174):
- * a second try after a lost answer finds the cup from the first. The web sends none.
+ * `id` is made in the form and is the same for every try from it (#3174): a second
+ * try after a lost answer finds the cup from the first.
  */
 export async function createTournamentDraftCore(
   writer: SupabaseClient<Database>,
@@ -91,12 +93,21 @@ export async function createTournamentDraftCore(
   return { ok: true, id: data.id };
 }
 
+/** What the form says about a cup. */
+type CupFields = Pick<
+  Database['public']['Tables']['tournaments']['Row'],
+  | 'name' | 'team_1_name' | 'team_2_name'
+  | 'fourball_allowance_pct' | 'foursomes_allowance_pct' | 'greensome_allowance_pct'
+  | 'chapman_allowance_pct' | 'gruesome_allowance_pct'
+  | 'win_points' | 'tie_points'
+>;
+
 /**
  * The answer for an id that is in use. The organiser may have corrected a name
  * before the second try, and a cup's names cannot be changed later, so a draft
  * nothing is added to yet gets the values as they are now. Any other cup of
- * theirs is given back as it is. A cup of someone else is the same no as any
- * other failed write.
+ * theirs is given back as it is, with `differs` when its values are others. A cup
+ * of someone else is the same no as any other failed write.
  *
  * Read with the service role: games-RLS shows a match only to the one who made it.
  */
@@ -104,11 +115,18 @@ async function earlierDraft(
   writer: SupabaseClient<Database>,
   id: string,
   userId: string,
-  fields: Database['public']['Tables']['tournaments']['Update'],
+  fields: CupFields,
 ): Promise<CreateDraftResult> {
   const admin = getAdminClient();
   const [own, matches, players] = await Promise.all([
-    admin.from('tournaments').select('status').eq('id', id).eq('created_by', userId).maybeSingle(),
+    admin
+      .from('tournaments')
+      .select(
+        'status, name, team_1_name, team_2_name, fourball_allowance_pct, foursomes_allowance_pct, greensome_allowance_pct, chapman_allowance_pct, gruesome_allowance_pct, win_points, tie_points',
+      )
+      .eq('id', id)
+      .eq('created_by', userId)
+      .maybeSingle(),
     admin.from('games').select('id', { head: true, count: 'exact' }).eq('tournament_id', id),
     admin.from('tournament_participants').select('user_id', { head: true, count: 'exact' }).eq('tournament_id', id),
   ]);
@@ -117,17 +135,19 @@ async function earlierDraft(
     console.error('[cup] createTournamentDraft: the id cannot be used', { id, error: readError });
     return { ok: false, error: 'cup_insert_failed' };
   }
-  if (own.data.status !== 'draft' || matches.count !== 0 || players.count !== 0) return { ok: true, id };
+  const { status, ...stored } = own.data;
+  const asItIs: CreateDraftResult = isDeepStrictEqual(stored, fields) ? { ok: true, id } : { ok: true, id, differs: true };
+  if (status !== 'draft' || matches.count !== 0 || players.count !== 0) return asItIs;
 
   // 0 rows: the cup was started in between, and is given back as it is.
-  const { error } = await writer
+  const { data, error } = await writer
     .from('tournaments')
     .update(fields)
     .eq('id', id)
     .eq('created_by', userId)
     .eq('status', 'draft')
     .select('id');
-  if (!error) return { ok: true, id };
+  if (!error) return data.length === 0 ? asItIs : { ok: true, id };
   if (textGuardError(error) === 'blocked_word') return { ok: false, error: 'blocked_word' };
   console.error('[cup] createTournamentDraft could not update the cup', { id, error });
   return { ok: false, error: 'cup_insert_failed' };

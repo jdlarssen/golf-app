@@ -7120,6 +7120,7 @@
         "cup_win_points": "Points for a win must be a number above 0, with at most one decimal.",
         "cup_tie_points": "Points for a tie must be 0 or more, with at most one decimal.",
         "cup_insert_failed": "Failed to create the cup. Please try again.",
+        "already_created": "The cup was already created, with what you entered the first time. You can find it in the list of cups. Press again only if you want another cup.",
         "unexpected": "Something went wrong. Try again, or get in touch if it keeps happening."
       }
     },

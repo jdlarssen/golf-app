@@ -7120,6 +7120,7 @@
         "cup_win_points": "Poeng for seier må være et tall over 0, med høyst én desimal.",
         "cup_tie_points": "Poeng ved delt må være 0 eller mer, med høyst én desimal.",
         "cup_insert_failed": "Klarte ikke å opprette cupen. Prøv igjen.",
+        "already_created": "Cupen er alt opprettet, med det du fylte inn første gang. Du finner den i lista over cuper. Trykk igjen bare hvis du vil ha en cup til.",
         "unexpected": "Noe gikk galt. Prøv igjen, eller ta kontakt hvis det fortsetter."
       }
     },
