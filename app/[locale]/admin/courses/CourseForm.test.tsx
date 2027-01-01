@@ -107,6 +107,13 @@ describe('sumHolePars', () => {
 });
 
 describe('CourseForm — par-celler', () => {
+  it('the save bar stands right above the menu at every text size (#3192)', () => {
+    const { container } = render(<CourseForm errorMessages={ERRORS} action={NO_OP} submitLabel="Lagre" />);
+    expect(container.querySelector('[data-course-save-bar]')?.className).toContain(
+      'bottom-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px))]',
+    );
+  });
+
   it('rendrer én par-knapp per hull, ikke number-input for par', () => {
     const { container } = render(<CourseForm errorMessages={ERRORS} action={NO_OP} submitLabel="Lagre" />);
 

@@ -19,7 +19,8 @@ describe('.docked-bar', () => {
   // The menu: 41.5 px that stay (icon, label, border), and 1.125 rem of padding and gap.
   it('with the menu: right above it at every text size, and the menu keeps clear of the home indicator', () => {
     const bar = block('\n.docked-bar {');
-    expect(value(bar, 'bottom')).toBe(`calc(41.5px + 1.125rem + ${SAFE})`);
+    expect(value(block(':root {'), '--bottom-nav-height')).toBe('calc(41.5px + 1.125rem)');
+    expect(value(bar, 'bottom')).toBe(`calc(var(--bottom-nav-height) + ${SAFE})`);
     expect(value(bar, 'padding-bottom')).not.toContain('safe-area');
     document.body.insertAdjacentHTML('beforeend', '<nav data-bottom-nav></nav>');
     expect(withoutMenu()).toBe(false);
