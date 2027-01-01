@@ -30,6 +30,7 @@ import { cardShadow, FONTS, fraunces, interLine, TAP, useTheme, withAlpha, TITLE
 import { ChevronIcon } from '../icons/Icons';
 import { Tap } from '../Tap';
 import { FlightAvatars } from '../home/FlightAvatars';
+import { useStackedText } from '../../lib/useStackedText';
 import { LineText, useWrappingRow } from '../LineText';
 
 export interface TicketField {
@@ -67,6 +68,9 @@ export function GameTicket({
 }) {
   const { colors, ui, scheme } = useTheme();
   const wrap = useWrappingRow();
+  // #3199: med stor skrift har ikke tre i bredden plass til ordene, så feltene står under hverandre.
+  const stacked = useStackedText();
+  const fieldStyle = [styles.field, stacked && styles.fieldStacked];
   const [perforationY, setPerforationY] = useState<number | null>(null);
   const ink = { color: colors.onStrong };
   const companions = roster ? companionsOf(roster.players, roster.userId, roster.flightNumber) : [];
@@ -109,7 +113,7 @@ export function GameTicket({
         </View>
 
         {fields.length > 0 ? (
-        <View style={styles.fields}>
+        <View style={[styles.fields, stacked && styles.fieldsStacked]} testID="game-ticket-fields">
           {fields.map((field) => {
             const content = (
               <>
@@ -126,7 +130,7 @@ export function GameTicket({
                 accessibilityRole="button"
                 accessibilityLabel={`${field.a11y}. ${field.action.label}`}
                 onPress={field.action.onPress}
-                style={[styles.field, styles.fieldTap]}
+                style={[fieldStyle, styles.fieldTap]}
                 testID={field.testID}
               >
                 {content}
@@ -140,7 +144,7 @@ export function GameTicket({
                 key={field.testID}
                 accessible
                 accessibilityLabel={field.a11y}
-                style={styles.field}
+                style={fieldStyle}
                 testID={field.testID}
               >
                 {content}
@@ -255,7 +259,9 @@ const styles = StyleSheet.create({
     marginTop: 4 + HEADER_LINE.marginTop,
   },
   fields: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingVertical: 16 },
+  fieldsStacked: { flexDirection: 'column', gap: 12 },
   field: { flex: 1 },
+  fieldStacked: { flex: 0 },
   // Trykkflaten er hele feltet, minst 44 × 44.
   fieldTap: { minHeight: TAP, minWidth: TAP },
   // Linja brytes heller enn å kuttes ved stor tekst.

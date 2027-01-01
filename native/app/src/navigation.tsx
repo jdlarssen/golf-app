@@ -614,7 +614,8 @@ export function RootNavigator() {
             component={Scorecard}
             // Designet (#2385): «MITT SCOREKORT» i toppen, og spillnavnet stort
             // i innholdet. Lagformatene setter sitt eget ord fra skjermen.
-            options={kickerHeader(SCORECARD_TEXT.kicker, SCORECARD_TEXT.screenTitle)}
+            // «Mitt scorekort» er 81,6 bredt, og toppen har 216 på den smaleste telefonen (#3199).
+            options={kickerHeader(SCORECARD_TEXT.kicker, SCORECARD_TEXT.screenTitle, { textCap: 2.6 })}
           />
           {/* #3113: kortene etter runden. Skjermen setter spillnavnet i toppen selv. */}
           <Stack.Screen

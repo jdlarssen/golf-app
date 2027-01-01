@@ -35,6 +35,12 @@ export const TITLE_TEXT_CAP = 1.8;
  */
 export const DISC_TEXT_CAP = 1.2;
 
+/**
+ * How far the ticket's main button grows with large text. «Gjennomgå» is 88.5 wide at
+ * 16 pt, and the button has 214 inside on the narrowest phone (320).
+ */
+export const CTA_TEXT_CAP = 2.3;
+
 export type Scheme = 'light' | 'dark';
 
 /** Semantiske roller — vokser ved behov, ikke på forskudd. */

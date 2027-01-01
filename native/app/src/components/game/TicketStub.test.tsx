@@ -289,3 +289,9 @@ it.each<[string, TicketStubModel, string]>([
   const [sentence] = within(screen.getByTestId(testID)).getAllByText(/./);
   expect(sentence).toHaveStyle({ fontSize: 13, color: PALETTES.light.muted });
 });
+
+// #3199: «Gjennomgå» er 88,5 bredt, og knappen er 214 inni på den smaleste telefonen.
+it('«Gjennomgå og lever» har et tak, så «Gjennomgå» aldri deles', async () => {
+  await renderStub({ kind: 'active', state: 'ready_to_submit', played: 18, total: 18, nextHole: 1 });
+  expect(88.5 * screen.getByText('Gjennomgå og lever').props.maxFontSizeMultiplier).toBeLessThanOrEqual(214);
+});
