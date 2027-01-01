@@ -474,7 +474,8 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
   // union set (#668/#1352) covers offline-entered holes too. It's scoped to
   // this game_id, so a front9/back9 segment (#1441) compares against its own
   // totalHoles correctly.
-  const roundComplete = scoredHoles.size >= totalHoles;
+  // #3174: a hole a teammate's delivery has locked is done for me.
+  const roundComplete = holeNumbersForRange(holeRange).every((hole) => scoredHoles.has(hole) || lockedHoles.includes(hole));
   // #3174: on a split cup day holes 1–9 are another game, and the delivery locks
   // both. Before I have begun there, the day reads as one round of 18, and with
   // 10–18 full every hole has the way to hole 1 with the delivery under it.

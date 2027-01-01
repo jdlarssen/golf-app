@@ -324,6 +324,17 @@ describe('HoleClient — bottom CTA', () => {
     expect(screen.getAllByRole('link', { name: /Neste hull|Lever scorekort/ }).map((link) => link.textContent)).toEqual(links);
   });
 
+  // #3174: a hole a teammate's delivery has locked is done for me, as on the round's page.
+  it.each<[string, number[], string]>([
+    ['locked by a teammate: the delivery', [14], 'Lever scorekort'],
+    ['open: the next hole', [], 'Neste hull · 10'],
+  ])('hole 9 after a start on hole 10, with hole 14 empty and %s', (_what, lockedHoles, label) => {
+    withLocalRows([{ strokes: 4 }, undefined, undefined, undefined]);
+    const holes = holesFrom(10, 18).filter((hole) => hole !== 14);
+    render(<HoleClient {...baseProps({ currentHole: 9, entered: inTurn(holes), myScoredHoles: holes, lockedHoles })} />);
+    expect(screen.getByRole('link', { name: /Neste hull|Lever scorekort/ }).textContent).toBe(label);
+  });
+
   // A row that comes with my number would push the number buttons up under the thumb.
   it('hole 18 before hole 1 keeps the place of the delivery from the start, out of reach until my number is in', () => {
     const show = (mine: { strokes: number } | undefined) => {
