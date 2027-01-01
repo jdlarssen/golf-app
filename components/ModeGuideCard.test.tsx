@@ -9,11 +9,12 @@ import { ModeGuideCard } from './ModeGuideCard';
 // inline-fikstur-verdier.
 
 const SUMMARY = 'Dere er to på lag, og beste netto per hull teller.';
+const LABELS = { showRulesLabel: 'Vis regler', hideRulesLabel: 'Skjul regler', readMoreLabel: 'Les mer' };
 const POINTS = ['Begge spiller hele runden.', 'Lavest lagtotal vinner.'];
 
 describe('ModeGuideCard', () => {
   it('viser modus-navn og sammendrag, og folder ut punktene som en lukket disclosure', () => {
-    render(<ModeGuideCard label="Best ball" summary={SUMMARY} points={POINTS} />);
+    render(<ModeGuideCard {...LABELS} label="Best ball" summary={SUMMARY} points={POINTS} />);
 
     const card = screen.getByTestId('mode-guide');
     // Native <details>, lukket som default — punktene skjult til spilleren tar i.
@@ -33,6 +34,7 @@ describe('ModeGuideCard', () => {
     const variantSummary = 'Dere er to på lag. På hvert hull teller beste poengsum.';
     render(
       <ModeGuideCard
+        {...LABELS}
         label="4BBB Stableford"
         summary={variantSummary}
         points={['Begge samler poeng hver for seg.', 'Høyest lagtotal vinner.']}
@@ -49,6 +51,7 @@ describe('ModeGuideCard', () => {
   it('rendrer detailHref som «Les mer»-lenke når satt', () => {
     render(
       <ModeGuideCard
+        {...LABELS}
         label="Wolf"
         summary={SUMMARY}
         points={POINTS}
@@ -61,16 +64,16 @@ describe('ModeGuideCard', () => {
   });
 
   it('rendrer IKKE Les mer-lenke når detailHref er utelatt', () => {
-    render(<ModeGuideCard label="Skins" summary={SUMMARY} points={POINTS} />);
+    render(<ModeGuideCard {...LABELS} label="Skins" summary={SUMMARY} points={POINTS} />);
 
     expect(screen.queryByRole('link', { name: /les mer/i })).toBeNull();
   });
 
   it('viser merknaden i lukket kort, bare når den er med (#3174)', () => {
-    const { rerender } = render(<ModeGuideCard label="Skins" summary={SUMMARY} points={POINTS} note="Start her." />);
+    const { rerender } = render(<ModeGuideCard {...LABELS} label="Skins" summary={SUMMARY} points={POINTS} note="Start her." />);
     const summary = screen.getByTestId('mode-guide').querySelector('summary')!;
     expect(within(summary).getByText('Start her.')).toBeInTheDocument();
-    rerender(<ModeGuideCard label="Skins" summary={SUMMARY} points={POINTS} />);
+    rerender(<ModeGuideCard {...LABELS} label="Skins" summary={SUMMARY} points={POINTS} />);
     expect(screen.queryByTestId('mode-guide-note')).not.toBeInTheDocument();
   });
 });

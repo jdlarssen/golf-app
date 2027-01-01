@@ -30,9 +30,9 @@ export function ModeGuideCard({
   playStyleTeamSize,
   className,
   id,
-  showRulesLabel = 'Vis regler',
-  hideRulesLabel = 'Skjul regler',
-  readMoreLabel = 'Les mer',
+  showRulesLabel,
+  hideRulesLabel,
+  readMoreLabel,
 }: {
   /** Sammendrag-setning — alltid synlig i lukket tilstand. */
   summary: string;
@@ -58,12 +58,10 @@ export function ModeGuideCard({
   className?: string;
   /** Valgfri element-id — lar et ark scrolle til et bestemt format (#498). */
   id?: string;
-  /** Oversatt tekst for «Vis regler»-knappen (standard: norsk hardkodet). */
-  showRulesLabel?: string;
-  /** Oversatt tekst for «Skjul regler»-knappen. */
-  hideRulesLabel?: string;
-  /** Oversatt tekst for «Les mer»-lenken. */
-  readMoreLabel?: string;
+  /** The card's own words in the reader's language. Required, so no page can show Norwegian by default. */
+  showRulesLabel: string;
+  hideRulesLabel: string;
+  readMoreLabel: string;
 }) {
   return (
     <details

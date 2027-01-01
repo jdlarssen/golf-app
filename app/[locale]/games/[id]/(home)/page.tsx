@@ -697,6 +697,11 @@ export default async function GameHomePage({
       typeof tFormatContent.raw
     >[0],
   ) as { summary: string; points: string[] };
+  const modeCardLabels = {
+    showRulesLabel: tFormatContent('cardShowRules'),
+    hideRulesLabel: tFormatContent('cardHideRules'),
+    readMoreLabel: tFormatContent('cardReadMore'),
+  };
   const modeLabelKey = formatDisplayLabelKey(game.game_mode, game.mode_config);
   const modeLabel = tModes(modeLabelKey as Parameters<typeof tModes>[0]);
   const modeDetailHref = rulesPageHref(game.game_mode);
@@ -1160,6 +1165,7 @@ export default async function GameHomePage({
               points={mergedModeContent.points}
               note={startHoleNote}
               detailHref={modeDetailHref}
+              {...modeCardLabels}
             />
           </div>
         )}
@@ -1605,6 +1611,7 @@ export default async function GameHomePage({
                   points={mergedModeContent.points}
                   note={startHoleNote}
                   detailHref={modeDetailHref}
+                  {...modeCardLabels}
                 />
               </div>
             )}
