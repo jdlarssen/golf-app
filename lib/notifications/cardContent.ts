@@ -188,7 +188,11 @@ export function buildNotificationText(
     case 'registration_rejected': {
       const p = payload as NotificationPayload<'registration_rejected'>;
       return {
-        title: t('kinds.registrationRejected.title', { gameName: p.game_name }),
+        // #3192: off the team, but still in the round.
+        title:
+          p.reason_code === 'team_removed_still_in_round'
+            ? t('kinds.registrationRejected.titleOffTeam')
+            : t('kinds.registrationRejected.title', { gameName: p.game_name }),
         // reason = free-text DB content (admin rejection), rendered verbatim.
         // reason_code = app-generated reason, localised here; else generic fallback (#583).
         detail:

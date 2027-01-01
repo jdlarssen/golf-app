@@ -286,19 +286,38 @@ export async function removeTeamMemberCore(
     return { ok: false, error: 'db_error' };
   }
 
-  await notify({
-    userId: child.user_id,
-    kind: 'registration_rejected',
-    payload: {
-      game_id: game.id,
-      game_name: game.name,
-      // App-generated reason → localised at render time via catalog (#583).
-      reason_code: 'team_removed',
-    },
-  }).catch((err) => console.error('[removeTeamMember] notify failed', err));
+  // #3192: a seat elsewhere in the round is theirs, and the notice says so. A
+  // failed read sends no notice: it must not say the wrong thing.
+  const inRound = removed.seat ? false : await hasSeat(game.id, child.user_id);
+  if (inRound !== 'db_error') {
+    await notify({
+      userId: child.user_id,
+      kind: 'registration_rejected',
+      payload: {
+        game_id: game.id,
+        game_name: game.name,
+        // App-generated reason → localised at render time via catalog (#583).
+        reason_code: inRound ? 'team_removed_still_in_round' : 'team_removed',
+      },
+    }).catch((err) => console.error('[removeTeamMember] notify failed', err));
+  }
 
   expireGameCache(game.id);
   return { ok: true };
+}
+
+async function hasSeat(gameId: string, userId: string): Promise<boolean | 'db_error'> {
+  const { data, error } = await getAdminClient()
+    .from('game_players')
+    .select('user_id')
+    .eq('game_id', gameId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) {
+    console.error('[removeTeamMember] seat read failed', { gameId, error });
+    return 'db_error';
+  }
+  return data !== null;
 }
 
 /**

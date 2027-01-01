@@ -229,9 +229,9 @@ describe('parseNotificationPayload', () => {
       expect(
         parseNotificationPayload('team_member_withdrew', { ...game, game_short_id: validShortId, said_no: true }).payload.said_no,
       ).toBe(true);
-      expect(
-        parseNotificationPayload('registration_rejected', { ...game, reason_code: 'captain_withdrew' }).payload.reason_code,
-      ).toBe('captain_withdrew');
+      for (const reason_code of ['captain_withdrew', 'team_removed', 'team_removed_still_in_round']) {
+        expect(parseNotificationPayload('registration_rejected', { ...game, reason_code }).payload.reason_code).toBe(reason_code);
+      }
     });
   });
 

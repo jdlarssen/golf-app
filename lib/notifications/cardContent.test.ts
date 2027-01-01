@@ -1030,7 +1030,19 @@ describe('#3192: a team notice says what happened', () => {
     ['captain_withdrew', 'Kapteinen har trukket seg, og invitasjonen gjelder ikke lenger.', 'The captain withdrew, and the invitation is no longer valid.'],
     ['team_removed', 'Kapteinen fjernet deg fra laget.', 'The captain removed you from the team.'],
   ])('to the teammate, %s', (code, no, en) => {
-    expect(buildNotificationText('registration_rejected', rejected(code), inNorwegian).detail).toBe(no);
+    expect(buildNotificationText('registration_rejected', rejected(code), inNorwegian)).toEqual({ title: 'Du kom ikke med i Høstscramblen', detail: no });
     expect(buildNotificationText('registration_rejected', rejected(code), inEnglish).detail).toBe(en);
+  });
+
+  it('to the teammate taken off the team, who is still in the round', () => {
+    const payload = rejected('team_removed_still_in_round');
+    expect(buildNotificationText('registration_rejected', payload, inNorwegian)).toEqual({
+      title: 'Du er ikke lenger på laget',
+      detail: 'Kapteinen fjernet deg fra laget. Du er fortsatt med i runden.',
+    });
+    expect(buildNotificationText('registration_rejected', payload, inEnglish)).toEqual({
+      title: 'You are no longer on the team',
+      detail: 'The captain removed you from the team. You are still in the round.',
+    });
   });
 });
