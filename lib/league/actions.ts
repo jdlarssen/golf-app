@@ -803,12 +803,16 @@ export async function addLeaguePlayers(formData: FormData): Promise<LeagueAction
     if (league?.status === 'finished') return { error: 'league_finished' };
     const groupId = (league?.group_id as string | null | undefined) ?? null;
     if (groupId) {
-      const { data: memberRows } = await supabase
+      const { data: memberRows, error: membersError } = await supabase
         .from('group_members')
         .select('user_id')
         .eq('group_id', groupId)
         .in('user_id', ids);
-      const memberSet = new Set((memberRows ?? []).map((r) => r.user_id));
+      if (membersError) {
+        console.error('[league] addLeaguePlayers members read failed', { leagueId, membersError });
+        return { error: 'players_failed' };
+      }
+      const memberSet = new Set(memberRows.map((r) => r.user_id));
       ids = ids.filter((id) => memberSet.has(id));
     }
   }

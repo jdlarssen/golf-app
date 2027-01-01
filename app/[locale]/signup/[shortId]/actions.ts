@@ -50,8 +50,9 @@ export type ActionError = CoreActionError | 'cup_round';
 /**
  * Verifiser auth + profil. Returnerer userId hvis OK, ellers gjør redirect
  * til /login eller /complete-profile slik at action-en stopper umiddelbart.
+ * null: the profile could not be read, and the form says «prøv igjen».
  */
-async function requireAuthedUser(shortId: string): Promise<string> {
+async function requireAuthedUser(shortId: string): Promise<string | null> {
   const locale = await getLocale();
   const supabase = await getServerClient();
   const {
@@ -60,11 +61,15 @@ async function requireAuthedUser(shortId: string): Promise<string> {
   if (!user) {
     redirect({ href: `/login?next=/signup/${shortId}`, locale });
   }
-  const { data: profile } = await supabase
+  const { data: profile, error } = await supabase
     .from('users')
     .select('profile_completed_at')
     .eq('id', user.id)
     .maybeSingle<{ profile_completed_at: string | null }>();
+  if (error) {
+    console.error('[signup] profile read failed', { shortId, error });
+    return null;
+  }
   if (!profile?.profile_completed_at) {
     redirect({ href: `/complete-profile?next=/signup/${shortId}`, locale });
   }
@@ -95,6 +100,7 @@ export async function registerForOpenGame(
   }
 
   const userId = await requireAuthedUser(shortId);
+  if (!userId) return { ok: false, error: 'db_error' };
 
   const ip = await getClientIp();
   const result = await formAnswer(shortId, () =>
@@ -143,6 +149,7 @@ export async function requestApproval(
   }
 
   const userId = await requireAuthedUser(shortId);
+  if (!userId) return { ok: false, error: 'db_error' };
 
   const ip = await getClientIp();
   return formAnswer(shortId, () => requestApprovalCore({ shortId, userId, ip, message: rawMessage }));

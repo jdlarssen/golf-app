@@ -73,11 +73,13 @@ const SHORT_ID = /^[0-9a-z]{8}$/;
  *
  * The value is always a constant on the call site, never user input — no
  * open-redirect surface.
+ *
+ * null: the profile could not be read, and the form says «prøv igjen».
  */
 async function requireAuthedUser(
   shortId: string,
   options: { next?: string } = {},
-): Promise<{ id: string }> {
+): Promise<{ id: string } | null> {
   const next = options.next ?? `/signup/${shortId}`;
   const locale = await getLocale();
   const supabase = await getServerClient();
@@ -87,11 +89,15 @@ async function requireAuthedUser(
   if (!user) {
     redirect({ href: `/login?next=${next}`, locale });
   }
-  const { data: profile } = await supabase
+  const { data: profile, error } = await supabase
     .from('users')
     .select('profile_completed_at')
     .eq('id', user.id)
     .maybeSingle<{ profile_completed_at: string | null }>();
+  if (error) {
+    console.error('[signup] profile read failed', { shortId, error });
+    return null;
+  }
   if (!profile?.profile_completed_at) {
     redirect({ href: `/complete-profile?next=${next}`, locale });
   }
@@ -146,6 +152,7 @@ export async function submitTeamRegistration(
   }
 
   const captain = await requireAuthedUser(shortId);
+  if (!captain) return { ok: false, error: 'db_error' };
   const ip = await getClientIp();
   const memberIds = Array.isArray(input.memberIds) ? input.memberIds : [];
   const result = await formAnswer(shortId, () =>
@@ -164,6 +171,7 @@ export async function acceptTeamInvite(
     return { ok: false, error: 'not_found' };
   }
   const user = await requireAuthedUser(shortId, { next: teamPagePath(shortId) });
+  if (!user) return { ok: false, error: 'db_error' };
   const result = await formAnswer(shortId, () => acceptTeamInviteCore(user.id, { shortId, requestId }));
   await redirectOnProfileIncomplete(result, teamPagePath(shortId));
   return result;
@@ -178,6 +186,7 @@ export async function declineTeamInvite(
     return { ok: false, error: 'not_found' };
   }
   const user = await requireAuthedUser(shortId, { next: teamPagePath(shortId) });
+  if (!user) return { ok: false, error: 'db_error' };
   const result = await formAnswer(shortId, () => declineTeamInviteCore(user.id, { shortId, requestId }));
   await redirectOnProfileIncomplete(result, teamPagePath(shortId));
   return result;
@@ -192,6 +201,7 @@ export async function removeTeamMember(
     return { ok: false, error: 'not_found' };
   }
   const user = await requireAuthedUser(shortId, { next: teamPagePath(shortId) });
+  if (!user) return { ok: false, error: 'db_error' };
   return formAnswer(shortId, () => removeTeamMemberCore(user.id, { shortId, requestId: childRequestId }));
 }
 
@@ -207,6 +217,7 @@ export async function attachToCaptainTeam(
     return { ok: false, error: 'not_found' };
   }
   const user = await requireAuthedUser(shortId, { next: teamPagePath(shortId) });
+  if (!user) return { ok: false, error: 'db_error' };
   const userClient = await getServerClient();
   const result = await formAnswer(shortId, () =>
     attachToCaptainTeamCore(user.id, { shortId, invitationId }, { userClient }),
@@ -224,6 +235,7 @@ export async function resendTeamInvite(
     return { ok: false, error: 'not_found' };
   }
   const user = await requireAuthedUser(shortId, { next: teamPagePath(shortId) });
+  if (!user) return { ok: false, error: 'db_error' };
   return formAnswer(shortId, () => resendTeamInviteCore(user.id, { shortId, requestId: childRequestId }));
 }
 
@@ -236,6 +248,7 @@ export async function transferCaptaincy(
     return { ok: false, error: 'not_found' };
   }
   const user = await requireAuthedUser(shortId, { next: teamPagePath(shortId) });
+  if (!user) return { ok: false, error: 'db_error' };
   return formAnswer(shortId, () => transferCaptaincyCore(user.id, { shortId, requestId }));
 }
 
@@ -253,5 +266,6 @@ export async function addTeamMember(
     return { ok: false, error: 'not_found' };
   }
   const user = await requireAuthedUser(shortId, { next: teamPagePath(shortId) });
+  if (!user) return { ok: false, error: 'db_error' };
   return formAnswer(shortId, () => addTeamMemberCore(user.id, { shortId, friendId, replaceRequestId }));
 }

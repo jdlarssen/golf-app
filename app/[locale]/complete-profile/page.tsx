@@ -64,11 +64,14 @@ export default async function CompleteProfile({
   // If the user has already completed their profile, send them on. The trigger
   // pre-creates a placeholder row with profile_completed_at = NULL, so the row
   // existing is not enough on its own.
-  const { data: existing } = await supabase
+  const { data: existing, error: profileError } = await supabase
     .from('users')
     .select('profile_completed_at')
     .eq('id', userId)
     .maybeSingle();
+  // No answer is not «not finished»: the empty form is only for someone who
+  // has yet to fill it in.
+  if (profileError) throw profileError;
 
   if (existing?.profile_completed_at) {
     // The invitation is used up, so the home page says why there is no place.
