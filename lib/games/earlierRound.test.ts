@@ -112,7 +112,7 @@ describe('earlierRound', () => {
   });
 
   it('a player taken out of the form is not taken for one who was invited by e-mail', async () => {
-    expect(await look({ regular: [OLA], emails: ['mona@example.test'] })).toEqual({ kind: 'differs' });
+    expect(await look({ regular: [OLA] as never, emails: ['mona@example.test'] })).toEqual({ kind: 'differs' });
     expect(await look({ guests: [], emails: ['mona@example.test'] })).toEqual({ kind: 'differs' });
   });
 
@@ -138,7 +138,7 @@ describe('earlierRound', () => {
 
     it('without a player of the form, or with one more, is another one', async () => {
       expect(await look({ regular: [OLA, PER, player('kari')] as never })).toEqual({ kind: 'differs' });
-      expect(await look({ regular: [OLA] })).toEqual({ kind: 'differs' });
+      expect(await look({ regular: [OLA] as never })).toEqual({ kind: 'differs' });
       roster = [];
       expect(await look()).toEqual({ kind: 'differs' });
     });

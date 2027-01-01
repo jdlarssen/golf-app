@@ -88,6 +88,8 @@ const RECIPIENT_ID = '22222222-2222-2222-2222-222222222222';
 const GAME_ID = '33333333-3333-3333-3333-333333333333';
 
 /** Spill-raden `loadGameForInvite` leser. */
+const MADE = '2027-01-01T10:00:00+00:00';
+
 function gameRow(overrides: Record<string, unknown> = {}): QueryResult {
   return {
     data: {
@@ -97,6 +99,7 @@ function gameRow(overrides: Record<string, unknown> = {}): QueryResult {
       game_mode: 'stroke_play',
       group_id: null,
       mode_config: null,
+      created_at: MADE,
       ...overrides,
     },
     error: null,
@@ -661,7 +664,7 @@ describe('`once`: the addresses of a new round, sent again by a second try', () 
     expect(notifyInvitedToGameMock).not.toHaveBeenCalled();
     // The notification of this round, not of one that was deleted.
     const asked = adminSupabaseMock.__fromCalls.find((c) => c.table === 'notifications' && c.method === 'eq');
-    expect(asked?.args).toEqual(['id', inviteNoticeId(GAME_ID, undefined, RECIPIENT_ID)]);
+    expect(asked?.args).toEqual(['id', inviteNoticeId(GAME_ID, MADE, RECIPIENT_ID)]);
   });
 
   it('when it cannot be read who has been told, nobody is put in or told', async () => {
