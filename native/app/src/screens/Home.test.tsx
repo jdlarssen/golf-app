@@ -46,6 +46,12 @@ jest.mock('../data/profile', () => ({
     return mockState.profile;
   }),
 }));
+// #3199: det telefonen sist visste. `mockLast` er lageret, og overlever en ny visning.
+const mockLast: Record<string, unknown> = {};
+jest.mock('../data/homeLast', () => ({
+  loadHomeLast: jest.fn(async (key: string) => mockLast[key]),
+  keepHomeLast: jest.fn(async (key: string, _userId: string, value: unknown) => void (mockLast[key] = value)),
+}));
 jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 // #2975: hva «ny versjon er klar» sier. `none` som standard; testen for prikken
 // setter `reminder`.
@@ -222,6 +228,8 @@ beforeEach(() => {
   mockState.leagues = { ok: true, joinable: [], leagues: [], surveyToOpen: null };
   mockState.cups = { ok: true, cups: [] };
   mockState.knockouts = { ok: true, knockouts: [], sizes: [] };
+  delete mockLast.profile;
+  delete mockLast.knockouts;
   mockState.termin = { ok: true, view: { entries: [], pendingRequests: [] } };
   mockState.unread = 0;
 });
@@ -336,6 +344,50 @@ it('sluttspillet står under runden som pågår, og under «Opprett spill» når
   await screen.findByTestId('home-knockouts');
   between('home-create-game', 'home-next-start');
   expect(screen.getAllByText('Sluttspill')).toHaveLength(1);
+});
+
+it('uten nett står navnet, handicapet og sluttspillet slik telefonen sist visste (#3199)', async () => {
+  const knockout = {
+    id: 'k1', name: 'Helgecupen', size: 8 as const, state: 'round1_done' as const, isOrganiser: true, gameIds: [], step: null,
+    opponentName: null, ball: null, round2: null, hasOpenMatch: false,
+  };
+  mockState.cached = LIST;
+  mockState.knockouts = { ok: true, sizes: [], knockouts: [knockout] };
+  await renderHome().view;
+  await screen.findByTestId('home-knockout-k1');
+
+  // Nettet går mens Hjem står framme: raden blir stående.
+  mockState.online = false;
+  mockState.knockouts = { ok: false, sizes: [], knockouts: [] };
+  await act(async () => fireForeground());
+  expect(screen.getByTestId('home-knockout-k1')).toBeTruthy();
+
+  // Kald start uten nett.
+  await screen.unmount();
+  await renderHome().view;
+  expect(await screen.findByTestId('home-knockout-k1')).toBeTruthy();
+  expect(screen.getByTestId('open-profile')).toHaveTextContent('Sigrid·HCP12,4');
+
+  // Nettet er tilbake, og sluttspillet er ferdig.
+  mockState.online = true;
+  mockState.knockouts = { ok: true, sizes: [], knockouts: [] };
+  await act(async () => fireForeground());
+  expect(screen.queryByTestId('home-knockouts')).toBeNull();
+});
+
+it('det lagrede kommer aldri over et ferskt svar (#3199)', async () => {
+  const { loadHomeLast } = require('../data/homeLast') as { loadHomeLast: jest.Mock };
+  const answers: ((value: unknown) => void)[] = [];
+  loadHomeLast.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+  try {
+    await renderHome().view;
+    await waitFor(() => expect(screen.getByTestId('open-profile')).toHaveTextContent(/Sigrid/));
+    const old = { name: 'Gammelt Navn', hcpIndex: 30, handicapUpdatedAt: '2026-01-01T00:00:00.000Z' };
+    await act(async () => answers.forEach((answer) => answer(old)));
+    expect(screen.getByTestId('open-profile')).toHaveTextContent(/Sigrid/);
+  } finally {
+    loadHomeLast.mockImplementation(async (key: string) => mockLast[key]);
+  }
 });
 
 it('tegner heltekortet fra enheten når nettet er borte', async () => {
