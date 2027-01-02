@@ -69,6 +69,7 @@ import { useGameBundle, useLocalScores, useTeamScores } from '../lib/useGameData
 import { useReadAloud } from '../lib/useReadAloud';
 import { useRepeatWhileFocused } from '../lib/useRepeatWhileFocused';
 import { useScoreCatchUp } from '../lib/useScoreCatchUp';
+import { useStackedText } from '../lib/useStackedText';
 import { useTeamTeeShots } from '../lib/useTeamTeeShots';
 import { teeShotMinimum } from '../lib/teeShotTeams';
 import { TeeShotOrganizerNotice } from '../components/TeeShotOrganizerNotice';
@@ -106,6 +107,8 @@ type Busy = { userId: string; action: 'approve' | 'reject' };
 export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
   const { colors, ui } = useTheme();
   const wrap = useWrappingRow();
+  const stacked = useStackedText();
+  const action = stacked ? styles.actionStacked : styles.action;
   const insets = useSafeAreaInsets();
   const bar = useFixedBar();
   const { gameId } = route.params;
@@ -381,15 +384,17 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
             // Hvert kort har sine egne knapper: en finger som alt ligger på den ene når
             // kortet byttes, treffer ikke det neste.
             key={`actions-${open.user_id}`}
+            testID="approve-actions"
             style={[
               styles.actions,
+              stacked ? styles.actionsStacked : null,
               // Stempelet henger under kortet; uten det står knappene tettere.
               { marginTop: stamp && grid.totals.played > 0 ? 44 : 16 },
             ]}
           >
             {canRetryStrokes ? (
               <Tap
-                style={[ui.buttonSecondary, styles.action]}
+                style={[ui.buttonSecondary, action]}
                 onPress={retryScores}
                 accessibilityRole="button"
                 testID="scores-retry"
@@ -398,7 +403,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
               </Tap>
             ) : (
               <Tap
-                style={[ui.button, styles.action, (strokesUnknown || justSwapped) && styles.buttonDisabled]}
+                style={[ui.button, action, (strokesUnknown || justSwapped) && styles.buttonDisabled]}
                 onPress={() =>
                   void run({ userId: open.user_id, action: 'approve' }, () =>
                     approveScorecard(gameId, open.user_id),
@@ -419,7 +424,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
               </Tap>
             )}
             <Tap
-              style={[ui.buttonSecondary, styles.action, justSwapped && styles.buttonDisabled]}
+              style={[ui.buttonSecondary, action, justSwapped && styles.buttonDisabled]}
               onPress={() => setRejectUserId(open.user_id)}
               disabled={locked}
               accessibilityRole="button"
@@ -788,6 +793,9 @@ const styles = StyleSheet.create({
   stampOffset: { transform: [{ translateY: 2 }] },
   actions: { flexDirection: 'row', gap: 12, paddingHorizontal: 20 },
   action: { flex: 1, minHeight: 48, paddingVertical: 8, marginTop: 0 },
+  // Med stor skrift: hele bredden hver, og høyden teksten trenger.
+  actionsStacked: { flexDirection: 'column' },
+  actionStacked: { minHeight: 48, paddingVertical: 8, marginTop: 0 },
   buttonDisabled: { opacity: 0.5 },
   error: { paddingHorizontal: 20, marginTop: 12 },
   kicker: { ...interLine(10, 12), paddingHorizontal: 20, paddingBottom: 8 },

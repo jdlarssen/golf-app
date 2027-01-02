@@ -10,7 +10,7 @@
 // som går rett gjennom, ikke et regnet resultat. Bare en render-test som ser
 // det på skjermen, fanger at skjermen igjen leser rå rader.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo, Dimensions, Platform, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { bottomPadding, setBottomInset } from '../test/safeAreaMock';
 import type { BundleGame, BundlePlayer, GameBundle } from '../data/gameBundle';
@@ -636,6 +636,29 @@ describe('Approve', () => {
       expect(bottomPadding('approve-screen')).toBe(32 + 48);
     } finally {
       setBottomInset(0);
+    }
+  });
+
+  // Side om side har hver knapp halve bredden, og da deles «Godkjenn» midt i ordet.
+  it.each([
+    ['vanlig', 1, 'row', 1],
+    ['stor', 3, 'column', undefined],
+  ])('med %s skrift står knappene slik ordene får plass', async (_name, fontScale, flexDirection, flex) => {
+    const before = Dimensions.get('window');
+    try {
+      rigPending();
+      await renderApprove();
+      await act(async () => Dimensions.set({ window: { ...before, fontScale } }));
+      expect(StyleSheet.flatten(screen.getByTestId('approve-actions').props.style)).toMatchObject({ flexDirection });
+      const buttons = within(screen.getByTestId('approve-actions')).getAllByRole('button');
+      expect(buttons.map((b) => b.props.testID)).toEqual(['approve-ny-kaptein', 'reject-ny-kaptein']);
+      for (const button of buttons) {
+        const style = StyleSheet.flatten(button.props.style);
+        expect(style.flex).toBe(flex);
+        expect(style.minHeight).toBe(48);
+      }
+    } finally {
+      await act(async () => Dimensions.set({ window: before }));
     }
   });
 
