@@ -4,7 +4,8 @@ import { createAdminClientMock, type QueryOp, type QueryResponse } from '@/lib/s
 
 /**
  * Type A (#3192): the clubs for «Klubb-turnering» in the app. A read that got no answer is
- * never «no club» or «no members»: it throws, and the route answers 500.
+ * never «no club» or «no members»: it throws, and the route answers 500. Only the roles
+ * can do without one, for the clubs hold them too.
  */
 
 const ME = '11111111-1111-4111-8111-111111111111';
@@ -54,7 +55,12 @@ describe('getAppClubOptions', () => {
     expect(options.membersByClub[CLUB]!.map((m) => m.name)).toEqual(['Kari Prøve', 'Per Prøve']);
   });
 
-  it.each(Object.keys(ROWS))('%s: no answer is an error, not an empty list', async (read) => {
+  it('the roles without an answer: the clubs say who runs one', async () => {
+    failing = 'the roles';
+    expect((await getAppClubOptions(ME)).canCreateClubGame).toBe(true);
+  });
+
+  it.each(Object.keys(ROWS).filter((read) => read !== 'the roles'))('%s: no answer is an error, not an empty list', async (read) => {
     failing = read;
     await expect(getAppClubOptions(ME)).rejects.toMatchObject({ message: expect.stringContaining('no answer') });
   });
