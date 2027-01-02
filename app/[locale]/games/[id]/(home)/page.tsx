@@ -58,6 +58,7 @@ import {
   formatDisplayLabelKey,
   resolveFormatContentKey,
 } from '@/lib/games/formatLabel';
+import { hasProfileTeeGenders, ratedTeeGender } from '@/lib/games/teeChoice';
 import { getRatingForGender, playerTee } from '@/lib/games/teeRating';
 import { formerTeamRowOwnerIds, teamScoreOwnerId } from '@/lib/games/teamCaptain';
 import { playingHandicap } from '@/lib/scoring/courseHandicap';
@@ -619,7 +620,14 @@ export default async function GameHomePage({
   const myTee = playerTee(me.tee_box, game.tee_boxes);
   // Resolve this player's rating-set from that tee. Drives Par/Slope/CR
   // surfacing in both the scheduled-state hero and the active-state info-card.
-  const playerRating = myTee ? getRatingForGender(myTee, me.tee_gender) : null;
+  // #3174: until the handicap is frozen, a category from the profile is clamped to
+  // the tee, as the start will do.
+  const teeGender =
+    me.course_handicap == null &&
+    hasProfileTeeGenders({ tournamentId: game.tournament_id, leagueRoundId: game.league_round_id })
+      ? ratedTeeGender(me.tee_gender, myTee)
+      : me.tee_gender;
+  const playerRating = myTee ? getRatingForGender(myTee, teeGender) : null;
   const teePar = teeFigureForRound(playerRating?.par, holeRangeForGame(game));
 
   // #640 item 1: DIN INFO showed «Banehandicap —» for a beat right after an

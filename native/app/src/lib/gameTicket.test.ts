@@ -423,6 +423,35 @@ describe('spillerens egen tee (#3105)', () => {
     ).toBe('24');
   });
 
+  // #3174: i en cup og en liga kommer kategorien fra profilen, og starten klemmer den
+  // mot teen. Billetten viser det samme tallet før start.
+  describe('en kvinne på en tee med bare herretall, før start', () => {
+    const MENS_ONLY = { ...YELLOW, slopeLadies: null, courseRatingLadies: null, parTotalLadies: null };
+    const strokes = (game: object, teeRatings: typeof YELLOW, own: object = {}) => {
+      const bundle = bundleWith({ ...stableford, status: 'scheduled', ...game }, [
+        homePlayer({ userId: 'me', courseHandicap: null, teeGender: 'ladies', ...own }),
+      ], { teeBoxName: 'Gul', teeRatings });
+      return ticketStrokes({ bundle, me: bundle.players[0], profileHcpIndex: 23.6, teamMode: false, teamHandicap: null });
+    };
+
+    it.each([
+      ['en cup', { tournamentId: 'cup-1' }],
+      ['en liga', { leagueRoundId: 'runde-1' }],
+    ])('%s: herretallene gjelder', (_case, game) => {
+      expect(strokes(game, MENS_ONLY)).toBe('24');
+    });
+
+    it('har teen dametall, gjelder de', () => {
+      const both = { ...MENS_ONLY, slopeLadies: 113, courseRatingLadies: 74, parTotalLadies: 72 };
+      // 23,6 + (74 − 72) = 25,6 → 26, mot 24 fra herretallene.
+      expect(strokes({ tournamentId: 'cup-1' }, both)).toBe('26');
+    });
+
+    it('en vanlig runde: «—» som før', () => {
+      expect(strokes({}, MENS_ONLY)).toBe('—');
+    });
+  });
+
   it('en annen spillers egen tee flytter ikke min: seeren er den som regnes', () => {
     const bundle = bundleWith(stableford, [
       homePlayer({ userId: 'me', courseHandicap: null }),

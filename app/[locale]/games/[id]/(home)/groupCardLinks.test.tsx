@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react';
 import { after } from 'next/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { getGameWithPlayers } from '@/lib/games/getGameWithPlayers';
 import { notifyPlayersGameStarted } from '@/lib/notifications/events';
 import { startScheduledGame } from '@/lib/games/startScheduledGame';
@@ -12,7 +12,7 @@ const admin = vi.hoisted(() => ({ games: [] as unknown[], cup: 'active' }));
 vi.mock('@/lib/supabase/admin', () => ({
   getAdminClient: () => buildSupabaseMock([], {}, { byTable: { games: admin.games as never, tournaments: [{ data: { status: admin.cup }, error: null }] } }),
 }));
-const joins = { courses: { name: 'Bogstad' }, tee_boxes: null, hcp_allowance_pct: 100, hcp_max_strokes: null };
+const joins = { courses: { name: 'Bogstad' }, tee_boxes: null as object | null, hcp_allowance_pct: 100, hcp_max_strokes: null };
 vi.mock('./gameContext', () => ({
   getGameContext: async () => ({
     userId: 'me',
@@ -87,6 +87,30 @@ describe('the links to a ranking on the game page', () => {
     );
     expect(rankings(container)).toEqual(hrefs);
     expect(queryByTestId('live-follow') !== null).toBe(live);
+  });
+});
+
+// #3174: a cup and a league take the category from the profile, and the start clamps
+// it to the tee. The page shows those numbers before the start as well.
+describe('a woman on a tee with men’s numbers only, before the start', () => {
+  const MENS_ONLY = {
+    name: 'Gul', slope_mens: 125, course_rating_mens: 70.1, par_total_mens: 72,
+    slope_ladies: null, course_rating_ladies: null, par_total_ladies: null,
+    slope_juniors: null, course_rating_juniors: null, par_total_juniors: null,
+  };
+  it.each([
+    ['a cup match', { tournament_id: 'cup' }, true],
+    ['a league flight', { league_round_id: 'round' }, true],
+    ['any other round', {}, false],
+  ])('%s', async (_what, over, shown) => {
+    joins.tee_boxes = MENS_ONLY;
+    onTestFinished(() => void (joins.tee_boxes = null));
+    vi.mocked(getGameWithPlayers).mockResolvedValue({
+      game: game('scheduled', over),
+      players: [{ ...me, tee_gender: 'ladies', course_handicap: null, submitted_at: null }],
+    } as never);
+    const { getByTestId } = render(await GameHomePage({ params: Promise.resolve({ id: 'g1', locale: 'no' }), searchParams: Promise.resolve({}) } as never));
+    expect(getByTestId('course-holes').textContent?.includes('Par 72')).toBe(shown);
   });
 });
 

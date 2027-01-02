@@ -28,7 +28,8 @@ import type { GameStatus } from '../../../../lib/games/status';
 import { expectedTeamSize, modeRequiresTeamNumber } from '../../../../lib/games/teamScope';
 import { flightIsFreeGrouping } from '../../../../lib/games/flightScope';
 import { playerTeeOff } from '../../../../lib/games/flightTeeTimes';
-import { getRatingForGender, type Rating, type TeeGender } from '../../../../lib/games/teeRating';
+import { hasProfileTeeGenders, ratedTeeGender } from '../../../../lib/games/teeChoice';
+import { getRatingForGender, type TeeGender } from '../../../../lib/games/teeRating';
 import { revealState, shouldHideNetto, type ScoreVisibility } from '../../../../lib/games/visibility';
 import { fromSignedHcp } from '../../../../lib/handicap/sign';
 import { playingHandicap } from '../../../../lib/scoring/courseHandicap';
@@ -188,15 +189,6 @@ function toTeeBoxRatings(tee: BundleTeeRatings) {
   };
 }
 
-/** Slope, CR og par for spillerens tee-kjønn, eller `null` når noe mangler. */
-function ratingFor(
-  tee: BundleTeeRatings | null | undefined,
-  me: Pick<BundlePlayer, 'teeGender'> | undefined,
-): Rating | null {
-  if (!tee || !me) return null;
-  return getRatingForGender(toTeeBoxRatings(tee), me.teeGender as TeeGender);
-}
-
 /** «15», eller «+2» for pluss-handicap (lagret negativt), som i Golfbox. */
 function handicapValue(value: number): string {
   const { magnitude, isPlus } = fromSignedHcp(value);
@@ -262,8 +254,13 @@ function preStartCourseHandicap(opts: {
   profileHcpIndex: number | null;
 }): number | null {
   // #3105: spillerens egen tee når hen har en, ellers rundens.
-  const rating = ratingFor(effectiveTee(opts.bundle, opts.me).ratings, opts.me);
-  if (!rating || opts.profileHcpIndex == null) return null;
+  const { ratings } = effectiveTee(opts.bundle, opts.me);
+  if (!ratings || !opts.me || opts.profileHcpIndex == null) return null;
+  const tee = toTeeBoxRatings(ratings);
+  const teeGender = opts.me.teeGender as TeeGender;
+  // #3174: starten klemmer kategorien fra profilen mot teen, så tallet før start gjør det samme.
+  const rating = getRatingForGender(tee, hasProfileTeeGenders(opts.bundle.game) ? ratedTeeGender(teeGender, tee) : teeGender);
+  if (!rating) return null;
   const { gameMode, hcpAllowancePct, hcpMaxStrokes } = opts.bundle.game;
   return playingHandicap({
     hcpIndex: Number(opts.profileHcpIndex),
