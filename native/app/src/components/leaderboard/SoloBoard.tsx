@@ -21,7 +21,6 @@ import { BOARD_APP_TEXT, BOARD_TEXT } from '../../lib/boardCopy';
 import { openRoundCardLabel } from '../../lib/roundCardCopy';
 import { useStackedText } from '../../lib/useStackedText';
 import { useStripText } from './useStripText';
-import { LineText } from '../LineText';
 import { CARD_CHEVRON_W, CardChevron, CardRow } from './CardRow';
 import { Medal } from './Medal';
 import { RESULT_BOX_TEXT_CAP, RESULT_TEXT_CAP } from './resultTextCap';
@@ -160,6 +159,20 @@ function BoardRow({
         {BOARD_TEXT.you}
       </Text>
     ) : null;
+  const youBeside =
+    row.you && !stacked ? (
+      <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.you, { color: colors.primary }]}>{BOARD_TEXT.you}</Text>
+    ) : null;
+  const finishedName = (
+    <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[winner ? styles.nameWinnerText : styles.name, styles.shrink, { color: colors.text }]}>
+      {row.name}
+    </Text>
+  );
+  const winnerWord = (
+    <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.winnerWord, !stacked && styles.toTheRight, { color: colors.accentText }]}>
+      {BOARD_APP_TEXT.winner}
+    </Text>
+  );
   // Navneskiltet bærer gullringen til lederen.
   const nameRings = [BOARD_PLAQUE_SHADOW, live && row.leader ? ring : null, winner ? ring : null].filter(Boolean);
 
@@ -203,15 +216,14 @@ function BoardRow({
           plaque,
           styles.nameCell,
           { boxShadow: nameRings.join(', ') },
-          !live && (winner ? styles.nameWinner : styles.nameFinished),
-          !live && winner && stacked && styles.nameWinnerStacked,
+          !live && (winner && !stacked ? styles.nameWinner : styles.nameFinished),
         ]}
         testID={`board-row-${row.userId}-name`}
       >
         {live ? (
           <>
-            <View style={styles.nameTop}>
-              <LineText maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.name, styles.shrink, { color: colors.text }]}>
+            <View style={styles.nameTop} testID="board-name-line">
+              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.name, styles.shrink, { color: colors.text }]}>
                 {row.name}
                 {row.you && !stacked ? (
                   <Text style={[styles.you, { color: colors.primary }]}>
@@ -219,7 +231,7 @@ function BoardRow({
                     {BOARD_TEXT.you}
                   </Text>
                 ) : null}
-              </LineText>
+              </Text>
               {stacked ? null : <Movement movement={row.movement} small={small} />}
             </View>
             {youBelow}
@@ -236,25 +248,26 @@ function BoardRow({
               {stacked ? <Movement movement={row.movement} small={small} /> : null}
             </View>
           </>
+        ) : winner && !stacked ? (
+          <>
+            {finishedName}
+            {youBeside}
+            {winnerWord}
+          </>
         ) : (
           <>
-            <View style={[styles.finishedLine, winner && !stacked ? styles.shrink : null]}>
-              <View style={[styles.nameLine, styles.shrink]}>
-                <LineText maxFontSizeMultiplier={RESULT_TEXT_CAP}
-                  style={[winner ? styles.nameWinnerText : styles.name, styles.shrink, { color: colors.text }]}
-                >
-                  {row.name}
-                </LineText>
-                {row.you && !stacked ? <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.you, { color: colors.primary }]}>{BOARD_TEXT.you}</Text> : null}
-              </View>
+            <View style={styles.nameLine}>
+              {finishedName}
+              {youBeside}
             </View>
-            {winner ? null : youBelow}
             {winner ? (
-              <View style={[styles.winnerSide, stacked && styles.winnerSideStacked]}>
-                <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.winnerWord, { color: colors.accentText }]}>{BOARD_APP_TEXT.winner}</Text>
+              <View style={styles.winnerSide}>
+                {winnerWord}
                 {youBelow}
               </View>
-            ) : null}
+            ) : (
+              youBelow
+            )}
             {row.note ? (
               <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.note, { color: small }]} testID="board-tie-note">
                 {row.note}
@@ -375,7 +388,6 @@ export function BoardStrip({
   inPage?: boolean;
 }) {
   const { colors, scheme } = useTheme();
-  const stacked = useStackedText();
   const text = useStripText(textCap);
   return (
     <View
@@ -399,8 +411,6 @@ export function BoardStrip({
         <Text
           maxFontSizeMultiplier={textCap}
           style={[styles.stripLine, { color: colors.text }, finished && styles.tabular]}
-          // Med stor tekst går linja over flere, ellers sto det «2. plass · …» (#3044).
-          numberOfLines={stacked ? undefined : 1}
         >
           {strip.text}
         </Text>
@@ -443,17 +453,18 @@ const styles = StyleSheet.create({
   discWinner: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   discWinnerText: { ...fraunces(600, 16) },
   nameCell: { flex: 1, minWidth: 0, paddingVertical: 8, paddingHorizontal: 10 },
-  nameTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
+  // Navnet står helt (#3044): pila går ned først når navnet trenger linja.
+  nameTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 },
   // Ferdig: navnet midt i skiltet; vinneren med «VINNER» helt til høyre, og
   // likt-linja 3 pt under navnet.
   nameFinished: { justifyContent: 'center', gap: 3 },
-  nameWinner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  // Med stor skrift står «Vinner» under navnet, som da har hele bredden.
-  nameWinnerStacked: { flexDirection: 'column', justifyContent: 'center', alignItems: 'stretch', gap: 3 },
+  // «Du» og «Vinner» går ned når navnet trenger linja. Uten `alignContent` står en rad på
+  // én linje øverst i skiltet, ikke midt i.
+  nameWinner: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 6, rowGap: 3 },
+  toTheRight: { marginLeft: 'auto' },
   nameLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  finishedLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
-  winnerSide: { alignItems: 'flex-end', gap: 3 },
-  winnerSideStacked: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 },
+  // Med stor skrift: «Vinner» og «Du» under navnet, som da har hele bredden.
+  winnerSide: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 },
   name: { ...interLine(15, 19), fontFamily: FONTS.sansSemiBold },
   nameWinnerText: { ...fraunces(600, 18) },
   you: { ...interLine(12, 15), fontFamily: FONTS.sansSemiBold },
@@ -462,8 +473,8 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.sansSemiBold,
   },
   note: { ...interLine(11, 14), fontFamily: FONTS.sans },
-  move: { ...interLine(11, 14), fontFamily: FONTS.sansSemiBold },
-  same: { ...interLine(11, 14), fontFamily: FONTS.sans },
+  move: { ...interLine(11, 14), fontFamily: FONTS.sansSemiBold, marginLeft: 'auto' },
+  same: { ...interLine(11, 14), fontFamily: FONTS.sans, marginLeft: 'auto' },
   glyph: { fontFamily: FONTS.system, fontWeight: '600' },
   dotsLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6, height: 13 },
   dotsLineStacked: { height: 'auto', minHeight: 13 },
