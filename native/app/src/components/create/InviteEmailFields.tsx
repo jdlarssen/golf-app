@@ -10,6 +10,8 @@
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { INVITE_EMAIL } from '../../lib/guestCopy';
 import { DISC_TEXT_CAP, TAP, useTheme } from '../../theme';
+import { useStackedText } from '../../lib/useStackedText';
+import { LineText, RowEnd, useWrappingRow } from '../LineText';
 import { Tap } from '../Tap';
 import { Field, MiniChip } from './primitives';
 import type { TypedEmailField } from './useTypedInviteEmail';
@@ -83,6 +85,8 @@ export function InviteEmailList({
   onRemove: (email: string) => void;
 }) {
   const { colors, ui } = useTheme();
+  const wrap = useWrappingRow();
+  const stacked = useStackedText();
   if (emails.length === 0) return null;
   const overflow = emails.length > room;
   return (
@@ -97,26 +101,29 @@ export function InviteEmailList({
               key={email}
               style={[
                 styles.row,
+                wrap.row,
+                stacked && styles.rowAir,
                 i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider } : null,
               ]}
             >
-              <Text
-                style={[ui.body, styles.email, noRoom ? { color: colors.muted } : null]}
-                numberOfLines={1}
+              <LineText
+                style={[ui.body, wrap.text ?? styles.email, noRoom ? { color: colors.muted } : null]}
                 testID={`create-email-${i}`}
               >
                 {email}
-              </Text>
-              {noRoom ? <MiniChip>{INVITE_EMAIL.noRoom}</MiniChip> : null}
-              <Tap
-                testID={`create-email-remove-${i}`}
-                accessibilityRole="button"
-                accessibilityLabel={INVITE_EMAIL.removeAria(email)}
-                onPress={() => onRemove(email)}
-                style={styles.remove}
-              >
-                <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[ui.body, { color: colors.muted }]}>×</Text>
-              </Tap>
+              </LineText>
+              <RowEnd gap={8}>
+                {noRoom ? <MiniChip>{INVITE_EMAIL.noRoom}</MiniChip> : null}
+                <Tap
+                  testID={`create-email-remove-${i}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={INVITE_EMAIL.removeAria(email)}
+                  onPress={() => onRemove(email)}
+                  style={styles.remove}
+                >
+                  <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[ui.body, { color: colors.muted }]}>×</Text>
+                </Tap>
+              </RowEnd>
             </View>
           );
         })}
@@ -132,6 +139,7 @@ const styles = StyleSheet.create({
   list: { marginTop: 16, gap: 6 },
   rows: { paddingVertical: 0, gap: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52 },
+  rowAir: { paddingVertical: 8 },
   email: { flex: 1 },
   remove: { width: TAP, height: TAP, alignItems: 'center', justifyContent: 'center' },
 });
