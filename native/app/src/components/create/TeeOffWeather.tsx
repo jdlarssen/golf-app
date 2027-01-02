@@ -17,6 +17,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { forecastWindow, windowClock, type WeatherStep } from '../../../../../lib/weather/forecastWindow';
 import { WEATHER_ICONS, weatherIconName } from '../../../../../lib/weather/weatherIcons';
 import { fetchCourseWeather } from '../../data/courseWeather';
+import { useStackedText } from '../../lib/useStackedText';
 import { WEATHER_TEXT, weatherPrecipText, weatherSymbolText, weatherTempText } from '../../lib/weatherCopy';
 import { FONTS, TAP, interLine, useTheme } from '../../theme';
 import { Tap } from '../Tap';
@@ -25,6 +26,7 @@ const YR_URL = 'https://www.yr.no/';
 
 export function TeeOffWeather({ courseId, teeOffIso, zone }: { courseId: string; teeOffIso: string; zone: string }) {
   const { colors } = useTheme();
+  const stacked = useStackedText();
   const [loaded, setLoaded] = useState<{ courseId: string; steps: WeatherStep[] | null } | null>(null);
 
   useEffect(() => {
@@ -46,7 +48,7 @@ export function TeeOffWeather({ courseId, teeOffIso, zone }: { courseId: string;
   const icon = WEATHER_ICONS[weatherIconName(weather.symbolCode)];
   return (
     <View style={styles.stack} testID="create-teeoff-weather">
-      <View style={styles.row}>
+      <View style={[styles.row, stacked && styles.rowWraps]}>
         <Text style={[styles.window, { color: colors.muted }]} testID="create-teeoff-weather-window">
           {WEATHER_TEXT.window(windowClock(weather.fromIso, zone, '.'), windowClock(weather.toIso, zone, '.'))}
         </Text>
@@ -66,9 +68,11 @@ export function TeeOffWeather({ courseId, teeOffIso, zone }: { courseId: string;
         <Text style={[styles.temp, { color: colors.text }]} testID="create-teeoff-weather-temp">
           {weatherTempText(weather)}
         </Text>
-        <Text style={[styles.precip, { color: colors.muted }]} importantForAccessibility="no" accessibilityElementsHidden>
-          ·
-        </Text>
+        {stacked ? null : (
+          <Text style={[styles.precip, { color: colors.muted }]} importantForAccessibility="no" accessibilityElementsHidden>
+            ·
+          </Text>
+        )}
         <Text style={[styles.precip, { color: colors.muted }]} testID="create-teeoff-weather-precip">
           {weatherPrecipText(weather.precipMm)}
         </Text>
@@ -94,6 +98,8 @@ export function TeeOffWeather({ courseId, teeOffIso, zone }: { courseId: string;
 const styles = StyleSheet.create({
   stack: { gap: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // Med stor skrift går temperaturen og nedbøren ned når de ikke får plass (#3044). Da står «·» ikke.
+  rowWraps: { flexWrap: 'wrap' },
   window: { ...interLine(13, 16), fontFamily: FONTS.sans, fontVariant: ['tabular-nums'] },
   temp: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold, fontVariant: ['tabular-nums'] },
   precip: { ...interLine(11, 14), fontFamily: FONTS.sans, fontVariant: ['tabular-nums'] },

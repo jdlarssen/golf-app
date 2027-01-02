@@ -544,7 +544,7 @@ describe('«Legg til tee» (kontrakt-tillegg 18.12)', () => {
   });
 });
 
-// #3044: på én rad ble klokka «09:0/0».
+// #3044: på én rad ble klokka «09:0/0», og nedbøren gikk ut av kortet.
 describe.each([
   ['vanlig', 1, false],
   ['1,2', 1.2, false],
@@ -562,6 +562,15 @@ describe.each([
     const cell = screen.getByTestId('create-teeoff-time').parent!;
     expect(styleOf(cell).flex).toBe(stacked ? undefined : 1);
     expect(styleOf(cell.parent!).flexDirection).toBe(stacked ? 'column' : 'row');
+  });
+
+  it(`været ${stacked ? 'går over flere linjer' : 'står på én linje med «·»'}`, async () => {
+    mockFetchCourseWeather.mockResolvedValue(toWeatherSteps(metAnswer)!);
+    await render(<CourseStep {...props({ courseId: 'losby', teeBoxId: 'gul', teeOff: new Date('2026-12-21T09:20:00.000Z') })} />);
+    await openLine('teeoff');
+    const row = (await screen.findByTestId('create-teeoff-weather-precip')).parent!;
+    expect(styleOf(row).flexWrap).toBe(stacked ? 'wrap' : undefined);
+    expect(screen.queryByText('·', { includeHiddenElements: true }) === null).toBe(stacked);
   });
 });
 
