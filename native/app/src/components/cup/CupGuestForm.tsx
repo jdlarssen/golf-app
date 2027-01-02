@@ -69,6 +69,9 @@ export function CupGuestForm({
   const [ownGroup, setOwnGroup] = useState<number | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const sending = useRef(false);
+  // Det som sist ble sendt, og hvem som sto på lista da. Går svaret tapt, er id-en ukjent, men
+  // gjesten er den nye på lista.
+  const [sent, setSent] = useState<{ key: string; before: readonly string[] } | null>(null);
   const { earlier, field } = useListWhenIdle(earlierGuests, name === '' && hcp === '');
   const { list: listRef, fields: fieldsRef, button: buttonRef, showFields, showList } = useGuestScroll();
   // Med stor tekst deles «Handicap» i en smal kolonne. Da står feltene under hverandre.
@@ -77,6 +80,10 @@ export function CupGuestForm({
   // Side om side har feltene én setning sammen, over begge.
   useShowStopped(typed, fieldsRef, stacked ? hcpBox : fieldsRef);
   const inCup = members.map(({ userId, name: memberName }) => ({ id: userId, name: memberName }));
+
+  const key = `${name.trim()}|${hcp.trim()}|${tee}`;
+  const added = sent?.key === key ? inCup.filter(({ id }) => !sent.before.includes(id)).map(({ id }) => id) : [];
+  const own = again ? [again.id, ...added] : added;
 
   const pick = (guest: EarlierGuest) => {
     fill(guest);
@@ -101,6 +108,7 @@ export function CupGuestForm({
       return;
     }
     sending.current = true;
+    setSent({ key, before: inCup.map(({ id }) => id) });
     setError(null);
     try {
       // Id-en til en ny gjest kjenner bare serveren. Navnet er nok til å telle dem som er igjen.
@@ -206,7 +214,8 @@ export function CupGuestForm({
         {busy ? null : (
           <SameNameHint
             name={name}
-            names={members.map((member) => member.name)}
+            people={inCup}
+            own={own}
             style={[text.p13, styles.error]}
             testID="cup-guest-same-name"
           />

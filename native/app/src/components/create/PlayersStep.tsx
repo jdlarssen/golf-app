@@ -420,7 +420,10 @@ export function PlayersStep({
           earlierGuests={earlierGuests}
           inRound={guests}
           // `roster_candidates` gir aldri kalleren tilbake, så ditt navn kommer fra profilen.
-          names={players.map((p) => (byId.get(p.userId) ?? (p.userId === meId ? self : null))?.name ?? null)}
+          people={players.map((p) => ({
+            id: p.userId,
+            name: (byId.get(p.userId) ?? (p.userId === meId ? self : null))?.name ?? null,
+          }))}
           onAdded={(guest, more) => {
             onAddGuest(guest);
             if (!more) setOpenForm(null);

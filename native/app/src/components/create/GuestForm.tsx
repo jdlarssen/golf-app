@@ -47,7 +47,7 @@ export function GuestForm({
   disabled = false,
   earlierGuests,
   inRound = [],
-  names,
+  people,
   onAdded,
   kicker = false,
   testID = 'guest-form',
@@ -62,8 +62,8 @@ export function GuestForm({
   earlierGuests: readonly EarlierGuest[];
   /** De som alt er i runden: de tilbys ikke over skjemaet. */
   inRound?: GuestsInRound;
-  /** Navnene på alle i runden, også de med konto. */
-  names: readonly (string | null)[];
+  /** Alle i runden, også de med konto. */
+  people: GuestsInRound;
   /**
    * Gjesten er laget. Gir en setning tilbake når neste steg feilet (raden i
    * runden), ellers ingenting, og da tømmes skjemaet. `more`: det er flere gjester
@@ -92,6 +92,11 @@ export function GuestForm({
   const blocked = disabled || busy;
   // I en full liste kan det som er skrevet, fortsatt tømmes: «Neste» venter på det.
   const canType = !busy && (!disabled || isTyped);
+  const stored = ownTee ?? teeShown;
+  const key = `${name.trim()}|${hcp.trim()}|${stored}`;
+  // Gikk svaret fra runden tapt, kan gjesten stå i lista likevel. Da er det ikke en annen med
+  // samme navn, og et etternavn ville laget en gjest til.
+  const sent = again?.id ?? (made?.key === key ? made.guest.id : null);
   const canAdd = !blocked && name.trim() !== '' && hcp.trim() !== '';
 
   function pick(guest: EarlierGuest) {
@@ -106,8 +111,6 @@ export function GuestForm({
     setBusy(true);
     setError(null);
     try {
-      const stored = ownTee ?? teeShown;
-      const key = `${name.trim()}|${hcp.trim()}|${stored}`;
       const result = again
         ? ({ ok: true, guest: { ...again, ...guestTeeDb(again.tee) } } as const)
         : made?.key === key
@@ -226,7 +229,15 @@ export function GuestForm({
           })}
         </View>
         {/* Mens gjesten legges til, kan det være gjesten selv som alt står der. */}
-        {busy ? null : <SameNameHint name={name} names={names} style={styles.hint} testID={`${testID}-same-name`} />}
+        {busy ? null : (
+          <SameNameHint
+            name={name}
+            people={people}
+            own={sent === null ? [] : [sent]}
+            style={styles.hint}
+            testID={`${testID}-same-name`}
+          />
+        )}
         {error ? (
           <Text style={ui.error} testID={`${testID}-error`} accessibilityRole="alert">
             {error}

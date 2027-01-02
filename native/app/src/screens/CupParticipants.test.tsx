@@ -685,6 +685,20 @@ describe('CupParticipants', () => {
       );
     });
 
+    it('kom svaret aldri, men gjesten står på lista: skjemaet ber ikke om etternavn før feltene endres', async () => {
+      const even = { userId: 'g', name: 'Even', hcpIndex: 10.9, teamNumber: 2 as const, isCaptain: false, groupNumber: 1, isGuest: true };
+      answer({ ok: true, view: room() }, { ok: true, view: room({ participants: [...room().participants, even] }) });
+      (addCupGuest as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
+      await renderList();
+      await fill();
+      await fireEvent.press(screen.getByTestId('cup-guest-submit'));
+      expect(screen.getByTestId('cup-player-g')).toBeOnTheScreen();
+      expect(screen.getByTestId('cup-guest-error')).toHaveTextContent(/Sjekk lista før du prøver igjen/);
+      expect(screen.queryByTestId('cup-guest-same-name')).toBeNull();
+      await fill('Even', '12');
+      expect(screen.getByTestId('cup-guest-same-name')).toBeOnTheScreen();
+    });
+
     it('uten nett: det du skrev, står med feilen, og «Legg til gjest» venter til lista er hentet', async () => {
       answer({ ok: true, view: room() }, { ok: false, reason: 'offline' }, { ok: true, view: room() });
       (addCupGuest as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });

@@ -50,6 +50,7 @@ const mockFocus = new Set<() => void | (() => void)>();
 // fokus det samme som montering.
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: () => true,
   useFocusEffect: (callback: () => void | (() => void)) => {
     mockFocus.add(callback);
     require('react').useEffect(callback, [callback]);

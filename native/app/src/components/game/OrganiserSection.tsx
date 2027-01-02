@@ -1016,7 +1016,7 @@ export function OrganiserSection({
               disabled={busy}
               earlierGuests={earlierGuests}
               inRound={guestsInRound}
-              names={bundle.players.map((p) => p.name)}
+              people={bundle.players.map(({ userId, name }) => ({ id: userId, name }))}
               onAdded={addGuest}
             />
           ) : null}

@@ -52,6 +52,20 @@ describe('AddGuestForm', () => {
     expect(screen.getByRole('button', { name: /^Anna,/ })).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('a guest from before who is in the round before the answer is here: nothing is said about the name', () => {
+    const action = vi.fn<(fd: FormData) => Promise<void>>(async () => {});
+    const anna = { id: 'anna', name: 'Anna', hcpIndex: 24.6, tee: 'D' as const };
+    const form = (inRound: { id: string; name: string }[]) => (
+      <AddGuestForm action={action} earlierGuests={[anna]} inRound={inRound} />
+    );
+    const { rerender } = render(form([]));
+    fireEvent.click(screen.getByRole('button', { name: 'Anna, handicap 24,6' }));
+    rerender(form([{ id: 'anna', name: 'Anna' }]));
+    expect(screen.queryByText(/Det er alt en Anna her/)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Handicap'), { target: { value: '20' } });
+    expect(screen.getByText(/Det er alt en Anna her/)).toBeInTheDocument();
+  });
+
   it('a name that is in the round already: asks for a last name, and the guest can still be added', async () => {
     const action = vi.fn<(fd: FormData) => Promise<void>>(async () => {});
     render(<AddGuestForm action={action} inRound={[{ id: 'ola', name: 'Ola' }]} />);
