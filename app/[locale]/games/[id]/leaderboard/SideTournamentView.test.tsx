@@ -255,9 +255,9 @@ describe('SideTournamentView — full ordered award sequence (characterization #
         "Beste brutto første ni (Alice): 1p",
         "Flest birdier (Alice): 1p",
         "Flest pars+ (Alice): 1p",
-        "Flest double-bogeys (Alice): -1p",
-        "Verste enkelthull (Alice, 9 på hull 11): -1p",
-        "Snowman (hele laget +5 på hull 7): -2phele lagets brutto ≥ par+5 på samme hull",
+        "Flest double-bogeys (Alice): −1p",
+        "Verste enkelthull (Alice, 9 på hull 11): −1p",
+        "Snowman (hele laget +5 på hull 7): −2phele lagets brutto ≥ par+5 på samme hull",
       ]
     `);
   });

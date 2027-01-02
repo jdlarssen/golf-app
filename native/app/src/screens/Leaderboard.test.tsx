@@ -1237,6 +1237,20 @@ describe('ResultView', () => {
     expect(screen.getByTestId('settlement')).toBeTruthy();
   });
 
+  it('acey deucey: en spiller under null har langt minus, som på Hjem (#3209)', async () => {
+    const result = {
+      kind: 'acey_deucey',
+      scoring: 'net',
+      holes: [],
+      players: twoPlayers((_id, i) => ({ total: 3 - 6 * i, aces: 1 - i, deuces: i })),
+    };
+    await render(
+      <ResultView result={result as unknown as ModeResult} status="active" settlement={null} nameOf={(userId) => userId} />,
+    );
+    expect(screen.getByTestId('leaderboard-table-row-me-total')).toHaveTextContent('3');
+    expect(screen.getByTestId('leaderboard-table-row-mate-total')).toHaveTextContent('−3');
+  });
+
   // #1892: Hull-kolonnen er «thru»-informasjon under runden og støy på
   // sluttresultatet når alle spilte like mange. Regelen selv er Type A-dekket i
   // `lib/leaderboard/holesColumn.test.ts` — disse to svarer bare på om tavla

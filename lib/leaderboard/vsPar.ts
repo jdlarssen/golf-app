@@ -67,6 +67,11 @@ export function formatVsPar(n: number | null): string {
   return n > 0 ? `+${n}` : `−${Math.abs(n)}`;
 }
 
+/** Points, which go below zero in some formats, with the same minus sign, U+2212. */
+export function formatSignedPoints(points: number): string {
+  return points < 0 ? `−${Math.abs(points)}` : String(points);
+}
+
 /** #2625: the rule a team result ranks on (`TexasScrambleResult.ranking` et al.). */
 export type TeamRanking = 'net_to_par' | 'net_total' | undefined;
 
@@ -108,7 +113,7 @@ export function pointsHeadline(line: { totalPoints: number }): {
   text: string;
   labelKey: 'poengLabel';
 } {
-  return { unit: 'total', value: line.totalPoints, text: String(line.totalPoints), labelKey: 'poengLabel' };
+  return { unit: 'total', value: line.totalPoints, text: formatSignedPoints(line.totalPoints), labelKey: 'poengLabel' };
 }
 
 /**

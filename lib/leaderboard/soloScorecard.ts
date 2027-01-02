@@ -6,6 +6,8 @@ import { leagueFlightHasNoPlace } from '../games/finishedResultBadge';
 import { byStanding, inStandingOrder } from './standingOrder';
 import { formatVsPar, headlineUnit } from './vsPar';
 
+export { formatSignedPoints } from './vsPar';
+
 /**
  * #2255: «Hull for hull» for solo stableford (også modifisert) og solo
  * slagspill — det klassiske scorekortet med stillingen øverst og Ut/Inn under.
@@ -131,11 +133,6 @@ interface HoleInput {
   strokeIndex: number;
   parByGender?: GenderPar;
   bestUserIds: string[];
-}
-
-/** Negative poeng (modifisert stableford) med ekte minustegn, U+2212. */
-export function formatSignedPoints(points: number): string {
-  return points < 0 ? `−${Math.abs(points)}` : String(points);
 }
 
 /**
