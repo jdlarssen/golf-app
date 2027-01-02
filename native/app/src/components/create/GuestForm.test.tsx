@@ -2,7 +2,7 @@
 // `lib/games/earlierGuests.test.ts` sine; her låses hva et trykk gjør.
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import type { EarlierGuest } from '../../../../../lib/games/earlierGuests';
 import { createGuest } from '../../data/guests';
 import { GuestForm } from './GuestForm';
@@ -51,6 +51,15 @@ it('et trykk fyller ut feltene, og uendret brukes den samme gjesten', async () =
   expect(createGuest).not.toHaveBeenCalled();
   expect(onAdded).toHaveBeenCalledWith({ ...ANNA, gender: 'ladies', level: 'normal' }, true);
   expect(value('name')).toBe('');
+});
+
+// #3044: et felt med fast høyde kuttet bokstavene oppe og nede med stor skrift.
+it('feltene vokser med skriften', async () => {
+  await open();
+  for (const field of ['name', 'hcp']) {
+    const style = StyleSheet.flatten(screen.getByTestId(`guest-form-${field}`).props.style);
+    expect([style.height, style.minHeight]).toEqual([undefined, 50]);
+  }
 });
 
 it('et rettet handicap gir en ny gjest', async () => {

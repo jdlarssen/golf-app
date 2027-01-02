@@ -274,7 +274,7 @@ const styles = StyleSheet.create({
   hint: { ...interLine(13, 19), fontFamily: FONTS.sans },
   field: { gap: 6 },
   label: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold },
-  input: { height: 50, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, fontSize: 16, fontFamily: FONTS.sans },
+  input: { minHeight: 50, paddingVertical: 8, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, fontSize: 16, fontFamily: FONTS.sans },
   teeLabel: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pill: { minHeight: 44, paddingVertical: 8, paddingHorizontal: 14, borderRadius: PILL, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
