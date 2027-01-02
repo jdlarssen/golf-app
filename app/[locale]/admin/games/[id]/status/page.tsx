@@ -18,6 +18,7 @@ import {
 } from '@/lib/games/deliveryStatus';
 import { ownedScoresByPlayer } from '@/lib/games/filledHoles';
 import { holeCountForRange } from '@/lib/games/holeScope';
+import { eveningCounts } from '@/lib/games/eveningBeforeRules';
 import { previewReminder } from '@/lib/games/remindUnsubmitted';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
@@ -63,7 +64,7 @@ type PlayerRow = {
   approved_at: string | null;
   withdrawn_at: string | null;
   accepted_at: string | null;
-  users: { name: string | null; nickname: string | null; email: string } | null;
+  users: { name: string | null; nickname: string | null; email: string; is_guest: boolean } | null;
 };
 
 type ScoreRow = { user_id: string; hole_number: number; updated_at: string };
@@ -117,7 +118,7 @@ export default async function GameStatusPage({
     getAdminClient()
       .from('game_players')
       .select(
-        'user_id, team_number, submitted_at, submitted_by_user_id, approved_at, withdrawn_at, accepted_at, users!game_players_user_id_fkey(name, nickname, email)',
+        'user_id, team_number, submitted_at, submitted_by_user_id, approved_at, withdrawn_at, accepted_at, users!game_players_user_id_fkey(name, nickname, email, is_guest)',
       )
       .eq('game_id', id)
       .returns<PlayerRow[]>(),
@@ -196,7 +197,6 @@ export default async function GameStatusPage({
         holesFilled,
         lastActionAt,
         status,
-        acceptedAt: p.accepted_at,
         delivererId: deliverer?.user_id ?? null,
         delivererName,
       };
@@ -232,9 +232,11 @@ export default async function GameStatusPage({
   // #2041: the warning dot marks exactly the players the count covers — teammates, guests
   // and #1466 split-day players included — so the two cannot disagree.
   const targetUserIds = new Set(preview.ok ? preview.targetUserIds : []);
-  const unconfirmedCount = players.filter(
-    (p) => p.accepted_at == null && !p.withdrawn_at,
-  ).length;
+  // #3174: the same rule as the send (`sendUnconfirmedReminders`): a guest gets no reminder.
+  const unconfirmedIds = new Set(
+    eveningCounts(players.map((p) => ({ ...p, is_guest: p.users?.is_guest === true }))).unanswered.map((p) => p.user_id),
+  );
+  const unconfirmedCount = unconfirmedIds.size;
 
   const remindAction = remindUnsubmittedPlayers.bind(null, id);
   const remindUnconfirmedAction = remindUnconfirmedPlayers.bind(null, id);
@@ -372,7 +374,7 @@ export default async function GameStatusPage({
                       <p className="truncate font-sans text-[14px] font-medium text-text">
                         {r.displayName}
                       </p>
-                      {r.acceptedAt == null && (
+                      {unconfirmedIds.has(r.userId) && (
                         <UnconfirmedBadge />
                       )}
                     </div>
