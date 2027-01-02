@@ -9290,6 +9290,7 @@
       "body": "It closed {closesAt, date, ::dMMMM}."
     },
     "toLeague": "To the league",
+    "createGame": "Create game",
     "card": {
       "body": "{count} questions about the league and Tørny. It takes about {minutes, plural, one {# minute} other {# minutes}}. You can answer until {closesAt, date, ::dMMMM}.",
       "button": "Answer the questions"

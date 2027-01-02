@@ -44,6 +44,7 @@ export const SURVEY_TEXT = {
   },
   closed: { title: 'Skjemaet er stengt', body: 'Det stengte {closesAt}.' },
   toLeague: 'Til ligaen',
+  createGame: 'Opprett spill',
   card: {
     body: '{count} spørsmål om ligaen og Tørny. Det tar omtrent {minutes, plural, one {# minutt} other {# minutter}}. Du kan svare til {closesAt}.',
     button: 'Svar på skjemaet',
