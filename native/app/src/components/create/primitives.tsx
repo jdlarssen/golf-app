@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Tap } from '../Tap';
 import { FONTS, PILL, INTER_LINE, TAP, fraunces, interLine, useTheme } from '../../theme';
+import { useStackedText } from '../../lib/useStackedText';
 import { DesignSwitch, listSwitchOffColor } from '../DesignSwitch';
 
 /** Luften mellom etiketten, feltet og det som står under i et {@link Field}. */
@@ -255,6 +256,10 @@ export function ChoiceCards<T extends string | number>({
   stretch?: boolean;
 }) {
   const { colors } = useTheme();
+  // Med stor skrift ett kort per linje: i to og tre kolonner ble ordene delt midt i (#3044).
+  const stacked = useStackedText();
+  const perRow = stacked ? 1 : columns;
+  const wraps = wrapTitle || stacked;
   const gap = 8;
   return (
     <View
@@ -267,7 +272,7 @@ export function ChoiceCards<T extends string | number>({
         const active = option.value === value;
         const unavailable = option.reason != null;
         return (
-          <View key={option.testID} style={{ width: `${100 / columns}%`, paddingHorizontal: gap / 2 }}>
+          <View key={option.testID} style={{ width: `${100 / perRow}%`, paddingHorizontal: gap / 2 }}>
             <Tap
               testID={option.testID}
               accessibilityRole="button"
@@ -290,9 +295,9 @@ export function ChoiceCards<T extends string | number>({
                   Fraunces litt bredere enn nettleseren, så tittelen krymper
                   heller litt når den ellers ikke får plass. */}
               <Text
-                numberOfLines={wrapTitle ? undefined : 1}
-                adjustsFontSizeToFit={!wrapTitle}
-                minimumFontScale={wrapTitle ? undefined : 0.85}
+                numberOfLines={wraps ? undefined : 1}
+                adjustsFontSizeToFit={!wraps}
+                minimumFontScale={wraps ? undefined : 0.85}
                 style={[
                   // Nettet: 14 i stedet for 15 på et grått kort i tre-i-bredden.
                   fraunces(600, unavailable && titleSize === 15 ? 14 : titleSize),

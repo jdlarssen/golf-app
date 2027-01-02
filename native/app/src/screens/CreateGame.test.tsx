@@ -916,8 +916,7 @@ describe('CreateGame: scramble og shamble (#2753 D3b)', () => {
     expect(StyleSheet.flatten(screen.getByTestId('create-team-size-3').props.style)).toMatchObject({
       paddingHorizontal: 10,
     });
-    // iOS tegner Fraunces bredere enn tegningen: tittelen krymper heller enn å dele ordet.
-    expect(screen.getByText('Tremannslag').props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+    // Om tittelen krymper eller går over flere linjer, låses i `primitives.test.tsx`.
     // #3097 PR 2: lag-handicapet står i Handicap-arket på «Klar?».
     expect(screen.queryByTestId('create-team-hcp-ngf')).toBeNull();
     await fireEvent.press(screen.getByTestId('create-team-size-2'));
