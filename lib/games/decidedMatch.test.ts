@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { createAdminClientMock, type QueryOp, type QueryResponse } from '@/lib/supabase/testing/adminClientMock';
 import { isDecidedGame, matchesReading, type ReadingMatch } from './decidedMatch';
+import { DECIDED_COLUMNS } from './roundBundle';
 
 /**
  * Type A (#3174): when a game is over with holes left. The results come from the real
@@ -34,7 +35,7 @@ function respond(op: QueryOp): QueryResponse {
 const fake = createAdminClientMock({ respond: (op) => respond(op) });
 const admin = fake.client as unknown as Parameters<typeof isDecidedGame>[0];
 
-function match(one: string, two: string, overrides: Partial<Record<'game_mode' | 'withdrawn', string>> = {}): ReadingMatch {
+function match(one: string, two: string, overrides: Partial<Record<'game_mode' | 'withdrawn' | 'status', string>> = {}): ReadingMatch {
   const mode = (overrides.game_mode ?? 'singles_matchplay') as GameMode;
   return {
     id: `${one}-${two}`,
@@ -44,6 +45,10 @@ function match(one: string, two: string, overrides: Partial<Record<'game_mode' |
     hole_from: 1,
     hole_to: 18,
     source_game_id: ROUND,
+    status: overrides.status ?? 'active',
+    is_round_card: false,
+    tournament_id: 'cup',
+    scheduled_tee_off_at: '2027-01-02T12:00:00Z',
     game_players: [one, two].map((user_id, i) => ({
       user_id,
       team_number: i + 1,
@@ -59,6 +64,8 @@ function match(one: string, two: string, overrides: Partial<Record<'game_mode' |
 
 const WON = match('kari', 'ola');
 const OPEN = match('per', 'liv');
+/** Liv withdrew before the start, so the cup has the result and the match never starts. */
+const NEVER_STARTED = match('per', 'liv', { withdrawn: 'liv', status: 'scheduled' });
 /** The game itself, as a match on its own strokes. */
 const OWN = { ...match('kari', 'ola'), id: ROUND, source_game_id: null, is_round_card: false };
 const CARD: Game = { ...OWN, game_mode: 'solo_strokeplay', mode_config: { kind: 'solo_strokeplay', team_size: 1 }, is_round_card: true };
@@ -81,6 +88,9 @@ describe('isDecidedGame', () => {
   it.each<[string, Game, string[], ReadingMatch[] | null, boolean]>([
     ['a round card where every match is won', CARD, ['kari', 'ola'], [WON], true],
     ['a player in two matches, both won', CARD, ['kari', 'ola'], [WON, WON_AGAIN], true],
+    ['a withdrawal decided one before the start, and the other is won', CARD, ['kari', 'ola', 'per'], [WON, NEVER_STARTED], true],
+    ['a withdrawal decided one before the start, and the other is open', CARD, ['kari', 'ola', 'per'], [NEVER_STARTED, match('kari', 'per')], false],
+    ['a player withdrew from a match under way', CARD, ['kari', 'ola', 'per'], [WON, match('per', 'liv', { withdrawn: 'liv' })], false],
     ['one match is open', CARD, ['kari', 'ola', 'per', 'liv'], [WON, OPEN], false],
     ['a player on the card is in no match', CARD, ['kari', 'ola', 'per'], [WON], false],
     ['a player has withdrawn from their only match', CARD, ['kari', 'ola'], [match('kari', 'ola', { withdrawn: 'ola' })], false],
@@ -116,6 +126,7 @@ describe('matchesReading', () => {
     matches = [WON, other];
     await expect(matchesReading(admin, games)).resolves.toEqual(new Map([[ROUND, [WON]], ['runde-2', [other]]]));
     expect(fake.ops.map((op) => op.filters)).toEqual([[{ op: 'in', column: 'source_game_id', value: [ROUND, 'runde-2'] }]]);
+    expect(fake.ops[0]!.columns).toContain(DECIDED_COLUMNS);
   });
 
   it('asks nothing for other games', async () => {
