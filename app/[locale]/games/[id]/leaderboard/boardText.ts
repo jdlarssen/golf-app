@@ -65,7 +65,8 @@ function totalSrText(t: BoardT, total: BoardTotalSr): string {
     case 'none':
       return t('srNoTotal');
     case 'points':
-      return t('srPoints', { total: total.value });
+      // The catalogue writes a hyphen below zero; the boards show U+2212.
+      return t('srPoints', { total: total.value }).replace(/^-/, '−');
     case 'net':
       return t('srNet', { total: total.value });
     case 'even':

@@ -57,6 +57,16 @@ export function boardShowsPlace(board: { holesPlayed: number; leagueFlight?: boo
   return board.leagueFlight !== true && boardShowsRank(board.holesPlayed);
 }
 
+/**
+ * #3209: whether the viewer's strip names a place. The owner's rule is that a
+ * round alone has no place, so the strip says the score there, as Home does;
+ * #2712 had it for a league flight only. `fieldSize` counts everyone who has
+ * not withdrawn, also those who have not started.
+ */
+export function stripShowsPlace(board: { leagueFlight?: boolean }, fieldSize: number): boolean {
+  return board.leagueFlight !== true && fieldSize > 1;
+}
+
 /** The leader's row: first place, and at least one hole played. */
 export function isBoardLeader(row: BoardPlaceRow): boolean {
   return row.rank === 1 && row.holesPlayed > 0;
