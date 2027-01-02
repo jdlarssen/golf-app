@@ -20,7 +20,7 @@ Sjekk i denne rekkefølgen, og samle ALLE funn før fiksing:
 1. Åpne `CI-vakt:`-varsel-issues: `gh issue list --state open --search "CI-vakt in:title"`
 2. Røde checks på åpne PR-er: `gh pr list --state open --json number` → `gh pr checks <n>`
 3. Røde kjøringer av Main verify, Schema drift, Migration ledger og Ukeslipp-release: `gh run list --workflow main-verify.yml --limit 5` (og tilsvarende for schema-drift.yml, migration-ledger.yml og ukeslipp-release.yml)
-4. Manglende PR-kjøringer: åpen PR der `gh pr checks <n> --json name,workflow,event` mangler jobbene `verify` og `e2e` (fra `CI`, eller `CI (docs no-op)` for rene dokument-PR-er) og `scan` (fra `Secret scan`) for gjeldende head → se §1b. Med REST (GitHub MCP): `GET /repos/{owner}/{repo}/actions/runs?head_sha=<headRefOid>`, der hver kjøring har `name` (workflow-navnet) og `event`. Vanlig `gh pr checks <n>` viser bare jobbnavnene (`verify`, `e2e`, `scan`), ikke workflow-navnene.
+4. Manglende PR-kjøringer: åpen PR der `gh pr checks <n> --json name,workflow,event` mangler jobbene `verify`, `verify-rest` og `e2e` (fra `CI`, eller `CI (docs no-op)` for rene dokument-PR-er) og `scan` (fra `Secret scan`) for gjeldende head → se §1b. Med REST (GitHub MCP): `GET /repos/{owner}/{repo}/actions/runs?head_sha=<headRefOid>`, der hver kjøring har `name` (workflow-navnet) og `event`. Vanlig `gh pr checks <n>` viser bare jobbnavnene (`verify`, `verify-rest`, `e2e`, `scan`), ikke workflow-navnene.
 
 Ingen funn → én logglinje («alt grønt») og ferdig. Det er suksess, ikke tomgang.
 
@@ -66,6 +66,7 @@ så en stablet PR med konflikt mot basen sin er `CONFLICTING`, og konfliktveien
 | `mergeable` = `CONFLICTING` eller `mergeStateStatus` = `DIRTY` | Ikke dispatch. Konfliktveien (under). |
 | `mergeable` = `UNKNOWN` | Ikke dispatch. GitHub regner fortsatt. Sjekk igjen neste runde. |
 | `MERGEABLE`, base `main`, ingen kjøring for `headRefOid` | Dispatch `ci.yml` og `secret-scan.yml` (og `migrations-gate.yml` hvis PR-en rører `supabase/migrations/**`, `supabase/tests/**`, `supabase/config.toml`, `.github/actions/local-supabase/**` eller `.github/workflows/migrations-gate.yml`) med `gh workflow run <fil> --ref <headRefName>`. Med REST: `POST /repos/{owner}/{repo}/actions/workflows/<fil>/dispatches` med body `{"ref": "<headRefName>"}`, svar 204. |
+| `MERGEABLE`, base `main`, kjøringen for `headRefOid` finnes, men mangler `verify-rest` | Ikke dispatch: `--ref` bruker grenens egen `ci.yml`, og den er fra før jobben fantes. Meld til eieren at PR-en trenger en ny push, eller å lukkes og åpnes igjen. |
 
 - Etter et base-bytte (stablet PR får base `main`) leser vakta `mergeable` på
   nytt. Base-byttet er aktiviteten `edited`, og den starter ingen kjøring av
@@ -81,8 +82,8 @@ så en stablet PR med konflikt mot basen sin er `CONFLICTING`, og konfliktveien
   lifecycle-steget og holder `e2e-staging`-køen. En gren fra før #3223
   kjører sin egen gamle `ci.yml`, og den går mot testbasen uansett.
 - Ren dokument-PR: `ci-docs-noop.yml` har ingen `workflow_dispatch`. Eneste CI
-  vakta kan dispatche er da hele `ci.yml`, med full verify og e2e. Det gir
-  riktige sjekker, men koster minutter.
+  vakta kan dispatche er da hele `ci.yml`, med verify, verify-rest og e2e.
+  Det gir riktige sjekker, men koster minutter.
 - En dispatchet `secret-scan.yml` skanner hele historikken, og feiler den,
   åpner den issuet «CI-vakt: secret-scan rød» (det skjer på alle kjøringer som
   ikke er `pull_request`). En rød dispatchet skanning kan være en
