@@ -94,6 +94,13 @@ const SWAP_LOCK_MS = 1_000;
  */
 const OPENING_MS = 2_000;
 
+/** Kortet siden selv åpnet, med knappene låst. */
+const swappedTo = (entry: RosterEntry) => ({
+  userId: entry.user_id,
+  name: displayName(entry.player),
+  locked: true,
+});
+
 type Busy = { userId: string; action: 'approve' | 'reject' };
 
 export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
@@ -236,12 +243,19 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
     const next = state.pending[0]!;
     setSelectedUserId(next.user_id);
     if (!opening && selectedUserId != null && selectedUserId !== answeredUserId) {
-      setSwapped({ userId: next.user_id, name: displayName(next.player), locked: true });
+      setSwapped(swappedTo(next));
     }
   }
   // Svaret ditt er brukt opp når kortet har gått ut av lista. Leveres det på nytt, er det
   // et nytt kort. Står etter blokken over, som leser svaret først.
   if (answeredUserId != null && !waits(answeredUserId)) setAnsweredUserId(null);
+  // Svaret ditt kom ikke fram, og kortet har gått ut av lista. Feilen gjelder ikke kortet
+  // som er åpent nå, så linja sier fra i stedet.
+  if (error?.text && !waits(error.userId)) {
+    setError(null);
+    const open = state.kind === 'pending' ? state.pending.find((e) => e.user_id === selectedUserId) : undefined;
+    if (open) setSwapped(swappedTo(open));
+  }
   // Ingen kort venter: det neste som kommer, er ikke byttet med noe.
   if (state.kind !== 'pending' && selectedUserId != null) {
     setSelectedUserId(null);
