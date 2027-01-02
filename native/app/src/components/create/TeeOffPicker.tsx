@@ -32,6 +32,7 @@ import { formatClock } from '../../lib/display';
 import { atTime, currentTime, isSameLocalDay, onDay, onToday, teeOffPassed } from '../../lib/teeOffChoice';
 import { teeOffDayText, WHERE_WHEN_TEXT } from '../../lib/whereWhenCopy';
 import { deviceTimeZone } from '../../lib/deviceTimeZone';
+import { useStackedText } from '../../lib/useStackedText';
 import { zoneOffsetLabel } from '../../../../../lib/format/zoneTime';
 import { FONTS, TAP, interLine, useTheme } from '../../theme';
 import { Tap } from '../Tap';
@@ -62,6 +63,7 @@ export function TeeOffPicker({
   courseId?: string | null;
 }) {
   const { colors, ui } = useTheme();
+  const stacked = useStackedText();
   const [otherDayOpen, setOtherDayOpen] = useState(false);
   const [wheelOpen, setWheelOpen] = useState(false);
   const isAndroid = Platform.OS === 'android';
@@ -137,8 +139,8 @@ export function TeeOffPicker({
             ]}
           />
           {/* Dato og tid på én rad. Datofeltet åpner kalenderen, som «Annen dag». */}
-          <View style={styles.row}>
-            <View style={styles.cell}>
+          <View style={[styles.row, stacked && styles.rowStacked]}>
+            <View style={[styles.cell, stacked ? null : styles.beside]}>
               <Text style={[ui.kicker, styles.cellLabel]}>{WHERE_WHEN_TEXT.dateLabel}</Text>
               <Tap
                 testID="create-teeoff-date-field"
@@ -153,7 +155,7 @@ export function TeeOffPicker({
                 </LineText>
               </Tap>
             </View>
-            <View style={styles.cell}>
+            <View style={[styles.cell, stacked ? null : styles.beside]}>
               <Text style={[ui.kicker, styles.cellLabel]}>{WHERE_WHEN_TEXT.timeLabel}</Text>
               <Tap
                 testID="create-teeoff-time"
@@ -214,7 +216,10 @@ export function TeeOffPicker({
 const styles = StyleSheet.create({
   stack: { gap: 10 },
   row: { flexDirection: 'row', gap: 8 },
-  cell: { flex: 1, gap: 4 },
+  // Med stor skrift står datoen over klokka: side om side ble den «09:0/0» (#3044).
+  rowStacked: { flexDirection: 'column' },
+  beside: { flex: 1 },
+  cell: { gap: 4 },
   cellLabel: { marginLeft: 2 },
   // Samme høyde som segmentene over.
   field: {
