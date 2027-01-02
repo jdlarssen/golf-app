@@ -5,7 +5,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikkene heises over importene */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { impactAsync } from 'expo-haptics';
-import { AccessibilityInfo, Keyboard, ScrollView, Share } from 'react-native';
+import { AccessibilityInfo, Dimensions, Keyboard, ScrollView, Share, StyleSheet } from 'react-native';
 import type { AppTeamSignupForm } from '../../../../../lib/games/appRoundInviteView';
 import type { FriendItem, FriendsLoadResult } from '../../data/friends';
 import type { TeamSignupResult } from '../../data/roundInvite';
@@ -243,6 +243,26 @@ describe('arket «Legg til en venn»', () => {
 });
 
 describe('lagnavnet', () => {
+  // #3044: på én rad tok telleren og «Ferdig» hele plassen, og det du skrev, syntes ikke.
+  it.each([
+    ['vanlig', 1, undefined, { flex: 1 }],
+    ['1,2', 1.2, undefined, { flex: 1 }],
+    ['stor', 1.3, 'wrap', { flexBasis: '100%' }],
+    ['største', 3.1, 'wrap', { flexBasis: '100%' }],
+  ] as const)('med %s skrift har feltet plass', async (_name, fontScale, flexWrap, field) => {
+    const before = Dimensions.get('window');
+    try {
+      Dimensions.set({ window: { ...before, fontScale } });
+      await renderForm();
+      await fireEvent.press(screen.getByTestId('team-form-name'));
+      const input = screen.getByTestId('team-form-name-input');
+      expect(StyleSheet.flatten(input.parent!.props.style).flexWrap).toBe(flexWrap);
+      expect(StyleSheet.flatten(input.props.style)).toMatchObject(field);
+    } finally {
+      await act(async () => Dimensions.set({ window: before }));
+    }
+  });
+
   it('for kort: feilen står, og «Ferdig» gjør ingenting; et godt navn blir overskriften', async () => {
     await renderForm();
     await fireEvent.press(screen.getByTestId('team-form-name'));
