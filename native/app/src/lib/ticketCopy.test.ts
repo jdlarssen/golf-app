@@ -68,6 +68,8 @@ describe('formene', () => {
     expect(approveButton(2)).toBe('Godkjenn (2)');
     // «15 p» til høyre for fremdriften: tavlas tall, med enheten helten bruker.
     expect(stubTotal(15, 'points')).toBe('15\u00A0p');
+    // #3209: under null som på Hjem og tavla, med det lange minustegnet.
+    expect(stubTotal(-5, 'points')).toBe('−5\u00A0p');
     expect(stubTotal(72, 'net')).toBe('72\u00A0netto');
     expect(stubTotal(3, 'toPar')).toBe('+3');
     expect(stubTotal(0, 'toPar')).toBe('E');
