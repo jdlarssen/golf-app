@@ -2922,6 +2922,7 @@
         "guests": "{count, plural, one {{names} er gjest og kan ikke levere selv.} other {{names} er gjester og kan ikke levere selv.}}",
         "submitButton": "Lever {count} kort",
         "missingFor": "{name} mangler slag på {count} hull.",
+        "missingForEach": "{name} mangler slag på {count} hull hver.",
         "missingForAfter": "{count, plural, one {Det blir stående som ikke spilt.} other {De blir stående som ikke spilt.}}",
         "confirmOthers": "Levere for {names}? Dette kan bare angres av arrangøren.",
         "submitOthersButton": "Lever for {names}",

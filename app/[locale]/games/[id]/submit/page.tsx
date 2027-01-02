@@ -44,7 +44,7 @@ import {
   loadFlightDeliveryCards,
   type FlightDeliveryCard,
 } from '@/lib/games/loadFlightDelivery';
-import { deliversSplitDay, type DeliveryGame } from '@/lib/games/flightDelivery';
+import { cardsWithSameGaps, deliversSplitDay, type DeliveryGame } from '@/lib/games/flightDelivery';
 import { formatWholeHcpDisplay } from '@/lib/handicap/signFormat';
 import {
   cardModeOf,
@@ -775,7 +775,9 @@ async function FlightOnlyBody({
         const missingLines =
           missingHoles > 0
             ? [
-                ...group.map((card) => t('missingFor', { name: joinNames([card]), count: card.missingHoles })),
+                ...cardsWithSameGaps(group, (card) => joinNames([card])).map((same) =>
+                  t(same.length > 1 ? 'missingForEach' : 'missingFor', { name: joinNames(same), count: same[0]!.missingHoles }),
+                ),
                 t('missingForAfter', { count: missingHoles }),
               ]
             : [];

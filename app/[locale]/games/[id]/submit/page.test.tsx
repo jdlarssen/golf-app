@@ -123,6 +123,24 @@ it('full cards and guests with holes left have a button each', async () => {
   expect(forms[1]!.confirmText).toContain('missingFor Tuva 1\nmissingFor Aksel 2');
 });
 
+/** #3174: the same sentence twice says nothing about how many it is. */
+it('two guests with the same name and as many holes left share one sentence', async () => {
+  state.mySubmittedAt = '2026-12-25T12:00:00Z';
+  state.cup = 'cup';
+  cards.mockResolvedValue([
+    { userId: 'a1', name: 'Anna', isGuest: true, missingHoles: 2 },
+    { userId: 'bo', name: 'Bo', isGuest: true, missingHoles: 2 },
+    { userId: 'a2', name: 'Anna', isGuest: true, missingHoles: 2 },
+    { userId: 'a3', name: 'Anna', isGuest: true, missingHoles: 1 },
+  ]);
+  const page = await SubmitPage({ params: Promise.resolve({ id: 'g1' }), searchParams: Promise.resolve({}) });
+  const body = find(page, (element) => 'deliveredUserIds' in element.props)!;
+  const content = await (body.type as (props: unknown) => Promise<ReactNode>)(body.props);
+  expect(find(content, (element) => element.type === SubmitForm)!.props.confirmText).toContain(
+    'missingForEach Anna og Anna 2\nmissingFor Bo 2\nmissingFor Anna 1\nmissingForAfter 7',
+  );
+});
+
 /** #3174, #3199: on a card in a cup or a knockout, an empty hole can leave a match without a winner. */
 it.each([
   ['a cup', 'cup', false, 'emptyHoleInMatch'],
