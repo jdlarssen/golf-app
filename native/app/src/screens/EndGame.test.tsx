@@ -1366,6 +1366,19 @@ describe('EndGame', () => {
       await wait(20_000);
       expect(screen.queryByTestId('end-game-stale')).toBeNull();
     });
+
+    it('haken er borte når den som har levert, mangler kort igjen', async () => {
+      setWaiting(['mate-0', 'mate-1']);
+      await renderScreen();
+      await fireEvent.press(screen.getByTestId('end-game-check-mate-0'));
+      await fireEvent.press(screen.getByTestId('end-game-check-mate-1'));
+      setWaiting(['mate-0']);
+      await wait(20_000);
+      setWaiting(['mate-0', 'mate-1']);
+      await wait(20_000);
+      const checked = (id: string) => screen.getByTestId(`end-game-check-${id}`).props.accessibilityState.checked;
+      expect([checked('mate-0'), checked('mate-1')]).toEqual([true, false]);
+    });
   });
 
   it('en ny henting visker ikke ut at purringen feilet', async () => {
