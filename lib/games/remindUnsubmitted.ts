@@ -13,7 +13,8 @@ import type { HoleCounts } from '@/lib/games/finishGaps';
 import { undeliveredBack9SiblingUserIds } from '@/lib/games/segmentSibling';
 import { filledHolesByPlayer } from '@/lib/games/filledHoles';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
-import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
+import { buildModeResultForGame } from '@/lib/scoring/buildModeResultForGame';
+import { cardModeOf, isMatchplayFamily, type GameMode, type GameModeConfig } from '@/lib/scoring/modes/types';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
 
 // Purre-kjernen (#376 → #1891): ett hjem for «hvem er ferdig uten å ha levert,
@@ -46,7 +47,8 @@ type GameRow = {
   status: string;
   // DB type is `string`; games_game_mode_check (0111) constrains it to GameMode.
   game_mode: GameMode;
-  mode_config: unknown;
+  mode_config: GameModeConfig;
+  course_id: string;
   hole_from: number;
   hole_to: number;
   tournament_id: string | null;
@@ -95,7 +97,8 @@ export type ReminderPreview =
       lastRemindedAt: string | null;
       /**
        * Holes entered by each active player without a card, and who has delivered
-       * a card that lacks holes, for the finish pages.
+       * a card that lacks holes, for the finish pages. Both are empty for a match
+       * that is won: the holes after that are not played.
        * For a cup match they are the round's: that is where its strokes are.
        */
       holes: HoleCounts;
@@ -139,6 +142,13 @@ function latestReminder(players: readonly PlayerRow[]): string | null {
   return latest;
 }
 
+/** Is this a match with a winner (or halved), however many holes are left? */
+async function isDecidedMatch(admin: ReturnType<typeof getAdminClient>, game: GameRow): Promise<boolean> {
+  if (!isMatchplayFamily(game.game_mode)) return false;
+  const result = await buildModeResultForGame(admin, game);
+  return result !== null && 'result' in result && result.result !== null;
+}
+
 /**
  * Stegene `previewReminder` og `sendReminders` deler: hent spillet, sjekk at
  * det er aktivt, og regn ut hvem som skal purres. Én kropp, ikke to kopier —
@@ -152,7 +162,7 @@ async function loadReminderContext(
   const { data: game, error: gameError } = await admin
     .from('games')
     .select(
-      'id, name, status, game_mode, mode_config, hole_from, hole_to, tournament_id, scheduled_tee_off_at, created_at, source_game_id',
+      'id, name, status, game_mode, mode_config, course_id, hole_from, hole_to, tournament_id, scheduled_tee_off_at, created_at, source_game_id',
     )
     .eq('id', gameId)
     .maybeSingle<GameRow>();
@@ -207,11 +217,17 @@ async function loadReminderContext(
   // a player's OWN rows read the teammates as «not started» however far the team
   // had got. `filledHolesByPlayer` asks per hole who owns the row — the same
   // rule as the hole page and the Home card (#1538/#1577).
-  const filledByUser = filledHolesByPlayer({
+  const entered = filledHolesByPlayer({
     players,
     scores: (scoresRes.data ?? []).filter((row) => isHoleInRange(row.hole_number, range)),
     mode: cardModeOf(game.game_mode, game.mode_config),
   });
+
+  // A match won on hole 14 is over, so nobody in it lacks holes. The result is only
+  // read when someone does.
+  const lacksHoles = players.some((p) => p.withdrawn_at == null && (entered.get(p.user_id) ?? 0) < expectedHoles);
+  const decided = lacksHoles && (await isDecidedMatch(admin, game));
+  const filledByUser = decided ? new Map(players.map((p) => [p.user_id, expectedHoles])) : entered;
 
   // #1466: on a split-cup front9 host, a player whose back9 sibling is still
   // undelivered is nagged via the back9 game (one delivery covers the whole
@@ -240,7 +256,7 @@ async function loadReminderContext(
       total: expectedHoles,
       byUser: Object.fromEntries(
         players
-          .filter((p) => p.submitted_at == null && p.withdrawn_at == null)
+          .filter((p) => !decided && p.submitted_at == null && p.withdrawn_at == null)
           .map((p) => [p.user_id, filledByUser.get(p.user_id) ?? 0]),
       ),
       shortCards: players

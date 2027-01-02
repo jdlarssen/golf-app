@@ -25,6 +25,8 @@ import {
 type PlayerRow = {
   user_id: string;
   team_number: number | null;
+  course_handicap?: number | null;
+  tee_gender?: string;
   submitted_at: string | null;
   withdrawn_at: string | null;
   deliver_reminder_sent_at: string | null;
@@ -47,6 +49,8 @@ type GameRow = {
   scheduled_tee_off_at: string | null;
   created_at: string | null;
   source_game_id: string | null;
+  course_id?: string;
+  mode_config?: object;
 };
 
 const GAME_ID = 'spill-1';
@@ -55,7 +59,7 @@ const GAME_ID = 'spill-1';
 let db: {
   game: GameRow | null;
   players: PlayerRow[];
-  scores: { user_id: string; hole_number: number }[];
+  scores: { user_id: string; hole_number: number; strokes?: number }[];
   back9Hosts: {
     id: string;
     scheduled_tee_off_at: string | null;
@@ -115,6 +119,7 @@ function respond(op: QueryOp): QueryResponse {
     const [from, to] = op.range ?? [0, db.scores.length];
     return { data: db.scores.slice(from, Math.min(to + 1, from + 1000)) };
   }
+  if (op.table === 'course_holes') return { data: COURSE };
   if (op.table === 'game_players' && op.kind === 'update') return db.stamp;
   // Søsken-oppslaget filtrerer på `in game_id`; spillerlista på `eq game_id`.
   if (op.filters.some((f) => f.column === 'game_id' && f.op === 'in')) {
@@ -125,6 +130,15 @@ function respond(op: QueryOp): QueryResponse {
   }
   throw new Error(`uventet spørring: ${op.kind} ${op.table}`);
 }
+
+/** 18 holes of par 4, for the tests where the result of a match counts. */
+const COURSE = Array.from({ length: 18 }, (_, i) => ({
+  hole_number: i + 1,
+  par_mens: 4,
+  par_ladies: 4,
+  par_juniors: 4,
+  stroke_index: i + 1,
+}));
 
 /** #3174: a match that reads the round, delivered there. */
 const MATCH = { id: 'match-1', name: 'Singel 1', status: 'active', game_mode: 'singles_matchplay', hole_from: 1, hole_to: 18, source_game_id: GAME_ID };
@@ -333,6 +347,69 @@ describe('previewReminder: holes', () => {
     expect(await previewReminder(MATCH.id)).toMatchObject({ ok: true, holes: { total: 18, byUser: { even: 13 } } });
     db.game = { ...db.game!, status: 'finished' };
     expect(await previewReminder(MATCH.id)).toEqual({ ok: false, reason: 'not_active' });
+  });
+});
+
+/**
+ * A match is over when one side leads by more holes than are left. The players
+ * go in then, so the holes after that are not missing.
+ */
+describe('a match won before the last hole', () => {
+  const submitted_at = '2026-09-02T13:00:00+00:00';
+  const rows = (user_id: string, count: number, strokes: number) =>
+    holes(user_id, count).map((row) => ({ ...row, strokes }));
+  /** Holes 1 to `count`; Ola wins the first `won`, and the rest are halved. */
+  const played = (count: number, won: number) => [
+    ...rows('ola', count, 4),
+    ...rows('kari', count, 4).map((row) => ({ ...row, strokes: row.hole_number <= won ? 5 : 4 })),
+  ];
+
+  beforeEach(() => {
+    db.game = { ...db.game!, game_mode: 'singles_matchplay', course_id: 'bane-1', mode_config: { kind: 'singles_matchplay', team_size: 1, teams_count: 2, allowance_pct: 100 } };
+    db.players = [
+      player('ola', { team_number: 1, course_handicap: 0, tee_gender: 'mens' }),
+      player('kari', { team_number: 2, course_handicap: 0, tee_gender: 'mens' }),
+    ];
+    db.scores = played(14, 5);
+  });
+
+  it('has both as finished: they can be reminded, and nothing is said about holes', async () => {
+    await expect(previewReminder(GAME_ID)).resolves.toMatchObject({
+      targetUserIds: ['ola', 'kari'],
+      unremindable: { unfinished: 0, guests: 0, splitDay: 0 },
+      holes: { total: 18, byUser: {}, shortCards: [] },
+    });
+    await expect(sendReminders(GAME_ID)).resolves.toEqual({ ok: true, reminded: 2 });
+    expect(remindedUserIds()).toEqual(['ola', 'kari']);
+  });
+
+  it('still leaves out the one who has delivered, and does not call that card short', async () => {
+    db.players[0] = { ...db.players[0]!, submitted_at };
+    await expect(previewReminder(GAME_ID)).resolves.toMatchObject({
+      targetUserIds: ['kari'],
+      holes: { byUser: {}, shortCards: [] },
+    });
+  });
+
+  it('is still being played when the lead is not bigger than the holes left', async () => {
+    db.scores = played(14, 4);
+    await expect(previewReminder(GAME_ID)).resolves.toMatchObject({
+      targetUserIds: [],
+      unremindable: { unfinished: 2 },
+      holes: { byUser: { ola: 14, kari: 14 } },
+    });
+  });
+
+  it('does not read the result when every card is full', async () => {
+    db.scores = played(18, 5);
+    await expect(previewReminder(GAME_ID)).resolves.toMatchObject({ targetUserIds: ['ola', 'kari'] });
+    expect(fake.ops.map((op) => op.table)).not.toContain('course_holes');
+  });
+
+  it('asks only about a match: a stableford round with 14 holes is not finished', async () => {
+    db.game = { ...db.game!, game_mode: 'stableford' };
+    await expect(previewReminder(GAME_ID)).resolves.toMatchObject({ targetUserIds: [] });
+    expect(fake.ops.map((op) => op.table)).not.toContain('course_holes');
   });
 });
 
