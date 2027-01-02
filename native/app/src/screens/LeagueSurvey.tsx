@@ -106,7 +106,14 @@ function SurveyRoom({ navigation, route }: ScreenProps<'LeagueSurvey'>) {
       />
     );
   }
-  return <SurveyDone survey={survey} already={already} onLeague={() => backTo(navigation, 'League', { leagueId })} />;
+  return (
+    <SurveyDone
+      survey={survey}
+      already={already}
+      onLeague={() => backTo(navigation, 'League', { leagueId })}
+      onCreateGame={() => navigation.navigate('CreateGame')}
+    />
+  );
 }
 
 function SurveyForm({
@@ -360,10 +367,13 @@ function SurveyDone({
   survey,
   already,
   onLeague,
+  onCreateGame,
 }: {
   survey: LeagueSurveyPage;
   already: boolean;
   onLeague: () => void;
+  /** Står bare når du har svart. */
+  onCreateGame: () => void;
 }) {
   const { colors, ui } = useTheme();
   const bottom = useBottomInsetUnlessKeyboard();
@@ -386,6 +396,11 @@ function SurveyDone({
         <Tap accessibilityRole="button" onPress={onLeague} style={[ui.button, styles.toLeague]} testID="survey-to-league">
           <Text style={ui.buttonText}>{SURVEY_TEXT.toLeague}</Text>
         </Tap>
+        {answered ? (
+          <Tap accessibilityRole="button" onPress={onCreateGame} style={[ui.buttonSecondary, styles.createGame]} testID="survey-create-game">
+            <Text style={ui.buttonSecondaryText}>{SURVEY_TEXT.createGame}</Text>
+          </Tap>
+        ) : null}
       </View>
     </ScrollView>
   );
@@ -460,4 +475,5 @@ const styles = StyleSheet.create({
   doneTitle: { ...surveyHeading(24, 31.2), letterSpacing: -0.48 },
   doneBody: { ...DONE_BODY, fontFamily: FONTS.sans, marginTop: 8 + DONE_BODY.marginTop },
   toLeague: { marginTop: 20 },
+  createGame: { marginTop: 12 },
 });

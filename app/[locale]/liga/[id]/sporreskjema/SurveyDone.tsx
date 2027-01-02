@@ -5,7 +5,8 @@ import { PageHeader } from '@/components/ui/PageHeader';
 
 /**
  * #3044: what stands in the form's place: the receipt, that an earlier answer
- * is the one that counts (`already`), or that the questionnaire has closed.
+ * is the one that counts (`already`), or that the questionnaire has closed. Who
+ * has answered can go on to a game of their own.
  */
 export function SurveyDone({
   state,
@@ -33,6 +34,11 @@ export function SurveyDone({
         <LinkButton href={`/liga/${leagueId}`} className="mt-5 w-full">
           {t('toLeague')}
         </LinkButton>
+        {!closed && (
+          <LinkButton href="/opprett-spill" variant="outline" className="mt-3 w-full">
+            {t('createGame')}
+          </LinkButton>
+        )}
       </Card>
     </>
   );

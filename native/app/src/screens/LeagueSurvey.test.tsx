@@ -45,6 +45,7 @@ async function open(params: Partial<RootStackParamList['LeagueSurvey']> = {}) {
         <Stack.Screen name="Home" component={Stub} />
         <Stack.Screen name="League" component={Stub} />
         <Stack.Screen name="LeagueSurvey" component={LeagueSurvey} />
+        <Stack.Screen name="CreateGame" component={Stub} />
       </Stack.Navigator>
     </NavigationContainer>,
   );
@@ -176,6 +177,44 @@ describe('tilbake', () => {
     expect(screen.getByTestId('survey-receipt')).toBeTruthy();
     await goBack();
     expect(stack()).toEqual(['Home', 'League']);
+  });
+});
+
+describe('«Opprett spill» i kvitteringen', () => {
+  const SAVED = 'De er lagret uten navnet ditt.';
+  const ALREADY = 'Du har alt svart. Det er de første svarene dine som gjelder.';
+
+  it.each([
+    [false, SAVED],
+    [true, ALREADY],
+  ])('alt svart %s: åpner «Nytt spill», og kvitteringen står når du kommer tilbake', async (alreadyAnswered, text) => {
+    sendLeagueSurvey.mockResolvedValueOnce({ ok: true, alreadyAnswered });
+    await open();
+    await toTheLast();
+    await press('survey-forward');
+    expect(screen.getByTestId('survey-create-game')).toHaveTextContent('Opprett spill');
+    expectTouchTarget(screen.getByTestId('survey-create-game').props);
+    await press('survey-create-game');
+    expect(stack()).toEqual(['Home', 'League', 'LeagueSurvey', 'CreateGame']);
+
+    // Skjermen henter på nytt når den får fokus. Et gammelt «åpent» svar åpner ikke skjemaet igjen.
+    await goBack();
+    expect(stack()).toEqual(['Home', 'League', 'LeagueSurvey']);
+    expect(screen.getByTestId('survey-receipt')).toBeTruthy();
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.queryByTestId('survey-form')).toBeNull();
+  });
+
+  it('har du svart før, står den også, men ikke når skjemaet er stengt', async () => {
+    fetchLeagueSurvey.mockResolvedValue(page('answered'));
+    await open();
+    expect(screen.getByTestId('survey-create-game')).toBeTruthy();
+    await screen.unmount();
+
+    fetchLeagueSurvey.mockResolvedValue(page('closed'));
+    await open();
+    expect(screen.getByTestId('survey-to-league')).toBeTruthy();
+    expect(screen.queryByTestId('survey-create-game')).toBeNull();
   });
 });
 
