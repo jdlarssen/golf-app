@@ -436,9 +436,10 @@ export default async function CreatorSpillerePage({
   // #2213: a non-admin organiser can never approve their own card (0168's
   // guard only lets them clear it), so that row gets an explanation instead
   // of a button that always fails.
+  const approvalPlayers = players.map((p) => ({ ...p, is_guest: p.users?.is_guest === true }));
   const approvalRowFor = (cardUserId: string) =>
     organizerApprovalRow(
-      players,
+      approvalPlayers,
       game.game_mode,
       { userId: role.userId, isAdmin: role.isAdmin },
       cardUserId,

@@ -36,7 +36,7 @@ import type { DeliveryCounts, FinishSlot } from './endGamePlan';
  * («Godkjenn på vegne av gruppa»), `own_card` arrangørens eget kort uten noen
  * som kan godkjenne det.
  */
-export type ApprovalHelp = 'peer' | 'on_behalf' | 'own_card';
+export type ApprovalHelp = 'peer' | 'on_behalf' | 'on_behalf_and_own' | 'own_card';
 
 /**
  * Hvorfor avslutningen ikke gikk gjennom.
@@ -80,6 +80,9 @@ export function describeEndRoundFailure(
       // K7-18: «En medspiller må godkjenne» er en blindvei når ingen kan.
       if (approvalHelp === 'on_behalf') {
         return `${cards} mangler godkjenning, og ingen medspiller kan godkjenne ${plural ? 'dem' : 'det'}. Trykk «${END_GAME_TEXT.approveOnBehalf}» i lista, så kan du avslutte.`;
+      }
+      if (approvalHelp === 'on_behalf_and_own') {
+        return `${cards} mangler godkjenning. ${END_GAME_TEXT.unapprovedNoteOnBehalfAndOwn}`;
       }
       if (approvalHelp === 'own_card') return END_GAME_TEXT.ownCardNoPeer;
       return `${cards} mangler godkjenning. En medspiller må godkjenne før du avslutter.`;
@@ -233,6 +236,9 @@ export const END_GAME_TEXT = {
   // Tegningen har bare setningen over.
   unapprovedNoteOnBehalf:
     'Ingen medspiller kan godkjenne kortet. Trykk «Godkjenn på vegne av gruppa», så kan du avslutte.',
+  /** #3174: ingen medspiller kan godkjenne noen av kortene, og ett av dem er arrangørens eget. */
+  unapprovedNoteOnBehalfAndOwn:
+    'Ingen medspiller kan godkjenne kortene. Godkjenn de andre på vegne av gruppa, og åpne ditt eget for redigering.',
   /**
    * Egen rad i ventelista (#1891). Ingen kan godkjenne sitt eget kort — vakta i
    * basen nekter det uansett hvem du er — så her står en forklaring i stedet
@@ -299,6 +305,13 @@ export const END_GAME_TEXT = {
   reopenNotAdmin: 'Bare en administrator kan åpne runden igjen.',
   confirmCta: 'Ja, avslutt runden',
 } as const;
+
+/** The line under the waiting list: who can approve the cards (`approvalHelpFor`). */
+export function unapprovedNoteFor(help: ApprovalHelp): string {
+  if (help === 'on_behalf') return END_GAME_TEXT.unapprovedNoteOnBehalf;
+  if (help === 'on_behalf_and_own') return END_GAME_TEXT.unapprovedNoteOnBehalfAndOwn;
+  return END_GAME_TEXT.unapprovedNote;
+}
 
 /**
  * Hinten på arrangørens EGEN rad blant dem som mangler kort.
