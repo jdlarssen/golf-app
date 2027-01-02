@@ -181,7 +181,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   const scoresId = bundle ? scoresGameId(bundle.game) : gameId;
   const { scores: localScores, reload } = useLocalScores(scoresId);
   // #2752: den andre halvdelen av en delt cup-dag ligger klar før runden starter.
-  const siblingHoles = useSegmentSibling(bundle, userId).known;
+  const { known: siblingHoles, cards: siblingCards } = useSegmentSibling(bundle, userId);
   // #3042 K16-4: en admin som ikke spiller, ser kortene etter runden. Svaret
   // hentes bare når det avgjør porten.
   const viewerIsAdmin = useIsAdmin(userId, bundle != null && roundCardAwaitsAdmin(bundle, userId));
@@ -610,7 +610,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
       teeOffAt={game.scheduledTeeOffAt}
       calendarEvent={calendarEvent(bundle, me?.player)}
       runningTotal={runningTotal}
-      flightCta={flightCtaLabel(flightDeliveryFor(bundle, localScores, userId).length)}
+      flightCta={flightCtaLabel(flightDeliveryFor(bundle, localScores, userId, siblingCards).length)}
       onChanged={refresh}
       onNavigate={navigation.navigate}
       // `push`, ikke `navigate`: samme skjermnavn ville byttet ut denne, og

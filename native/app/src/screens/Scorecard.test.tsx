@@ -1072,6 +1072,27 @@ describe('Scorecard', () => {
       }
     });
 
+    // #3174: knappen leverer gjestens kort i begge spillene.
+    it('delt cup-dag, et slag på gjestens kort på hull 3: knappen for kortet er fortsatt sperret', async () => {
+      drainFinishes();
+      const at = '2026-09-01T12:32:00.000Z';
+      mockState.bundle = {
+        ...mockRevealBundle,
+        game: { ...mockRevealBundle.game, id: 'half', scoreVisibility: 'live', holeRange: { from: 10, to: 18 }, tournamentId: 'cup-1' },
+        players: mockRevealBundle.players.map((p) => (p.userId === 'me' ? { ...p, submittedAt: at } : { ...p, isGuest: true })),
+        segmentSibling: { gameId: 'front9-game', gameMode: 'best_ball', holeSegment: 'front9', mySubmittedAt: at, myTeamNumber: null },
+      } as never;
+      mockState.scores = [...card('half', 'me'), ...card('half', 'other')].filter((score) => score.holeNumber >= 10);
+      mockState.frontOther = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+      mockState.queue = Promise.resolve([refused('front9-game:other:3')]);
+      await render(scorecardElement('half', jest.fn()));
+      await afterFocusChain();
+      await waitFor(() => expect(screen.getByTestId('deliver-for-flight')).toBeDisabled());
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+      expect(screen.getByTestId('deliver-for-flight')).toBeDisabled();
+      mockState.frontOther = undefined;
+    });
+
     it('i et lagformat låser leveringen hele laget: knappen er fortsatt sperret', async () => {
       drainFinishes();
       mockState.bundle = mockBundle;
