@@ -1352,6 +1352,20 @@ describe('EndGame', () => {
         expect(screen.queryByTestId('end-game-notice')).toBeNull();
       });
     });
+
+    it('sier fra når hentingen feiler, og slutter når den virker igjen', async () => {
+      setWaiting(['mate-0']);
+      await renderScreen();
+      expect(screen.queryByTestId('end-game-stale')).toBeNull();
+
+      (refreshGameBundle as jest.Mock).mockRejectedValueOnce(new Error('uten nett'));
+      await act(async () => screen.getByTestId('end-game-screen').props.refreshControl.props.onRefresh());
+      expect(screen.getByTestId('end-game-stale')).toHaveTextContent(
+        'Viser lagret informasjon — fikk ikke kontakt med serveren.',
+      );
+      await wait(20_000);
+      expect(screen.queryByTestId('end-game-stale')).toBeNull();
+    });
   });
 
   it('en ny henting visker ikke ut at purringen feilet', async () => {
