@@ -62,10 +62,11 @@ import { approveRows, approveScreenState, cardScoresByHole, type ApproveRow } fr
 import { backTo } from '../lib/backTo';
 import { ERROR_BOUNDARY_TEXT } from '../lib/errorBoundaryCopy';
 import { SEED_FAILED_TEXT } from '../lib/seedCopy';
-import { displayName, formatClock, shortDisplayName } from '../lib/display';
+import { displayName, formatClock, inNameOrder, shortDisplayName } from '../lib/display';
 import { findInRoster, toRoster, toStampPlayers, type RosterEntry } from '../lib/roster';
 import { gameHoles } from '../lib/segmentRound';
 import { useGameBundle, useLocalScores, useTeamScores } from '../lib/useGameData';
+import { useRepeatWhileFocused } from '../lib/useRepeatWhileFocused';
 import { useScoreCatchUp } from '../lib/useScoreCatchUp';
 import { useTeamTeeShots } from '../lib/useTeamTeeShots';
 import { teeShotMinimum } from '../lib/teeShotTeams';
@@ -79,6 +80,9 @@ import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { LineText, RowEnd, useWrappingRow } from '../components/LineText';
 import { SearchScrollView } from '../components/KeyboardInset';
 import { NoticeText } from '../components/NoticeText';
+
+/** Hvor ofte siden ser etter nye kort mens den står åpen, som på «Avslutt runden» (#3199). */
+const NEW_CARDS_REFRESH_MS = 20_000;
 
 type Busy = { userId: string; action: 'approve' | 'reject' };
 
@@ -119,6 +123,9 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
     delivery: bundle ? (latestDelivery(bundle.players) ?? 'none') : null,
   });
   const strokesUnknown = !answered || scoresState !== 'fetched';
+
+  const awaitsCards = bundle?.game.status === 'active' && bundle.game.requirePeerApproval;
+  useRepeatWhileFocused(() => (busy || !awaitsCards ? undefined : refresh()), NEW_CARDS_REFRESH_MS);
 
   // Spillnavnet står i toppen når bundelen er lest (navigatoren har «Godkjenn»
   // uten ord til da).
@@ -180,7 +187,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
     );
   }
 
-  const roster = toRoster(bundle.players);
+  const roster = toRoster(inNameOrder(bundle.players));
   const gameMode = bundle.game.gameMode as GameMode;
   const cardMode = cardModeFor(bundle.game);
   const state = approveScreenState({ roster, game: bundle.game, userId });
@@ -192,6 +199,11 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
     (state.kind !== 'pending' || !state.pending.some((e) => e.user_id === rejectUserId))
   ) {
     setRejectUserId(null);
+  }
+  // #3199: kortet på skjermen er valgt, også når siden valgte det. Da blir det stående når
+  // et nytt kort kommer inn foran det. Er det ikke til vurdering lenger, åpnes det første.
+  if (state.kind === 'pending' && !state.pending.some((e) => e.user_id === selectedUserId)) {
+    setSelectedUserId(state.pending[0]!.user_id);
   }
   const stampFor = (ownerUserId: string) =>
     resolveScorecardStamp({

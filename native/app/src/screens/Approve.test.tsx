@@ -355,6 +355,76 @@ describe('Approve', () => {
     });
   });
 
+  // #3199: siden henter på nytt hvert 20. sekund. Kortet du leser, blir stående, og radene
+  // under bytter ikke plass.
+  describe('nye kort mens siden står åpen', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+    const wait = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+
+    const card = (userId: string, name: string, teamNumber: number) =>
+      player({ userId, name, teamNumber, submittedAt: '2026-09-17T12:30:00.000Z', submittedByUserId: userId });
+    const setCards = (...cards: BundlePlayer[]) => {
+      const base = mockState.bundle as GameBundle;
+      mockState.bundle = { ...base, players: [...cards, player({ userId: 'rival-a', teamNumber: 2 })] };
+    };
+    const openCard = () => screen.getByTestId(/^approve-card-/).props.testID;
+    const rows = () => screen.queryAllByTestId(/^approve-row-/).map((row) => row.props.testID);
+
+    const siri = card('siri', 'Siri', 3);
+    const anna = card('anna', 'Anna', 4);
+    const per = card('per', 'Per', 5);
+
+    beforeEach(async () => {
+      rigPending();
+      setCards(siri);
+      await renderApprove();
+      await wait(0);
+    });
+
+    it('et nytt kort foran i lista bytter ikke ut det du leser', async () => {
+      expect(openCard()).toBe('approve-card-siri');
+      setCards(anna, siri);
+      await wait(19_000);
+      expect(rows()).toEqual([]);
+      await wait(1_000);
+      expect(openCard()).toBe('approve-card-siri');
+      expect(rows()).toEqual(['approve-row-anna']);
+
+      setCards(per, siri, anna);
+      await wait(20_000);
+      expect(openCard()).toBe('approve-card-siri');
+      expect(rows()).toEqual(['approve-row-anna', 'approve-row-per']);
+    });
+
+    it('godkjenner du kortet, åpnes det første som venter', async () => {
+      setCards(per, siri, anna);
+      await wait(20_000);
+      await fireEvent.press(screen.getByTestId('approve-siri'));
+      expect(openCard()).toBe('approve-card-siri');
+      setCards(per, { ...siri, approvedAt: '2026-09-17T12:40:00.000Z', approvedByUserId: 'rival-a' }, anna);
+      await wait(20_000);
+      expect(openCard()).toBe('approve-card-anna');
+      // Anna er valgt nå, og blir stående når et kort kommer foran.
+      setCards(card('adam', 'Adam', 6), per, anna);
+      await wait(20_000);
+      expect(openCard()).toBe('approve-card-anna');
+    });
+
+    it('henter ikke mens kortet godkjennes, og ikke etter at siden er forlatt', async () => {
+      const { refreshGameBundle } = jest.requireMock('../data/gameBundle') as { refreshGameBundle: jest.Mock };
+      const { approveScorecard } = jest.requireMock('../data/playerActions') as { approveScorecard: jest.Mock };
+      approveScorecard.mockReturnValueOnce(new Promise(() => undefined));
+      await fireEvent.press(screen.getByTestId('approve-siri'));
+      const before = refreshGameBundle.mock.calls.length;
+      await wait(60_000);
+      expect(refreshGameBundle).toHaveBeenCalledTimes(before);
+      await screen.unmount();
+      await wait(60_000);
+      expect(refreshGameBundle).toHaveBeenCalledTimes(before);
+    });
+  });
+
   // #2751: kortet til den som ikke er kaptein, er egne hull 1–6 og lagets 7–18.
   it('Patsome: ett kort per spiller, og bruttoen teller begge eierne', async () => {
     const submitted = '2026-09-17T12:00:00.000Z';
