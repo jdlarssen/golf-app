@@ -47,6 +47,28 @@ describe('linesForSameName', () => {
     });
   });
 
+  it('en runde uten tildelte slag: det fulle banehandicapet, ikke «spillehandicap 0»', () => {
+    const skins = { gameMode: 'skins' } as const;
+    const players = [
+      guest('a', { courseHandicap: 9, fullCourseHandicap: 18 }),
+      guest('b', { courseHandicap: 12, fullCourseHandicap: 24 }),
+    ];
+    expect(lines(players, skins)).toEqual({ a: 'Banehandicap 18', b: 'Banehandicap 24' });
+    expect(lines([guest('a'), guest('b', { courseHandicap: 24 })], skins)).toEqual({ a: 'Banehandicap 18', b: 'Banehandicap 24' });
+  });
+
+  it('deler laget ball på noen av hullene, sier slagene ikke hvem som er hvem, og de står ikke', () => {
+    const players = [guest('a', { teamNumber: 1 }), guest('b', { teamNumber: 1 })];
+    const strokes = { a: 5, b: 4 };
+    const gross = (game: Partial<BundleGame>) => Object.values(lines(players, game, strokes)).filter((line) => /brutto/.test(line));
+    const teamBall = { kind: 'solo_strokeplay', team_ball: [{ from: 13, to: 18, format: 'greensome_matchplay' }] } as never;
+    expect(gross({ gameMode: 'texas_scramble' })).toEqual([]);
+    expect(gross({ gameMode: 'foursomes_matchplay' })).toEqual([]);
+    expect(gross({ gameMode: 'patsome' })).toEqual([]);
+    expect(gross({ gameMode: 'solo_strokeplay', modeConfig: teamBall })).toEqual([]);
+    expect(gross({ gameMode: 'best_ball' })).toHaveLength(2);
+  });
+
   it('uten slag på telefonen står det ikke «0 slag»', () => {
     expect(lines([guest('a'), guest('b')])).toEqual({ a: 'Banehandicap 18', b: 'Banehandicap 18' });
   });
