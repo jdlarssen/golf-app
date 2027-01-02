@@ -144,6 +144,7 @@ describe('boardRowSrParts — the order of a row read aloud', () => {
 describe('totalLabel — the board’s number (#2625)', () => {
   it.each([
     ['points', 15, '15'],
+    ['points', -3, '−3'],
     ['net', 74, '74'],
     ['toPar', -2, '−2'],
     ['toPar', null, '—'],

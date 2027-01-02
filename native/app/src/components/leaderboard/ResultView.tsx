@@ -9,7 +9,7 @@ import { miniCupT } from '../../lib/miniCupCopy';
 import { MiniCupFinished, MiniCupLive } from './MiniCupBoard';
 import { MixedRoundBoard } from './MixedRoundBoard';
 import { showHolesColumn, teamHolesPlayed } from '../../../../../lib/leaderboard/holesColumn';
-import { headlineUnit, pointsHeadline, teamHeadline } from '../../../../../lib/leaderboard/vsPar';
+import { formatSignedPoints, headlineUnit, pointsHeadline, teamHeadline } from '../../../../../lib/leaderboard/vsPar';
 import type { ModeResult } from '../../../../../lib/scoring/modes/types';
 import type { Settlement } from '../../../../../lib/scoring/settlement';
 import { BOARD_TEXT } from '../../lib/boardCopy';
@@ -390,7 +390,7 @@ export function ResultView({
               key: player.userId,
               cardTarget: cardFor([player.userId], shortName(player.userId)),
               highlight: player.rank === 1,
-              cells: [player.rank, nameOf(player.userId), player.total, player.aces],
+              cells: [player.rank, nameOf(player.userId), formatSignedPoints(player.total), player.aces],
             }))}
           />
           {settlement ? <SettlementCard settlement={settlement} nameOf={nameOf} /> : null}

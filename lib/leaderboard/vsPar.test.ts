@@ -147,7 +147,7 @@ describe('pointsHeadline (#2738)', () => {
   it.each([
     [{ totalPoints: 25 }, { unit: 'total', value: 25, text: '25', labelKey: 'poengLabel' }],
     [{ totalPoints: 0 }, { unit: 'total', value: 0, text: '0', labelKey: 'poengLabel' }],
-    [{ totalPoints: -4 }, { unit: 'total', value: -4, text: '-4', labelKey: 'poengLabel' }],
+    [{ totalPoints: -4 }, { unit: 'total', value: -4, text: '−4', labelKey: 'poengLabel' }],
   ] as const)('%o → %o', (line, expected) => {
     expect(pointsHeadline(line)).toEqual(expected);
   });

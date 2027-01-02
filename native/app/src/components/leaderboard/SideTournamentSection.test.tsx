@@ -108,6 +108,11 @@ describe('SideTournamentSection', () => {
     expect(screen.getByTestId('side-award-1-ld_1')).toBeTruthy();
     expect(screen.getByTestId('side-award-1-ld_2')).toBeTruthy();
 
+    // Minuspoeng har langt minus (#3209), i summen og på raden.
+    expect(screen.getByTestId('side-team-2-points')).toHaveTextContent('−2p');
+    await fireEvent.press(screen.getByTestId('side-team-2-toggle'));
+    expect(screen.getByTestId('side-team-2-group-penalty')).toHaveTextContent(/−2p/);
+
     // 4: uten vinnerradene er tavla borte, ikke bare LD-linjene.
     await rerender(<SideTournamentSection {...props} sideWinnersUnavailable />);
 

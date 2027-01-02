@@ -29,6 +29,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import { formatHolesList } from '../../../../../lib/leaderboard/formatHolesList';
+import { formatSignedPoints } from '../../../../../lib/leaderboard/vsPar';
 import type {
   SideCategory,
   SideCategoryAward,
@@ -403,7 +404,7 @@ function TeamRow({
             style={[styles.points, ui.num, { color: colors.text }]}
             testID={`side-team-${standing.teamId}-points`}
           >
-            {standing.totalPoints}p
+            {formatSignedPoints(standing.totalPoints)}p
           </Text>
           {/* Appens tegnede pil, ikke et tegn (#2716). */}
           <ChevronIcon color={colors.muted} size={14} strokeWidth={2} up={expanded} />
@@ -488,7 +489,7 @@ function TeamAwards({
                 {row.label}{' '}
                 <Text
                   style={[ui.num, row.points < 0 ? { color: colors.danger } : null]}
-                >{`${row.points}p`}</Text>
+                >{`${formatSignedPoints(row.points)}p`}</Text>
                 {row.tail}
               </Text>
             ))}

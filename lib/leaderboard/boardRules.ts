@@ -9,7 +9,7 @@
 
 import { firstName, sharesFirstName } from '@/lib/firstName';
 import type { LiveBoardRow, LiveBoardUnit } from '@/lib/leaderboard/liveBoard';
-import { formatVsPar } from '@/lib/leaderboard/vsPar';
+import { formatSignedPoints, formatVsPar } from '@/lib/leaderboard/vsPar';
 import type { ScoreTone } from '@/lib/scoring/scoreTone';
 
 /** What tells two rows apart: a player's userId, a team's number. */
@@ -67,10 +67,10 @@ export function placeKind(row: BoardPlaceRow, showRank: boolean): 'none' | 'tied
   return !showRank ? 'none' : row.tied ? 'tied' : 'plain';
 }
 
-/** The board's number: points, net strokes, or net to par («−2», «E»). */
+/** The board's number: points («−3» below zero, with a real minus), net strokes, or net to par («−2», «E»). */
 export function totalLabel(unit: LiveBoardUnit, total: number | null): string {
   if (total === null) return '—';
-  return unit === 'toPar' ? formatVsPar(total) : String(total);
+  return unit === 'toPar' ? formatVsPar(total) : formatSignedPoints(total);
 }
 
 export function toneKey(tone: ScoreTone): 'under' | 'par' | 'over1' | 'over2' {

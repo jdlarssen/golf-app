@@ -10,6 +10,7 @@ import {
   type SideCategoryId,
 } from '@/lib/scoring/sideTournamentConfig';
 import { formatHolesList } from '@/lib/leaderboard/formatHolesList';
+import { formatSignedPoints } from '@/lib/leaderboard/vsPar';
 import { ScoringRulesPanel } from './SideTournamentRulesPanel';
 
 export type SideTournamentTeam = {
@@ -282,7 +283,7 @@ export function SideTournamentView({
                 )}
               </div>
               <span className="font-serif text-base text-text tabular-nums">
-                {standing.totalPoints}p
+                {formatSignedPoints(standing.totalPoints)}p
               </span>
               <span
                 aria-hidden
@@ -847,7 +848,7 @@ function TeamAwards({
         main={
           <>
             {t('awards.snowman', { detail })}{' '}
-            <span className="tabular-nums text-danger">{pts}p</span>
+            <span className="tabular-nums text-danger">{formatSignedPoints(pts)}p</span>
           </>
         }
       />
@@ -868,7 +869,7 @@ function TeamAwards({
       push('penalty', 'worst_single_hole_brutto', pts, 'worst_single_hole_brutto', (
         <>
           {t('awards.worstSingleHole', { detail })}{' '}
-          <span className="tabular-nums text-danger">{pts}p</span>
+          <span className="tabular-nums text-danger">{formatSignedPoints(pts)}p</span>
         </>
       ));
     }
@@ -882,7 +883,7 @@ function TeamAwards({
       push('penalty', 'most_double_bogeys_individual', pts, 'most_double_bogeys_individual', (
         <>
           {t('awards.mostDoubleBogeys', { name })}{' '}
-          <span className="tabular-nums text-danger">{pts}p</span>
+          <span className="tabular-nums text-danger">{formatSignedPoints(pts)}p</span>
         </>
       ));
     }
@@ -965,7 +966,7 @@ function AchievementRow({
 }
 
 function Pts({ n }: { n: number }) {
-  return <span className="tabular-nums">{n}p</span>;
+  return <span className="tabular-nums">{formatSignedPoints(n)}p</span>;
 }
 
 function findTeamForUser(
