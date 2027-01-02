@@ -77,7 +77,7 @@ import { teamNameOf } from '../lib/teamDisplay';
 import { cardModeFor } from '../lib/teamPlay';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, PILL, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
+import { CTA_TEXT_CAP, FONTS, PILL, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { LineText, RowEnd, useWrappingRow } from '../components/LineText';
 import { SearchScrollView } from '../components/KeyboardInset';
@@ -399,7 +399,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
                 accessibilityRole="button"
                 testID="scores-retry"
               >
-                <Text style={ui.buttonSecondaryText}>{ERROR_BOUNDARY_TEXT.retry}</Text>
+                <Text maxFontSizeMultiplier={CTA_TEXT_CAP} style={ui.buttonSecondaryText}>{ERROR_BOUNDARY_TEXT.retry}</Text>
               </Tap>
             ) : (
               <Tap
@@ -414,7 +414,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
                 accessibilityState={{ disabled: locked || strokesUnknown }}
                 testID={`approve-${open.user_id}`}
               >
-                <Text style={ui.buttonText}>
+                <Text maxFontSizeMultiplier={CTA_TEXT_CAP} style={ui.buttonText}>
                   {busy?.userId === open.user_id && busy.action === 'approve'
                     ? APPROVE_TEXT.working
                     : strokesUnknown
@@ -431,7 +431,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
               accessibilityState={{ disabled: locked }}
               testID={`reject-${open.user_id}`}
             >
-              <Text style={ui.buttonSecondaryText}>{APPROVE_TEXT.sendBack}</Text>
+              <Text maxFontSizeMultiplier={CTA_TEXT_CAP} style={ui.buttonSecondaryText}>{APPROVE_TEXT.sendBack}</Text>
             </Tap>
           </View>
 
