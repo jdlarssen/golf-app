@@ -139,6 +139,7 @@ function renderWizard({
   teeOffNow,
   initialIntent,
   earlierGuests,
+  draftId,
 }: {
   earlierGuests?: EarlierGuest[];
   initialIntent?: Parameters<typeof GameWizard>[0]['initialIntent'];
@@ -155,6 +156,7 @@ function renderWizard({
   clubMemberIdsByClub?: Record<string, string[]>;
   isAdmin?: boolean;
   stepOneLead?: Parameters<typeof GameWizard>[0]['stepOneLead'];
+  draftId?: string;
 } = {}) {
   return render(
     <GameWizard
@@ -177,6 +179,7 @@ function renderWizard({
       stepOneLead={stepOneLead}
       teeOffNow={teeOffNow}
       initialIntent={initialIntent}
+      draftId={draftId}
     />,
   );
 }
@@ -1505,6 +1508,62 @@ describe('GameWizard — #1380 utkast overlever reload', () => {
     await waitFor(() =>
       expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull(),
     );
+  });
+});
+
+describe('GameWizard: a round started from «Revansje» or «Bruk samme oppsett»', () => {
+  const ID = '33333333-3333-4333-8333-333333333333';
+  const OLD = wizardDraftStorageKey(USER_ID, '/');
+  const OWN = wizardDraftStorageKey(USER_ID, '/', ID);
+  const ROUND = {
+    name: 'Revansjen', game_mode: 'stableford', team_size: 1, course_id: 'course-1', tee_box_id: 'tee-1', scheduled_tee_off_at: FUTURE_TEE_OFF,
+    players: [{ user_id: 'u0', team_number: null, flight_number: null }],
+  } as NonNullable<Parameters<typeof GameWizard>[0]['initialValues']>;
+  /** Half-finished from before: the same kind and format, so the same context, with another name and no tee. */
+  const seedOld = () => {
+    saveWizardDraft(
+      OLD,
+      { intent: 'kompis', expectedPlayerCount: 4, nameTouched: true, values: { ...ROUND, name: 'Gammelt utkast', tee_box_id: '' } as WizardDraft['values'] },
+      wizardDraftContext({ initialIntent: 'kompis', initialValues: ROUND }), Date.now() - 1000,
+      { href: '/opprett-spill?step=3', summary: { step: 3, formatLabel: 'Stableford', courseName: null, selectedCount: 1, expectedCount: 4, title: 'Gammelt utkast', sourceScreen: false } },
+    );
+    return window.localStorage.getItem(OLD);
+  };
+  const open = () =>
+    renderWizard({ currentUserId: USER_ID, players: EIGHT_PLAYERS.slice(0, 2), initialIntent: 'kompis', initialValues: ROUND, draftId: ID });
+  const field = (name: string) => document.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.value;
+  const toTheEnd = () => { for (let i = 0; i < 4; i++) clickNext(); expectStep(5); };
+  const titles = () => listWizardDrafts(USER_ID).map((d) => d.resume.summary.title);
+
+  it('starts from the round, and the draft from before lies as it was', async () => {
+    const before = seedOld();
+    open();
+    toTheEnd();
+    expect([field('name'), field('tee_box_id')]).toEqual(['Revansjen', 'tee-1']);
+    fireEvent(window, new Event('pagehide'));
+    expect(window.localStorage.getItem(OLD)).toBe(before);
+    expect(window.localStorage.getItem(OWN)).not.toBeNull();
+    expect(titles()).toEqual(['Revansjen', 'Gammelt utkast']);
+  });
+
+  it('opened and left again: no draft', async () => {
+    const { unmount } = open();
+    await new Promise((r) => setTimeout(r, 600));
+    fireEvent(window, new Event('pagehide'));
+    unmount();
+    expect(listWizardDrafts(USER_ID)).toEqual([]);
+    expect(window.localStorage.getItem(OWN)).toBeNull();
+  });
+
+  it('saved: only its own draft is gone, and the one from before is on Home', async () => {
+    const before = seedOld();
+    open();
+    toTheEnd();
+    fireEvent(window, new Event('pagehide'));
+    fireEvent.click(screen.getByRole('button', { name: /lagre som utkast/i }));
+    await waitFor(() => expect(window.localStorage.getItem(OWN)).toBeNull());
+    expect(window.localStorage.getItem(OLD)).toBe(before);
+    expect(titles()).toEqual(['Gammelt utkast']);
   });
 });
 

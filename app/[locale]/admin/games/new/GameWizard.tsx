@@ -189,6 +189,8 @@ type Props = {
    * arrangøren kan legge til seg selv (du er ikke din egen venn/klubbmedlem).
    */
   currentUserId?: string;
+  /** The round has a draft of its own (`DRAFT_ID_PARAM`): started from «Revansje» or «Som sist». */
+  draftId?: string;
   /**
    * #477: styrer om «Solo / Test»-arrangementet vises i IntentSelector. Kun
    * admin. Admin-flyten (`/admin/games/new`) sender true; den åpne `/opprett-
@@ -381,7 +383,7 @@ export function GameWizard(props: Props) {
   // #2459: utkastet er per bruker. Uten bruker-id (ingen innlogget bruker
   // kjent) leses og skrives ingenting.
   const storageKey = props.currentUserId
-    ? wizardDraftStorageKey(props.currentUserId, pathname)
+    ? wizardDraftStorageKey(props.currentUserId, pathname, props.draftId)
     : null;
   const draftContext = wizardDraftContext({
     initialIntent: props.initialIntent,
