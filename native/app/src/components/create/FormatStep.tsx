@@ -269,7 +269,7 @@ export function FormatStep({
             accessibilityRole="radio"
             accessibilityState={{ selected: active, checked: active }}
             onPress={() => choose(entry.slug)}
-            style={[styles.chooseButton, stacked ? null : styles.beside, { backgroundColor: colors.primary }]}
+            style={[styles.chooseButton, stacked ? styles.chooseAir : styles.beside, { backgroundColor: colors.primary }]}
           >
             <Text maxFontSizeMultiplier={CTA_TEXT_CAP} style={[styles.chooseText, { color: colors.onPrimary }]}>
               {active ? FORMAT_GRID_TEXT.chosen : FORMAT_CARD_TEXT[entry.slug].choose}
@@ -660,11 +660,13 @@ function Answers<T extends string>({
             >
               {/* Samme størrelse valgt og ikke valgt: bare farge og vekt skifter. */}
               <Text
+                maxFontSizeMultiplier={CTA_TEXT_CAP}
                 numberOfLines={stacked ? undefined : 1}
                 adjustsFontSizeToFit={!stacked}
                 minimumFontScale={stacked ? undefined : 0.85}
                 style={[
                   styles.answerText,
+                  stacked && styles.answerWraps,
                   { color: colors.text, fontFamily: active ? FONTS.sansSemiBold : FONTS.sansMedium },
                 ]}
               >
@@ -707,6 +709,7 @@ const styles = StyleSheet.create({
   pitch: { ...interLine(14, 20, { multiline: true }), fontFamily: FONTS.sans },
   bigButtons: { flexDirection: 'row', gap: 8 },
   chooseButton: { minHeight: TAP, paddingVertical: 8, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
+  chooseAir: { paddingHorizontal: 16 },
   chooseText: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   pill: { borderWidth: 1, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
   pillCard: { minHeight: TAP, paddingVertical: 8, paddingHorizontal: 16 },
@@ -733,7 +736,8 @@ const styles = StyleSheet.create({
   answers: { flexDirection: 'row', gap: 8 },
   // Pillene som `SegmentedControl`: 44 høye, 1 pt ramme valgt og ikke valgt.
   answer: { minHeight: TAP, paddingVertical: 8, borderRadius: PILL, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  answerText: { ...interLine(15, 18), textAlign: 'center' },
+  answerText: { ...interLine(15, 18) },
+  answerWraps: { textAlign: 'center' },
   playersLegend: { marginBottom: 6 },
   playersPill: { flex: 1, minHeight: 48, borderRadius: PILL, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   playersText: { ...interLine(16, 20), fontFamily: FONTS.sansMedium, fontVariant: ['tabular-nums'], textAlign: 'center' },

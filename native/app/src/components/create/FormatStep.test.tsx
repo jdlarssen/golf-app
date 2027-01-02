@@ -6,6 +6,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 import { LEVELS } from '../../../../../lib/formats/recommendFormat';
+import { CTA_TEXT_CAP } from '../../theme';
 import { FormatStep } from './FormatStep';
 
 jest.mock('../../supabase', () => require('../../test/supabaseMock'));
@@ -69,5 +70,7 @@ describe.each([
     expect(StyleSheet.flatten(answer.props.style).flex).toBe(stacked ? undefined : 1);
     const text = within(answer).getByText(/./).props;
     expect([text.numberOfLines, text.adjustsFontSizeToFit]).toEqual(stacked ? [undefined, false] : [1, true]);
+    // «Konkurranse» får plass på én linje på den smaleste telefonen.
+    expect(text.maxFontSizeMultiplier).toBe(CTA_TEXT_CAP);
   });
 });
