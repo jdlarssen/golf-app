@@ -770,7 +770,7 @@ describe('Cup — en bygget runde mens den spilles', () => {
 });
 
 describe('Cup — runden til hver gruppe når cupen er ferdig', () => {
-  const match = (gameId: string, canOpen: boolean) => cupMatch({ gameId, status: 'finished', mine: false, canOpen, boardOpen: !canOpen });
+  const match = (gameId: string, canOpen: boolean) => cupMatch({ gameId, status: 'played', mine: false, canOpen, boardOpen: !canOpen });
   const entry = (group: number) => ({
     group, type: 'Singel', holes: 'hull 1–18', firstHole: 1, lastHole: 18, side1: 'Selma', side2: 'Tuva', winPoints: 1, standing: null, points: null,
   });
