@@ -206,8 +206,11 @@ describe('buildRoundDoneModel — ligaflight (#2712, #2850)', () => {
     const flight = [homePlayer({ userId: ME }), homePlayer({ userId: 'mate' })];
     expect(model({ game: { leagueRoundId: 'round-1' }, players: flight })?.standing).toBeNull();
   });
-  it('alene utenfor en liga beholder plassen', () => {
-    expect(model({ players: alone })?.standing).not.toBeNull();
+  // #3209: eierens regel for stripa på tavla og Hjem (`stripShowsPlace`) gjelder båndet også.
+  it('ingen plass når du spiller alene, heller ikke når de andre er trukket', () => {
+    expect(model({ players: alone })?.standing).toBeNull();
+    const left = [...alone, homePlayer({ userId: 'mate', withdrawnAt: '2026-09-01T10:00:00.000Z' })];
+    expect(model({ players: left })?.standing).toBeNull();
   });
 });
 

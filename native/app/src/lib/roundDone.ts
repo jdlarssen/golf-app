@@ -16,6 +16,7 @@
 import { nextHoleOrder } from '../../../../lib/cup/matchStanding';
 import { isSingleFlightGame } from '../../../../lib/games/flightScope';
 import { enteredHoles, groupOrder } from '../../../../lib/games/nextHole';
+import { stripShowsPlace } from '../../../../lib/leaderboard/boardRules';
 import {
   flightRoundStatus,
   roundDoneHeadline,
@@ -145,8 +146,11 @@ export function buildRoundDoneModel(opts: {
     greetingName: shortDisplayName(me.player),
     headline,
     birdies: countRoundAchievements(holes).birdie,
-    // #2712, #2850: en ligaflight har ingen plass, så ingen «1. plass nå».
-    standing: live && !live.leagueFlight ? { rank: live.standing.rank, tied: live.standing.tied } : null,
+    // #2712, #2850, #3209: ingen plass i en ligaflight eller alene, som på tavla og Hjem.
+    standing:
+      live && stripShowsPlace(live, live.standing.fieldSize)
+        ? { rank: live.standing.rank, tied: live.standing.tied }
+        : null,
     best,
     worst,
     flight: flightRows(opts),
