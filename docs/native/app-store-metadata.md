@@ -289,7 +289,7 @@ Ryker dekningen ute på banen, går det fint: slagene blir liggende på telefone
 
 FORMATER DU KAN SPILLE
 - Slagspill, Stableford og Modifisert Stableford
-- Matchplay
+- Matchplay, over 18 hull eller ni
 - Best ball, Greensome og Patsome
 - Texas scramble, Florida scramble, Ambrose og Shamble
 - Wolf, Skins, Bingo Bango Bongo og Nassau
@@ -303,14 +303,16 @@ Slå på lengste drive og nærmest pinnen på hullene dere velger, så har dere 
 FOR ARRANGØREN
 Lag kompisrunden eller klubbturneringen i appen. Du kan sette en startkontingent med Vipps-nummer eller betalingslenke, se hvem som har betalt og minne resten på det. Betalingen går rett til deg, utenfor appen. Premiene dere spiller om, legger du inn på premiebordet.
 
+Spiller noen uten konto, legger du dem til som gjester. Gjestene fra før står klare neste gang.
+
 LIGA
 Er du med i en liga som arrangøren har satt opp på tornygolf.no, finner du den i appen. Der ser du sesongtabellen, den åpne runden og hvem som har spilt, og du starter runden rett derfra. Er ligaen åpen for påmelding, melder du deg på i appen. Slår du på varsler, får du beskjed når en runde åpner og når fristen nærmer seg. I en simulatorliga godkjenner du kortet til en annen i ligaen som markør.
 
 CUP
-Sett opp en lagkamp mot kompisene rett i appen. Du velger bane, format og spillere, fordeler lagene og får et forslag til matcher, eller lar kapteinene ta ut laget sitt i hemmelighet. Så spiller dere, og når cupen er ferdig, ser alle hvilket lag som vant.
+Sett opp en lagkamp mot kompisene rett i appen. Du velger bane, format og spillere, fordeler lagene og får et forslag til matcher, eller lar kapteinene ta ut laget sitt i hemmelighet. Du kan ta med gjester, og gi gruppa en lenke så de kan føre slag uten konto. Når cupen er ferdig, ser alle hvilket lag som vant.
 
 FØR OG UNDER RUNDEN
-Legg runden inn i kalenderen med ett trykk. Slå på varsler hvis du vil vite når du blir invitert, når et scorekort venter på deg og når resultatet er klart. Innboksen samler det som venter på deg. Har arrangøren slått på live-følging, kan du dele lenka, så kan de hjemme følge tavla mens dere spiller.
+Legg runden inn i kalenderen fra appen. Slå på varsler hvis du vil vite når du blir invitert, når et scorekort venter på deg og når resultatet er klart. Innboksen samler det som venter på deg. Har arrangøren slått på live-følging, kan du dele lenka, så kan de hjemme følge tavla mens dere spiller.
 
 NÅR RUNDEN ER FERDIG
 Du leverer kortet ditt, arrangøren avslutter runden, og resultatet er klart for alle som var med. Resultatkortet kan du dele med gjengen.
@@ -406,6 +408,8 @@ Kreves for en oppdatering, og 1.1.0 (3) er alt godkjent. Alt i lista er kommet i
 etter 1.1.0 (3), som ble bygget 2026-09-06 (taggen `native-ios/v1.1.0-3`). Punktene om cup
 med gjester og lenke, fem steg og bunnmeny, været, slagene til gruppa, påminnelsen, og
 rapportering kom etter bygg 1.2.0 (15), `1fc9a089d`. De krever første bygg etter 24.12.2026.
+Punktene om gjestene, ni hull, hull 10, åpning uten dekning, valgene i Wolf og Bingo Bango
+Bongo, posisjonen og stor skrift krever bygg 19.
 
 ```text
 Nytt i denne versjonen:
@@ -414,21 +418,29 @@ Nytt i denne versjonen:
 - Klubbturneringer: lag dem og meld deg på i appen.
 - Cup: sett opp en lagkamp mot kompisene, bygg runden hull for hull, ta med gjester og la en gruppe føre slag med en lenke, uten konto.
 - Nytt oppsett av runden i fem steg, og en meny nederst på skjermen.
-- Se været ved tee-off når du setter opp runden.
+- Se været ved tee-off når du setter opp runden. Under runden kan appen spørre om omtrentlig posisjon, så været stemmer.
 - Se hvor mange slag alle i gruppa får når runden er i gang, og åpne scorekortet til alle når den er ferdig.
 - Minn gjengen på runden kvelden før.
+- Gjester uten konto: legg dem til i runden med navn og handicap. Gjestene fra før står klare neste gang.
+- Matchplay over ni hull, første eller siste ni.
+- Start på hull 10 i de fleste formater. Skins og wolf starter på hull 1.
+- Er du logget inn, åpner appen seg også uten dekning.
+- Mangler et valg i Wolf eller Bingo Bango Bongo, sier appen fra.
 - Startkontingent med Vipps-nummer eller betalingslenke, og et premiebord. Arrangøren ser hvem som har betalt og kan minne resten på det.
 - Ligaen: følg sesongtabellen, meld deg på og start runden rett fra appen.
 - Et resultatkort du kan dele.
+- Bedre plass til navn, tall og knapper når du bruker stor skrift.
 - Rapporter eller blokker en spiller, og ta kontakt med oss fra appen.
 - Innboksen samler det som venter på deg.
 - Varsler når du blir invitert, når et scorekort venter på deg og når resultatet er klart. Varsler om scorekort, venner og påmeldinger kan du slå av.
 - Lås appen med Face ID.
 - Venner: legg til venner og se hvor mange runder dere har spilt sammen.
-- Legg runden inn i kalenderen med ett trykk, og del lenka så andre kan følge tavla live.
+- Legg runden inn i kalenderen fra appen, og del lenka så andre kan følge tavla live.
 - Kavalkaden: oppsummeringen av golfåret ditt, i romjula.
 - Du bestemmer selv om navnet ditt kan stå i tekstene språkmodellen skriver, og under «Personvern og konto» kan du laste ned dataene dine.
 ```
+
+2104 tegn, målt med `len()` på teksten i blokka (grensen er 4000).
 
 Lista nevner ikke Android: Apples regel 2.3.10 sier at metadata ikke skal nevne andre mobilplattformer. Punktet om varsler gjelder derfor bare «varsler». Android-varslene (#2758) står i Play-teksten og i personvernerklæringen.
 
@@ -442,6 +454,13 @@ Kildene (fil og dato på `1fc9a089d`, og commit for det som kom senere):
 - Været ved tee-off `b2f16fde5` (2026-12-20).
 - Slagene til hele gruppa `d91f07bd9` (2026-12-23), og kortet til alle etter runden `22c0eec4a` (2026-12-18).
 - «Minn gjengen på runden» `bc63f2a8d` (2026-12-22).
+- Gjestene: `GuestForm.tsx` (2026-12-19). Lista over gjestene fra før: `EarlierGuests.tsx` og `lib/games/earlierGuests.ts`.
+- Ni hull i matchplay: `lib/games/holeChoice.ts`. Hull 10: `groupOrder` i `lib/games/nextHole.ts` (2026-12-31).
+  Skins og wolf ber gruppa starte på hull 1: `lib/games/startHoleNote.ts` (`739059eb3`, 2026-12-31).
+- Appen åpner seg uten dekning når du er logget inn: `startSession.ts` (`69b03c42b`, 2026-12-26).
+- Valg som mangler i Wolf og Bingo Bango Bongo: `MissingChoicesNotice.tsx` (`3b7884065`, 2026-12-26).
+- Posisjonen: `CoursePositionAsk.tsx`. Stor skrift: `useStackedText.ts`.
+- Kalenderen åpner iPhonens eget ark, og spilleren lagrer der (`addToCalendar.ts`). Teksten sier derfor ikke «med ett trykk».
 - Rapportering og blokkering `f3c7a2992`, «Kontakt oss» `eebc01a1d` (2026-11-28).
 - Kontingent og premiebord: `FeeAndPrizes.tsx`, `PaymentCard.tsx`, `PaymentStatus.tsx`, `PrizeTable.tsx` (2026-11-10).
 - Ligaen: `League.tsx` (2026-10-28); påmelding til en åpen klubbliga fra ligasiden, Hjem og terminlista (`87fd721e1` og `910ab7c48`, 2026-11-12; `LeagueJoin.tsx` selv kom 2026-11-01).
