@@ -12,7 +12,7 @@
 // #2385: Hjem har ingen navigasjonslinje (designlerretet). Veiene til
 // profil-rommet er «Profil» i menyen nederst (#3101) og HCP-pillen her (Hjem v2,
 // eierens svar 30.09: «Trykk på HCP-pillen», og 18.12: «hcp kan være som i dag»). Uten handicap viser pillen bare
-// fornavnet, og er profilen ikke hentet, står lenka «Profil» der pillen skulle
+// fornavnet, og er profilen aldri hentet, står lenka «Profil» der pillen skulle
 // stått, så profilen aldri blir uten dør.
 //
 // #2759: konvolutten ved siden av pillen åpner innboksen (eierens svar 02.11: «Ja,
@@ -82,6 +82,7 @@ import {
   type CardBundle,
 } from '../data/homeHero';
 import { onStrokeReplaced } from '../data/strokeReplaced';
+import { keepHomeLast, loadHomeLast, type HomeProfile } from '../data/homeLast';
 import {
   loadHomeCards,
   refreshHomeCards,
@@ -103,7 +104,7 @@ import type { AppTerminEntry } from '../../../../lib/games/appTerminView';
 import { fetchInboxUnreadCount } from '../data/inbox';
 import { fetchMyLeagues } from '../data/league';
 import { claimSurveyOpening } from '../data/leagueSurvey';
-import { fetchOwnProfile, type OwnProfile } from '../data/profile';
+import { fetchOwnProfile } from '../data/profile';
 import { startSyncTriggers } from '../data/syncTriggers';
 import { KonvoluttIcon, PinFlagHero } from '../components/icons/Icons';
 import { ACTIVE_CARD_LABELS, formatTeeOff } from '../lib/display';
@@ -143,11 +144,13 @@ export function Home({ navigation, route }: ScreenProps<'Home'>) {
   const [list, setList] = useState<HomeList | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [profile, setProfile] = useState<OwnProfile | null>(null);
+  const [profile, setProfile] = useState<HomeProfile | null>(null);
   // «Ligaene dine» (#2638): tom = ingen seksjon, også når kallet feilet.
   const [leagues, setLeagues] = useState<AppLeagueSummary[]>([]);
   const [cups, setCups] = useState<AppCupSummary[]>([]);
-  const [knockouts, setKnockouts] = useState<MyKnockout[]>([]);
+  // `null` til serveren eller telefonen har svart.
+  const [knownKnockouts, setKnockouts] = useState<MyKnockout[] | null>(null);
+  const knockouts = knownKnockouts ?? [];
   // #2753 D4: klubbturneringene du kan melde deg på, fra terminlista.
   const [clubRounds, setClubRounds] = useState<AppTerminEntry[]>([]);
   // #2839: klubbligaene du kan melde deg på, i samme seksjon som klubbrundene.
@@ -207,8 +210,14 @@ export function Home({ navigation, route }: ScreenProps<'Home'>) {
   const refresh = useCallback(async () => {
     setRefreshing(true);
     setDeviceTick((n) => n + 1);
-    // Hilsenen og HCP-pillen. Best-effort: uten profil står bare datoen.
-    void fetchOwnProfile(userId).then(setProfile, () => undefined);
+    // Hilsenen og HCP-pillen. Feiler den, står det telefonen sist visste, og uten det
+    // bare datoen.
+    void fetchOwnProfile(userId)
+      .then((fresh) => {
+        setProfile(fresh);
+        return keepHomeLast('profile', userId, fresh);
+      })
+      .catch(() => undefined);
     // Tallet på konvolutten. Bare det siste svaret teller.
     if (envelope) {
       const unreadCall = ++latestUnread.current;
@@ -233,8 +242,14 @@ export function Home({ navigation, route }: ScreenProps<'Home'>) {
       (result) => setCups(result.ok ? result.cups : []),
       () => setCups([]),
     );
-    // #3199: sluttspillene. En feil gir en tom liste, og da står ingen rad.
-    void fetchMyKnockouts().then((result) => setKnockouts(result.knockouts));
+    // #3199: sluttspillene. Feiler den, står det telefonen sist visste.
+    void fetchMyKnockouts()
+      .then((result) => {
+        if (!result.ok) return;
+        setKnockouts(result.knockouts);
+        return keepHomeLast('knockouts', userId, result.knockouts);
+      })
+      .catch(() => undefined);
     // Klubbturneringene: best-effort, og en feil skjuler seksjonen. Hentes på
     // nytt ved hvert fokus, så en runde du meldte deg av, står her igjen.
     void fetchTerminliste().then(
@@ -287,6 +302,23 @@ export function Home({ navigation, route }: ScreenProps<'Home'>) {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadHomeLast('profile', userId)
+      .then((last) => {
+        if (!cancelled && last) setProfile((current) => current ?? last);
+      })
+      .catch(() => undefined);
+    void loadHomeLast('knockouts', userId)
+      .then((last) => {
+        if (!cancelled && last) setKnockouts((current) => current ?? last);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -710,7 +742,7 @@ function Top({
   unread,
   onInbox,
 }: {
-  profile: OwnProfile | null;
+  profile: HomeProfile | null;
   onProfile: () => void;
   unread: number;
   /** `null` når Innboks er en fane i bunnmenyen: da står ingen konvolutt (#3101). */
