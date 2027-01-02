@@ -408,7 +408,8 @@ Kreves for en oppdatering, og 1.1.0 (3) er alt godkjent. Alt i lista er kommet i
 etter 1.1.0 (3), som ble bygget 2026-09-06 (taggen `native-ios/v1.1.0-3`). Punktene om cup
 med gjester og lenke, fem steg og bunnmeny, været, slagene til gruppa, påminnelsen, og
 rapportering kom etter bygg 1.2.0 (15), `1fc9a089d`. De krever første bygg etter 24.12.2026.
-Punktene om gjestene, ni hull, hull 10, posisjonen og stor skrift krever bygg 19.
+Punktene om gjestene, ni hull, hull 10, åpning uten dekning, valgene i Wolf og Bingo Bango
+Bongo, posisjonen og stor skrift krever bygg 19.
 
 ```text
 Nytt i denne versjonen:
@@ -422,7 +423,9 @@ Nytt i denne versjonen:
 - Minn gjengen på runden kvelden før.
 - Gjester uten konto: legg dem til i runden med navn og handicap. Gjestene fra før står klare neste gang.
 - Matchplay over ni hull, første eller siste ni.
-- Start på hull 10. Etter hull 18 kommer hull 1.
+- Start på hull 10 i de fleste formater. Skins og wolf starter på hull 1.
+- Er du logget inn, åpner appen seg også uten dekning.
+- Mangler et valg i Wolf eller Bingo Bango Bongo, sier appen fra.
 - Startkontingent med Vipps-nummer eller betalingslenke, og et premiebord. Arrangøren ser hvem som har betalt og kan minne resten på det.
 - Ligaen: følg sesongtabellen, meld deg på og start runden rett fra appen.
 - Et resultatkort du kan dele.
@@ -436,6 +439,8 @@ Nytt i denne versjonen:
 - Kavalkaden: oppsummeringen av golfåret ditt, i romjula.
 - Du bestemmer selv om navnet ditt kan stå i tekstene språkmodellen skriver, og under «Personvern og konto» kan du laste ned dataene dine.
 ```
+
+2104 tegn, målt med `len()` på teksten i blokka (grensen er 4000).
 
 Lista nevner ikke Android: Apples regel 2.3.10 sier at metadata ikke skal nevne andre mobilplattformer. Punktet om varsler gjelder derfor bare «varsler». Android-varslene (#2758) står i Play-teksten og i personvernerklæringen.
 
@@ -451,6 +456,9 @@ Kildene (fil og dato på `1fc9a089d`, og commit for det som kom senere):
 - «Minn gjengen på runden» `bc63f2a8d` (2026-12-22).
 - Gjestene: `GuestForm.tsx` (2026-12-19). Lista over gjestene fra før: `EarlierGuests.tsx` og `lib/games/earlierGuests.ts`.
 - Ni hull i matchplay: `lib/games/holeChoice.ts`. Hull 10: `groupOrder` i `lib/games/nextHole.ts` (2026-12-31).
+  Skins og wolf ber gruppa starte på hull 1: `lib/games/startHoleNote.ts` (`739059eb3`, 2026-12-31).
+- Appen åpner seg uten dekning når du er logget inn: `startSession.ts` (`69b03c42b`, 2026-12-26).
+- Valg som mangler i Wolf og Bingo Bango Bongo: `MissingChoicesNotice.tsx` (`3b7884065`, 2026-12-26).
 - Posisjonen: `CoursePositionAsk.tsx`. Stor skrift: `useStackedText.ts`.
 - Kalenderen åpner iPhonens eget ark, og spilleren lagrer der (`addToCalendar.ts`). Teksten sier derfor ikke «med ett trykk».
 - Rapportering og blokkering `f3c7a2992`, «Kontakt oss» `eebc01a1d` (2026-11-28).
