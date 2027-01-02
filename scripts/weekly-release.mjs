@@ -13,7 +13,9 @@
  *   1. Read every note under `.changes/` (README.md excluded — it is the template).
  *   2. Validate all of them. One bad file fails the whole run: a partial release
  *      would silently drop somebody's entry.
- *   3. Pick the bump — at least one `feat` note → minor, otherwise patch.
+ *   3. Pick the bump — a note with `major` → that major version, at least one
+ *      `feat` note → minor, otherwise patch. A `major` that is not the next major
+ *      version fails the run, so a typo or a leftover note never lifts it.
  *   4. Render ONE week block at the top of `## Ukeslipp`: a `### X.Y.Z · <dato>`
  *      heading, the week's feat notes as Funksjon rows, then every fix/perf note
  *      in a single «N rettinger» drawer (#1702).
@@ -33,8 +35,10 @@ import path from 'node:path';
 
 export const NOTES_DIR = '.changes';
 const ISSUE_URL = 'https://github.com/jdlarssen/golf-app/issues';
-const ALLOWED_KEYS = ['type', 'issue', 'title', 'link', 'cta'];
+const ALLOWED_KEYS = ['type', 'issue', 'title', 'link', 'cta', 'major'];
 const TYPES = ['feat', 'fix', 'perf'];
+/** `major` is the whole version asked for, so it can be checked against the next one. */
+const MAJOR_VERSION = /^[1-9]\d*\.0\.0$/;
 const MAX_TITLE = 120;
 const MAX_CTA = 40;
 const MAX_BODY = 400;
@@ -51,7 +55,16 @@ const WEEK_HEADING = '## Ukeslipp';
  */
 export function parseNote(file, raw) {
   const errors = [];
-  const note = { file, type: undefined, issues: [], title: undefined, link: undefined, cta: undefined, body: '' };
+  const note = {
+    file,
+    type: undefined,
+    issues: [],
+    title: undefined,
+    link: undefined,
+    cta: undefined,
+    major: undefined,
+    body: '',
+  };
   const lines = String(raw).replace(/^﻿/, '').split('\n');
 
   if (lines[0]?.trim() !== '---') {
@@ -132,6 +145,13 @@ function checkFields(note) {
   if (!isFeat && note.type && (note.title || note.link || note.cta)) {
     errors.push(`${file}: «title», «link» og «cta» hører kun til feat-notater`);
   }
+  // Against undefined: an empty `major:` is a mistake, not a note without one.
+  if (note.major !== undefined) {
+    if (!isFeat && note.type) errors.push(`${file}: «major» hører kun til feat-notater`);
+    if (!MAJOR_VERSION.test(note.major)) {
+      errors.push(`${file}: «major» må være en hel hovedversjon (f.eks. «2.0.0») — fikk «${note.major}»`);
+    }
+  }
   if (note.title && note.title.length > MAX_TITLE) {
     errors.push(`${file}: «title» er ${note.title.length} tegn — grensa er ${MAX_TITLE}`);
   }
@@ -185,9 +205,10 @@ export function readNotes(dir) {
 
 // ── Version ──────────────────────────────────────────────────────────────────
 
-/** One feat in the week lifts it to a minor; a fix/perf-only week is a patch. */
+/** A note with `major` decides; otherwise one feat lifts the week to a minor, and a fix/perf-only week is a patch. */
 export function chooseBump(notes) {
   if (notes.length === 0) throw new Error('ingen notatfiler — en tom uke skal ikke gi en versjon');
+  if (notes.some((note) => note.major !== undefined)) return 'major';
   return notes.some((note) => note.type === 'feat') ? 'minor' : 'patch';
 }
 
@@ -195,9 +216,29 @@ export function nextVersion(current, bump) {
   const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(current).trim());
   if (!match) throw new Error(`klarte ikke lese gjeldende versjon «${current}» (forventet X.Y.Z)`);
   const [major, minor, patch] = match.slice(1).map(Number);
+  if (bump === 'major') return `${major + 1}.0.0`;
   if (bump === 'minor') return `${major}.${minor + 1}.0`;
   if (bump === 'patch') return `${major}.${minor}.${patch + 1}`;
   throw new Error(`ukjent bump-type «${bump}»`);
+}
+
+/**
+ * The version a note asks for must be the very next major version. Anything else is
+ * a typo or a note left behind, and stops the release instead of lifting the number.
+ */
+function checkMajor(notes, currentVersion) {
+  const asking = notes.filter((note) => note.major !== undefined);
+  if (asking.length === 0) return [];
+  if (asking.length > 1) {
+    return [`${asking.map((note) => note.file).join(', ')}: bare ett notat kan ha «major»`];
+  }
+
+  const [{ file, major: wanted }] = asking;
+  const next = nextVersion(currentVersion, 'major');
+  if (wanted === next) return [];
+  return Number.parseInt(wanted, 10) < Number.parseInt(next, 10)
+    ? [`${file}: «major: ${wanted}» er alt nådd (versjonen er ${currentVersion}) — ta bort linja «major» fra notatet`]
+    : [`${file}: «major: ${wanted}» stemmer ikke — neste hovedversjon etter ${currentVersion} er ${next}`];
 }
 
 /** The release day in Norwegian long form, in Oslo time — Actions and Vercel both run UTC. */
@@ -383,6 +424,9 @@ export function planRelease({ root = process.cwd(), now = new Date() } = {}) {
 
   const packagePath = path.join(root, 'package.json');
   const currentVersion = JSON.parse(readFileSync(packagePath, 'utf8')).version;
+  const majorErrors = checkMajor(notes, currentVersion);
+  if (majorErrors.length > 0) throw new ValidationError(majorErrors);
+
   const bump = chooseBump(notes);
   const version = nextVersion(currentVersion, bump);
 

@@ -48,6 +48,7 @@ Best ball i en cup gir deg nå de slagene du skal ha.
 | `title` | Kun `feat`. Påkrevd der. ≤120 tegn — kort substantiv-frase, utgivelsens tema. |
 | `link` | Kun `feat`. Intern sti som starter med `/` — dit brukeren ser det nye. |
 | `cta` | Kun `feat`. ≤40 tegn, action-verb. Følger alltid `link`: begge eller ingen. |
+| `major` | Kun `feat`, og bare når eieren har sagt at en hovedversjon er ute. Verdien er hele versjonen (`2.0.0`). Den må være neste hovedversjon, ellers stopper ukesslippet. Bare ett notat kan ha feltet. PR-en med notatet skal ha overskriften `## Produktvalg`. |
 | brødtekst | Linja(e) etter frontmatteren. ≤400 tegn, sikt på én setning. |
 
 Ingen andre nøkler er tillatt, og ingen kommentarer på feltlinjene — ett ugyldig
