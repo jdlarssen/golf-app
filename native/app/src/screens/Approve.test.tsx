@@ -10,7 +10,7 @@
 // som går rett gjennom, ikke et regnet resultat. Bare en render-test som ser
 // det på skjermen, fanger at skjermen igjen leser rå rader.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { Platform } from 'react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { bottomPadding, setBottomInset } from '../test/safeAreaMock';
 import type { BundleGame, BundlePlayer, GameBundle } from '../data/gameBundle';
@@ -18,7 +18,7 @@ import type { ScreenProps } from '../navigation';
 import { stackNavigation } from '../test/stackNavigation';
 import { Approve } from './Approve';
 import { expectBarFollowsTheRule } from '../test/fixedBar';
-import { isDeviceOnline } from '../test/syncTriggersMock';
+import { fireForeground, isDeviceOnline } from '../test/syncTriggersMock';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 jest.mock('react-native-safe-area-context', () => require('../test/safeAreaMock').safeAreaMock());
@@ -47,6 +47,7 @@ jest.mock('../session', () => ({
 }));
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
+  useIsFocused: () => true,
 }));
 
 // Navnet må starte med `mock`: jest.mock-factoryene heises over importene.
@@ -409,6 +410,84 @@ describe('Approve', () => {
       setCards(card('adam', 'Adam', 6), per, anna);
       await wait(20_000);
       expect(openCard()).toBe('approve-card-anna');
+    });
+
+    // Et kort som ikke venter lenger, tar det neste med seg opp under fingeren.
+    const LINE = 'Kortet du så på, venter ikke lenger. Her er det neste.';
+    const approved = (who: BundlePlayer) => ({ ...who, approvedAt: '2026-09-17T12:40:00.000Z', approvedByUserId: 'rival-b' });
+    const button = (id: string) => screen.getByTestId(id).props.accessibilityState?.disabled === true;
+
+    it('godkjenner noen andre kortet du leser, sier siden fra, og knappene er låst i ett sekund', async () => {
+      const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+      setCards(approved(siri), anna, per);
+      await wait(20_000);
+      expect(openCard()).toBe('approve-card-anna');
+      expect(screen.getByTestId('approve-swapped')).toHaveTextContent(LINE);
+      expect(announce.mock.calls).toEqual([[`${LINE} Anna`]]);
+      expect([button('approve-anna'), button('reject-anna')]).toEqual([true, true]);
+      await wait(900);
+      expect(button('approve-anna')).toBe(true);
+      await wait(100);
+      expect([button('approve-anna'), button('reject-anna')]).toEqual([false, false]);
+      expect(screen.getByTestId('approve-swapped')).toBeTruthy();
+
+      // Ett til: linja leses på nytt, med navnet på det nye kortet.
+      setCards(approved(siri), approved(anna), per);
+      await wait(20_000);
+      expect(announce.mock.calls[1]).toEqual([`${LINE} Per`]);
+      expect(button('approve-per')).toBe(true);
+      announce.mockRestore();
+    });
+
+    it.each(['åpner et annet kort', 'godkjenner', 'sender tilbake'])('linja går bort når du %s', async (what) => {
+      setCards(approved(siri), anna, per);
+      await wait(20_000);
+      await wait(1_000);
+      expect(screen.getByTestId('approve-swapped')).toBeTruthy();
+      if (what === 'åpner et annet kort') await fireEvent.press(screen.getByTestId('approve-row-per'));
+      if (what === 'godkjenner') await fireEvent.press(screen.getByTestId('approve-anna'));
+      if (what === 'sender tilbake') {
+        await fireEvent.press(screen.getByTestId('reject-anna'));
+        // Arket er bare åpnet, og kan avbrytes.
+        expect(screen.getByTestId('approve-swapped')).toBeTruthy();
+        await fireEvent.press(screen.getByTestId('reject-submit'));
+      }
+      expect(screen.queryByTestId('approve-swapped')).toBeNull();
+    });
+
+    it('etter ditt eget svar står ingen linje, heller ikke når lista kommer før svaret', async () => {
+      const { approveScorecard } = jest.requireMock('../data/playerActions') as { approveScorecard: jest.Mock };
+      let answer: (value: unknown) => void = () => undefined;
+      approveScorecard.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+      await fireEvent.press(screen.getByTestId('approve-siri'));
+      setCards(approved(siri), anna);
+      await act(async () => fireForeground());
+      expect(openCard()).toBe('approve-card-anna');
+      expect(screen.queryByTestId('approve-swapped')).toBeNull();
+      await act(async () => answer({ ok: true, alreadyDone: false }));
+      expect(screen.queryByTestId('approve-swapped')).toBeNull();
+      expect(button('approve-anna')).toBe(false);
+    });
+
+    it('avvisningsarket lukkes når kortet forsvinner, og linja står', async () => {
+      setCards(siri, anna);
+      await wait(20_000);
+      await fireEvent.press(screen.getByTestId('reject-siri'));
+      expect(screen.getByTestId('reject-submit')).toBeTruthy();
+      setCards(approved(siri), anna);
+      await wait(20_000);
+      expect(screen.queryByTestId('reject-submit')).toBeNull();
+      expect(screen.getByTestId('approve-swapped')).toBeTruthy();
+    });
+
+    it('har lista vært tom imellom, er det nye kortet ikke «det neste»', async () => {
+      setCards(approved(siri), { ...anna, submittedAt: null });
+      await wait(20_000);
+      expect(screen.queryByTestId(/^approve-card-/)).toBeNull();
+      setCards(approved(siri), anna);
+      await wait(20_000);
+      expect(openCard()).toBe('approve-card-anna');
+      expect(screen.queryByTestId('approve-swapped')).toBeNull();
     });
 
     it('henter ikke mens kortet godkjennes, og ikke etter at siden er forlatt', async () => {
