@@ -699,6 +699,20 @@ describe('CupParticipants', () => {
       expect(screen.getByTestId('cup-guest-same-name')).toBeOnTheScreen();
     });
 
+    it('gjesten er lagt inn, og den samme skrives en gang til: da er det en til med navnet', async () => {
+      // Flere fra før å tilby: skjemaet blir stående.
+      mockEarlier = [{ id: 'bo', name: 'Bo', hcpIndex: 18, tee: 'M' }];
+      const even = { userId: 'g', name: 'Even', hcpIndex: 10.9, teamNumber: 2 as const, isCaptain: false, groupNumber: 1, isGuest: true };
+      answer({ ok: true, view: room() }, { ok: true, view: room({ participants: [...room().participants, even] }) });
+      await renderList();
+      await fill();
+      await fireEvent.press(screen.getByTestId('cup-guest-submit'));
+      expect(screen.getByTestId('cup-player-g')).toBeOnTheScreen();
+      expect(screen.getByTestId('cup-guest-name').props.value).toBe('');
+      await fill();
+      expect(screen.getByTestId('cup-guest-same-name')).toBeOnTheScreen();
+    });
+
     it('uten nett: det du skrev, står med feilen, og «Legg til gjest» venter til lista er hentet', async () => {
       answer({ ok: true, view: room() }, { ok: false, reason: 'offline' }, { ok: true, view: room() });
       (addCupGuest as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
