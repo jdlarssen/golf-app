@@ -6,6 +6,7 @@
 import { Dimensions, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { SoloBoardModel, SoloBoardRow } from '../../lib/soloBoard';
+import { BOARD_APP_TEXT } from '../../lib/boardCopy';
 import { BoardStrip, SoloBoard } from './SoloBoard';
 import { textsAbove } from '../../test/textCaps';
 import { RESULT_BOX_TEXT_CAP, RESULT_TEXT_CAP } from './resultTextCap';
@@ -197,24 +198,45 @@ describe('kanten rundt tavla (#2931)', () => {
 });
 
 // #3044: med stor tekst sto det «K7 Testpe…» på tavla. «Vinner» går under navnet, ellers
-// har navnet bare rundt fem tegn på hver linje.
-it.each(['live', 'finished'] as const)('navnet på tavla (%s) kuttes ikke med stor tekst', async (variant) => {
+// har navnet bare rundt fem tegn på hver linje. Med vanlig tekst sto det «Kar…» på 320.
+it.each(['live', 'finished'] as const)('navnet på tavla (%s) kuttes aldri', async (variant) => {
   const before = Dimensions.get('window');
   const model: SoloBoardModel = { ...live, variant, rows: [row('leder', 1), row('andre', 2, { you: true })], viewerId: 'andre' };
   const lines = () => ['leder', 'andre'].map((name) => screen.getByText(name, { exact: false }).props.numberOfLines);
-  const direction = () => StyleSheet.flatten(screen.getByTestId('board-row-leder-name').props.style).flexDirection;
+  const cell = () => StyleSheet.flatten(screen.getByTestId('board-row-leder-name').props.style);
   try {
     await act(async () => Dimensions.set({ window: { ...before, fontScale: 1 } }));
     await render(<SoloBoard model={model} />);
-    expect(lines()).toEqual([1, 1]);
-    expect(direction()).toBe(variant === 'finished' ? 'row' : undefined);
+    expect(lines()).toEqual([undefined, undefined]);
+    // «Vinner» og pila går ned først når navnet trenger linja. `alignContent`: ellers står
+    // en rad på én linje øverst i skiltet.
+    if (variant === 'finished') expect(cell()).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center' });
+    else expect(screen.getAllByTestId('board-name-line')[0]).toHaveStyle({ flexDirection: 'row', flexWrap: 'wrap' });
     await act(async () => Dimensions.set({ window: { ...before, fontScale: 1.35 } }));
     expect(lines()).toEqual([undefined, undefined]);
-    if (variant === 'finished') expect(direction()).toBe('column');
+    if (variant === 'finished') expect([cell().flexDirection, cell().flexWrap]).toEqual([undefined, undefined]);
   } finally {
     await act(async () => Dimensions.set({ window: before }));
   }
 });
+
+/** Testmiljøet har fontScale 2; her er skriften vanlig. */
+async function withPlainText(run: () => Promise<void>) {
+  const before = Dimensions.get('window');
+  await act(async () => Dimensions.set({ window: { ...before, fontScale: 1 } }));
+  try {
+    await run();
+  } finally {
+    await act(async () => Dimensions.set({ window: before }));
+  }
+}
+
+it('vinneren er deg: navnet, «Du» og «Vinner» brytes hver for seg', () =>
+  withPlainText(async () => {
+    await render(<SoloBoard model={{ ...live, variant: 'finished', rows: [row('leder', 1, { you: true })], viewerId: 'leder' }} />);
+    const cell = screen.getByTestId('board-row-leder-name');
+    expect(cell.children.map((child) => (typeof child === 'string' ? child : child.children.join('')))).toEqual(['leder', 'Du', BOARD_APP_TEXT.winner]);
+  }));
 
 // #3044: «Du» og pila tok så mye av linja at «Nordmann» ble delt.
 it.each([
@@ -247,17 +269,9 @@ it.each([
   }
 });
 
-// #3044: med stor tekst sto det «2. plass · …». Vanlig tekst holder seg på én linje.
-it('stripas linje går over flere linjer bare med stor tekst', async () => {
-  const before = Dimensions.get('window');
-  const strip = <BoardStrip strip={{ kicker: 'k', text: 'linja', action: null }} finished bottom={0} onAction={() => {}} />;
-  try {
-    await act(async () => Dimensions.set({ window: { ...before, fontScale: 1 } }));
-    await render(strip);
-    expect(screen.getByText('linja').props.numberOfLines).toBe(1);
-    await act(async () => Dimensions.set({ window: { ...before, fontScale: 1.35 } }));
+// #3044: ved siden av «Lever scorekort» sto det «2. plass · 23 poeng…» på 375.
+it('stripas linje kuttes aldri', () =>
+  withPlainText(async () => {
+    await render(<BoardStrip strip={{ kicker: 'k', text: 'linja', action: null }} finished bottom={0} onAction={() => {}} />);
     expect(screen.getByText('linja').props.numberOfLines).toBeUndefined();
-  } finally {
-    await act(async () => Dimensions.set({ window: before }));
-  }
-});
+  }));
