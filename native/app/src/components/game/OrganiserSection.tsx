@@ -85,6 +85,7 @@ import { cardModeFor } from '../../lib/teamPlay';
 import { CATEGORY_TEXT, TEAMS_TEXT } from '../../lib/teamsCopy';
 import { teeAvailability } from '../../lib/teeChoice';
 import { PaymentOverview } from './PaymentOverview';
+import { useUnsentInviteEmail } from './useUnsentInviteEmail';
 import { fetchCourseTees, fetchRosterCandidates, type RosterCandidate, type TeeOption } from '../../data/createGame';
 import { inviteToGame } from '../../data/inviteToGame';
 import { addGuestRows, type CreatedGuest } from '../../data/guests';
@@ -239,7 +240,14 @@ export function OrganiserSection({
   const [candidates, setCandidates] = useState<RosterCandidate[] | null>(null);
   const [candidatesFailed, setCandidatesFailed] = useState(false);
   const [search, setSearch] = useState('');
-  const [inviteEmail, setInviteEmail] = useState('');
+  const {
+    value: inviteEmail,
+    change: setInviteEmail,
+    inputRef: inviteRef,
+    boxRef: inviteBox,
+    isStopped: inviteNotSent,
+    settle: settleInvite,
+  } = useUnsentInviteEmail();
   // #3097: «Legg til gjest» under lista, åpnet fra sin egen rad.
   const [guestOpen, setGuestOpen] = useState(false);
   const typedGuest = useTypedGuest();
@@ -428,7 +436,7 @@ export function OrganiserSection({
       sending.current.delete(key);
       setBusy(false);
     }
-  }, [game.id, inviteEmail, onChanged, setNotice]);
+  }, [game.id, inviteEmail, onChanged, setInviteEmail, setNotice]);
 
   /**
    * «+ Gjest» (#3097): `GuestForm` har laget gjesten, og her skrives raden i
@@ -1039,17 +1047,26 @@ export function OrganiserSection({
             />
           ) : null}
 
-          <TextInput
-            style={ui.input}
-            value={inviteEmail}
-            onChangeText={setInviteEmail}
-            placeholder={INVITE_BY_EMAIL.placeholder}
-            placeholderTextColor={colors.muted}
-            autoCorrect={false}
-            autoCapitalize="none"
-            inputMode="email"
-            testID="organiser-invite-email"
-          />
+          <View ref={inviteBox} collapsable={false} style={styles.inviteField}>
+            {/* Over feltet: under det ville tastaturet dekket setningen. */}
+            {inviteNotSent ? (
+              <Text style={[ui.muted, { color: colors.danger }]} testID="organiser-invite-not-sent">
+                {INVITE_BY_EMAIL.notSent}
+              </Text>
+            ) : null}
+            <TextInput
+              ref={inviteRef}
+              style={ui.input}
+              value={inviteEmail}
+              onChangeText={setInviteEmail}
+              placeholder={INVITE_BY_EMAIL.placeholder}
+              placeholderTextColor={colors.muted}
+              autoCorrect={false}
+              autoCapitalize="none"
+              inputMode="email"
+              testID="organiser-invite-email"
+            />
+          </View>
           <Tap
             style={[ui.buttonSecondary, styles.rowButton]}
             disabled={busy}
@@ -1101,6 +1118,10 @@ export function OrganiserSection({
           onPress={() => {
             // #3174: skjemaet går bort når runden starter, og gjesten som er skrevet, med det.
             if (!typedGuest.settle()) return;
+            if (!settleInvite()) {
+              if (!picking) openPicker();
+              return;
+            }
             // #1980: enveis-flipp — spør først, som webben.
             confirmThen(
               startConfirm.title,
@@ -1201,6 +1222,7 @@ const ROW_ACTION_SLOP = { top: 4, bottom: 4 };
 
 const styles = StyleSheet.create({
   teeRow: { flexDirection: 'row', marginTop: 8 },
+  inviteField: { gap: 8 },
   // K11-2a: en knapp køsperren holder igjen, ser sperret ut.
   queueBlocked: { opacity: 0.45 },
   // #2700: én rad per spiller, skilt med en varm hårlinje (designets
