@@ -586,6 +586,8 @@ describe('EndGame', () => {
       expect(StyleSheet.flatten(word.props.style).flexShrink).toBeUndefined();
     }
     expect(StyleSheet.flatten(screen.getByText('Se alle leveringene').props.style).flexShrink).toBe(1);
+    // «leveringene» er 80 bredt på 14 pt, og knappen har 204 til teksten på en skjerm som er 320 bred.
+    expect(screen.getByText('Se alle leveringene').props.maxFontSizeMultiplier).toBeLessThanOrEqual(204 / 80.1);
 
     await fireEvent.press(screen.getByTestId('end-game-slot-ctp-1'));
     expect(screen.getByText('Kår vinneren · hull 7')).toBeTruthy();

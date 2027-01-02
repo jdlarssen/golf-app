@@ -165,7 +165,7 @@ import { useOnResume } from '../lib/useOnResume';
 import { useRepeatWhileFocused } from '../lib/useRepeatWhileFocused';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { DISC_TEXT_CAP, FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../theme';
+import { CTA_TEXT_CAP, DISC_TEXT_CAP, FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../theme';
 import { SearchScrollView } from '../components/KeyboardInset';
 import { useWrappingRow } from '../components/LineText';
 import { NoticeText } from '../components/NoticeText';
@@ -788,7 +788,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
       accessibilityState={{ expanded }}
       testID="end-game-deliveries-toggle"
     >
-      <Text style={[styles.pillText14, styles.beside, { color: ink }]}>
+      <Text maxFontSizeMultiplier={CTA_TEXT_CAP} style={[styles.pillText14, styles.beside, { color: ink }]}>
         {expanded ? END_GAME_TEXT.hideDeliveries : END_GAME_TEXT.showDeliveries}
       </Text>
       <ChevronIcon color={ink} size={14} strokeWidth={2} up={expanded} />
