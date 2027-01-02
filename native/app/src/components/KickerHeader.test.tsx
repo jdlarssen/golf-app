@@ -6,8 +6,8 @@
 // i alle tilstander; pillen bare når den er gitt.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import type { NativeStackHeaderProps } from '@react-navigation/native-stack';
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { StyleSheet, Text } from 'react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { Dimensions, StyleSheet, Text } from 'react-native';
 import { themeFor } from '../theme';
 import { boardHeader, kickerHeader } from './KickerHeader';
 
@@ -64,6 +64,40 @@ it('`keepEnd`: et langt navn kortes på midten, ellers til slutt', async () => {
   expect(screen.getByText(name).props.ellipsizeMode).toBe('middle');
   await rerender(<>{headerElement(true, jest.fn(), kickerHeader(name, 'Hull 7'))}</>);
   expect(screen.getByText(name).props.ellipsizeMode).toBe('tail');
+});
+
+describe('med stor skrift (#3044)', () => {
+  const before = Dimensions.get('window');
+  const setWindow = (width: number, fontScale: number) => act(async () => Dimensions.set({ window: { ...before, width, fontScale } }));
+  afterEach(() => act(async () => Dimensions.set({ window: before })));
+  const capOf = async (word: string, options?: { textCap: number }) => {
+    await render(<>{headerElement(true, jest.fn(), kickerHeader(word, 'Skjerm', options))}</>);
+    return screen.getByText(word).props.maxFontSizeMultiplier as number;
+  };
+
+  // Bredden i Inter 600 på 12 pt, målt i skriftfila. 104 er pila, høyre side og luften ytterst.
+  it.each([
+    ['Nytt spill · Steg 4 av 5', 126],
+    ['Lagets scorekort · Lag 12', 144.6],
+    ['Personvern og konto', 120.9],
+    ['Sett opp matchene', 109.5],
+    ['Hull for hull', 66.2],
+  ])('«%s» vokser så langt raden rekker, og får stå helt', async (word, width) => {
+    for (const screenWidth of [320, 375, 402]) {
+      await setWindow(screenWidth, 3.571);
+      const grown = width * Math.min(3.571, await capOf(word));
+      expect(grown).toBeLessThanOrEqual(screenWidth - 104);
+      expect(grown).toBeGreaterThan(Math.min(width * 3.571, (screenWidth - 104) * 0.85) - 0.01);
+      await screen.unmount();
+    }
+  });
+
+  it('et langt navn kortes, men er fortsatt større enn vanlig, og skjermens eget tak gjelder', async () => {
+    await setWindow(320, 3.571);
+    expect(await capOf('Sommerturneringen på Byneset 2026')).toBe(1.4);
+    await screen.unmount();
+    expect(await capOf('Liga', { textCap: 1.5 })).toBe(1.5);
+  });
 });
 
 it('uten ord er raden bare pila, og pila bærer designets etikett', async () => {

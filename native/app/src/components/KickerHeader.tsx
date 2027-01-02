@@ -27,7 +27,7 @@
 // dempet kicker og «Lagtavla» i Fraunces 28/500.
 import type { NativeStackNavigationOptions } from '@react-navigation/native-stack';
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { RemountOnTextScale } from './RemountOnTextScale';
 import { Tap } from './Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -43,6 +43,7 @@ import {
   withAlpha,
   TITLE_TEXT_CAP,
 } from '../theme';
+import { fitTextCap } from '../lib/fitTextCap';
 import { TilbakeIcon } from './icons/Icons';
 import { RESULT_TEXT_CAP } from './leaderboard/resultTextCap';
 
@@ -361,6 +362,8 @@ function KickerTopBar({
   const insets = useSafeAreaInsets();
   const [rightWidth, setRightWidth] = useState<number>(TAP);
   const side = Math.max(TAP, rightWidth);
+  const room = useWindowDimensions().width - 2 * (BAR_INSET + side);
+  const kickerCap = Math.min(textCap ?? Infinity, fitTextCap(kicker, ui.kicker.fontSize, room));
   const ink = tone === 'gold' ? colors.accentText : colors.muted;
   return (
     <View
@@ -386,7 +389,7 @@ function KickerTopBar({
           <Text
             numberOfLines={1}
             ellipsizeMode={keepEnd ? 'middle' : 'tail'}
-            maxFontSizeMultiplier={textCap}
+            maxFontSizeMultiplier={kickerCap}
             style={[ui.kicker, styles.center, { color: ink }]}
           >
             {kicker}
