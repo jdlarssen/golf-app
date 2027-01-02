@@ -119,6 +119,7 @@ export function CupGuestForm({
         setError(refused);
         return;
       }
+      setSent(null);
       clear();
       if (!more) return;
       setOwnTeam(null);
