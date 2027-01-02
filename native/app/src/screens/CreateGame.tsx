@@ -471,7 +471,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   /** `null` for fire, som er én runde og én ball, og for alle andre formater. */
   const knockoutSize = gameMode === 'mini_cup' && knockoutPlayers !== 4 ? knockoutPlayers : null;
   // #2753: om du får «Klubb-turnering», og klubbene med medlemmene. Feiler
-  // hentingen, står flisen ikke, som når oppslaget feiler på nettet.
+  // hentingen, står det i steg 1 med «Prøv igjen» (#3192).
   const clubOptions = useRemote(fetchClubOptions);
   const clubs = useMemo(() => clubOptions.data?.clubs ?? [], [clubOptions.data]);
   const intents = clubOptions.data?.canCreateClubGame ? INTENTS_WITH_CLUB : INTENTS;
@@ -1493,7 +1493,12 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       ) : null}
 
       {step === 'type' ? (
-        <TypeStep intents={intents} selected={intent} onSelect={chooseIntent} />
+        <TypeStep
+          intents={intents}
+          selected={intent}
+          onSelect={chooseIntent}
+          onRetryClubs={clubOptions.failed && clubOptions.data === null ? reloadClubs : null}
+        />
       ) : null}
 
       {step === 'format' ? (

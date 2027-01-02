@@ -34,6 +34,9 @@ export const ARRANGEMENT_TILES: Record<AppIntent, { label: string; description: 
 
 /** «Klubb-turnering» (#2753): `wizard.club`, `wizard.disabledHint.step2NoClub`, `wizard.step4`. */
 export const CLUB_TEXT = {
+  /** Appens egne (#3192): står der flisen ville stått, når klubbene ikke kunne hentes. */
+  failed: 'Fikk ikke hentet klubbene',
+  retry: 'Prøv igjen',
   legend: 'Hvilken klubb?',
   hint: 'Medlemmene kan se og melde seg på alle spill du setter opp for klubben.',
   noClub: 'Velg klubben først',
