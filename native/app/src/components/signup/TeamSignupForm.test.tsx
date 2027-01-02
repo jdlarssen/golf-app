@@ -12,6 +12,7 @@ import type { TeamSignupResult } from '../../data/roundInvite';
 import { blockedWordLine } from '../../lib/moderationCopy';
 import { ROUND_INVITE_TEXT } from '../../lib/roundInviteCopy';
 import { TEAM_SIGNUP_TEXT, noHitLine, pickMoreLabel, submitTeamLabel } from '../../lib/teamSignupCopy';
+import { CTA_TEXT_CAP } from '../../theme';
 import { TeamSignupForm } from './TeamSignupForm';
 import { expectBarFollowsTheRule } from '../../test/fixedBar';
 
@@ -255,19 +256,24 @@ it('søkefeltet vokser med skriften', async () => {
 describe('lagnavnet', () => {
   // #3044: på én rad tok telleren og «Ferdig» hele plassen, og det du skrev, syntes ikke.
   it.each([
-    ['vanlig', 1, undefined, { flex: 1 }],
-    ['1,2', 1.2, undefined, { flex: 1 }],
-    ['stor', 1.3, 'wrap', { flexBasis: '100%', flexShrink: 0 }],
-    ['største', 3.1, 'wrap', { flexBasis: '100%', flexShrink: 0 }],
-  ] as const)('med %s skrift har feltet plass', async (_name, fontScale, flexWrap, field) => {
+    ['vanlig', 1, 'row', 1],
+    ['1,2', 1.2, 'row', 1],
+    ['stor', 1.3, 'column', undefined],
+    ['største', 3.1, 'column', undefined],
+  ] as const)('med %s skrift har feltet plass', async (_name, fontScale, flexDirection, flex) => {
     const before = Dimensions.get('window');
     try {
       Dimensions.set({ window: { ...before, fontScale } });
       await renderForm();
       await fireEvent.press(screen.getByTestId('team-form-name'));
       const input = screen.getByTestId('team-form-name-input');
-      expect(StyleSheet.flatten(input.parent!.props.style).flexWrap).toBe(flexWrap);
-      expect(StyleSheet.flatten(input.props.style)).toMatchObject(field);
+      expect(StyleSheet.flatten(input.parent!.props.style).flexDirection).toBe(flexDirection);
+      expect(StyleSheet.flatten(input.props.style).flex).toBe(flex);
+      expect(StyleSheet.flatten(input.props.style).flexBasis).toBeUndefined();
+      // Telleren og «Ferdig» får plass ved siden av hverandre på den smaleste telefonen.
+      for (const text of [screen.getByTestId('team-form-name-count'), screen.getByText(TEAM_SIGNUP_TEXT.done)]) {
+        expect(text.props.maxFontSizeMultiplier).toBe(CTA_TEXT_CAP);
+      }
     } finally {
       await act(async () => Dimensions.set({ window: before }));
     }

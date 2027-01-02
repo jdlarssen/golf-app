@@ -72,9 +72,10 @@ import { useReadAloud } from '../../lib/useReadAloud';
 import { useStackedText } from '../../lib/useStackedText';
 import { useFixedBar } from '../FixedBar';
 import { KEYBOARD_SCROLL_PROPS, SearchScrollView, useBottomInsetUnlessKeyboard } from '../KeyboardInset';
+import { RowEnd } from '../LineText';
 import { PickerMore } from '../PickerSearch';
 import { BlyantIcon } from '../icons/Icons';
-import { FONTS, PILL, TAP, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../../theme';
+import { CTA_TEXT_CAP, FONTS, PILL, TAP, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../../theme';
 import {
   AddFriendSheet,
   FriendRow,
@@ -359,7 +360,7 @@ export function TeamSignupForm({
       >
         {editing ? (
           <>
-            <View style={[styles.edit, stacked && styles.editWraps, { backgroundColor: colors.surface2 }]}>
+            <View style={[styles.edit, stacked && styles.editStacked, { backgroundColor: colors.surface2 }]}>
               <TextInput
                 maxFontSizeMultiplier={TITLE_TEXT_CAP}
                 value={draft}
@@ -371,21 +372,23 @@ export function TeamSignupForm({
                 // Leaving the field keeps a valid name, also without «Ferdig».
                 onBlur={finishEditing}
                 selectionColor={colors.primary}
-                style={[styles.editInput, stacked ? styles.editInputLine : styles.editInputBeside, { color: colors.text }]}
+                style={[styles.editInput, stacked ? null : styles.editInputBeside, { color: colors.text }]}
                 testID="team-form-name-input"
               />
-              <Text style={[styles.counter, { color: colors.muted }]} testID="team-form-name-count">
-                {nameCounter(draft.trim().length, TEAM_NAME_MAX)}
-              </Text>
-              <Tap
-                accessibilityRole="button"
-                accessibilityState={{ disabled: nameError !== null }}
-                onPress={finishEditing}
-                style={[styles.done, { backgroundColor: colors.primary }]}
-                testID="team-form-name-done"
-              >
-                <Text style={[styles.doneText, { color: colors.onPrimary }]}>{TEAM_SIGNUP_TEXT.done}</Text>
-              </Tap>
+              <RowEnd gap={8}>
+                <Text maxFontSizeMultiplier={CTA_TEXT_CAP} style={[styles.counter, { color: colors.muted }]} testID="team-form-name-count">
+                  {nameCounter(draft.trim().length, TEAM_NAME_MAX)}
+                </Text>
+                <Tap
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: nameError !== null }}
+                  onPress={finishEditing}
+                  style={[styles.done, { backgroundColor: colors.primary }]}
+                  testID="team-form-name-done"
+                >
+                  <Text maxFontSizeMultiplier={CTA_TEXT_CAP} style={[styles.doneText, { color: colors.onPrimary }]}>{TEAM_SIGNUP_TEXT.done}</Text>
+                </Tap>
+              </RowEnd>
             </View>
             {nameError ? (
               <Text style={[styles.error, { color: colors.danger }]} testID="team-form-name-error">
@@ -562,9 +565,8 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   // Med stor skrift: feltet på egen linje, telleren og «Ferdig» under (#3044).
-  editWraps: { flexWrap: 'wrap', paddingVertical: 8 },
+  editStacked: { flexDirection: 'column', alignItems: 'stretch', paddingVertical: 8 },
   editInputBeside: { flex: 1 },
-  editInputLine: { flexGrow: 1, flexShrink: 0, flexBasis: '100%' },
   editInput: { fontSize: 24, fontFamily: EDIT_LINE.fontFamily, paddingVertical: 0 },
   counter: { fontSize: 13, fontFamily: FONTS.sans, fontVariant: ['tabular-nums'] },
   done: { minHeight: TAP, paddingVertical: 8, paddingHorizontal: 14, borderRadius: PILL, justifyContent: 'center' },
