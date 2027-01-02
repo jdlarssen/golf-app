@@ -1218,10 +1218,10 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     await pickRegistration('manual_approval');
 
     await fireEvent.press(screen.getByTestId('create-next'));
-    // #3097 PR 3: én valgt av «Dere er 4» gir nettets gule rad, og påmeldingen står sist.
+    // #3097 PR 3: én valgt av «Dere er 4» gir nettets gule rad, og påmeldingen står foran setningen (#3209).
     const playersRow = screen.getByTestId('ready-row-players');
     expect(playersRow).toHaveTextContent(
-      rowPart('Spillere', '1 av 4. Du kan legge til flere senere. · Du godkjenner påmeldinger'),
+      rowPart('Spillere', 'Du godkjenner påmeldinger · 1 av 4. Du kan legge til flere senere.'),
     );
     expect(playersRow.props.accessibilityLabel).toMatch(/^Merk: Spillere/);
     await fireEvent.press(screen.getByTestId('create-publish'));
@@ -1279,7 +1279,7 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     await renderWizard();
     await goToReady('stableford');
     const row = screen.getByTestId('ready-row-players');
-    expect(row).toHaveTextContent(rowPart('Spillere', '2 av 4. Du kan legge til flere senere. · Privat'));
+    expect(row).toHaveTextContent(rowPart('Spillere', 'Privat · 2 av 4. Du kan legge til flere senere.'));
     expect(row.props.accessibilityLabel).toMatch(/^Merk: Spillere/);
     // Den stopper ikke knappen.
     expect(screen.getByTestId('create-publish').props.accessibilityState?.disabled).toBeFalsy();
@@ -1554,7 +1554,7 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
 
     await fireEvent.press(screen.getByTestId('create-next'));
     expect(screen.getByTestId('ready-row-players')).toHaveTextContent(
-      rowPart('Spillere', '1 av 4. Du kan legge til flere senere. · Åpen påmelding'),
+      rowPart('Spillere', 'Åpen påmelding · 1 av 4. Du kan legge til flere senere.'),
     );
 
     // Og Texas igjen: Individuelt står valgt, som på nettet.
