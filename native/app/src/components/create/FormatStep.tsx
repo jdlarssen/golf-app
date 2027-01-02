@@ -58,7 +58,8 @@ import {
 import { formatGuideFor } from '../../lib/formatGuideCopy';
 import { PLAYER_COUNT_CHOICE, wrongCountText } from '../../lib/knockoutSetupCopy';
 import { FORMAT_LINE_TEXT, questionsValueText } from '../../lib/formatStepCopy';
-import { DISC_TEXT_CAP, FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../../theme';
+import { CTA_TEXT_CAP, DISC_TEXT_CAP, FONTS, PILL, TITLE_TEXT_CAP, fraunces, interLine, TAP, useTheme } from '../../theme';
+import { useStackedText } from '../../lib/useStackedText';
 import { useWrappingRow } from '../LineText';
 import { ChevronIcon } from '../icons/Icons';
 import { Tap } from '../Tap';
@@ -118,6 +119,7 @@ export function FormatStep({
   setup: ReactNode;
 }) {
   const { colors, ui } = useTheme();
+  const stacked = useStackedText();
   // Visningsvalg, som på nettet: et format som alt er valgt når steget
   // monteres (tilbake fra steg 3), står som én linje.
   const [folded, setFolded] = useState(selected !== null);
@@ -178,6 +180,7 @@ export function FormatStep({
       style={[
         styles.pill,
         size === 'card' ? styles.pillCard : styles.pillRow,
+        size === 'row' && stacked && styles.pillBelow,
         { borderColor: colors.border, backgroundColor: colors.surface },
       ]}
     >
@@ -194,6 +197,7 @@ export function FormatStep({
         key={entry.slug}
         style={[
           styles.row,
+          stacked && styles.below,
           divider && !active && { borderBottomWidth: 1, borderBottomColor: colors.divider },
           active && [styles.rowActive, { borderColor: colors.primary }],
         ]}
@@ -204,7 +208,7 @@ export function FormatStep({
           accessibilityState={{ selected: active, checked: active }}
           accessibilityLabel={`${entry.label}, ${lineOf(entry.slug)}`}
           onPress={() => choose(entry.slug)}
-          style={styles.rowTap}
+          style={[styles.rowTap, stacked ? null : styles.beside]}
         >
           <View style={styles.grow}>
             <Text style={[styles.rowName, { color: colors.text }]}>{entry.label}</Text>
@@ -242,9 +246,9 @@ export function FormatStep({
         style={[styles.bigCard, { backgroundColor: colors.surface, borderColor: colors.primary }]}
       >
         {/* Navnet og linja til venstre, prikkfiguren til høyre (nettets kort). */}
-        <View style={styles.bigHead}>
-          <View style={styles.grow}>
-            <Text style={[styles.bigName, { color: colors.text }]} accessibilityLiveRegion="polite">
+        <View style={[styles.bigHead, stacked && styles.below]}>
+          <View style={stacked ? null : styles.grow}>
+            <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.bigName, { color: colors.text }]} accessibilityLiveRegion="polite">
               {entry.label}
             </Text>
             <Text style={[styles.meta, { color: colors.muted }]} testID="create-format-recommended-meta">
@@ -259,15 +263,15 @@ export function FormatStep({
           </Text>
         ) : null}
         <Text style={[styles.pitch, { color: colors.text }]}>{pitch}</Text>
-        <View style={styles.bigButtons}>
+        <View style={[styles.bigButtons, stacked && styles.below]}>
           <Tap
             testID={`create-format-${entry.slug}`}
             accessibilityRole="radio"
             accessibilityState={{ selected: active, checked: active }}
             onPress={() => choose(entry.slug)}
-            style={[styles.chooseButton, { backgroundColor: colors.primary }]}
+            style={[styles.chooseButton, stacked ? null : styles.beside, { backgroundColor: colors.primary }]}
           >
-            <Text style={[styles.chooseText, { color: colors.onPrimary }]}>
+            <Text maxFontSizeMultiplier={CTA_TEXT_CAP} style={[styles.chooseText, { color: colors.onPrimary }]}>
               {active ? FORMAT_GRID_TEXT.chosen : FORMAT_CARD_TEXT[entry.slug].choose}
             </Text>
           </Tap>
@@ -674,6 +678,10 @@ function Answers<T extends string>({
 
 const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
+  // Med vanlig skrift deler knappen raden med «Reglene». Med stor skrift står de under hverandre:
+  // på en rad tok «Reglene» hele bredden (#3044).
+  beside: { flex: 1 },
+  below: { flexDirection: 'column', alignItems: 'stretch' },
   dimmed: { opacity: 0.4 },
   empty: { marginTop: 4 },
   groupTop: { marginTop: 4 },
@@ -696,19 +704,20 @@ const styles = StyleSheet.create({
   meta: { ...interLine(13, 17, { multiline: true }), fontFamily: FONTS.sans, marginTop: 2 },
   pitch: { ...interLine(14, 20, { multiline: true }), fontFamily: FONTS.sans },
   bigButtons: { flexDirection: 'row', gap: 8 },
-  chooseButton: { flex: 1, minHeight: TAP, paddingVertical: 8, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
+  chooseButton: { minHeight: TAP, paddingVertical: 8, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
   chooseText: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   pill: { borderWidth: 1, borderRadius: PILL, alignItems: 'center', justifyContent: 'center' },
   pillCard: { minHeight: TAP, paddingVertical: 8, paddingHorizontal: 16 },
   pillCardText: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   pillRow: { minHeight: TAP, paddingVertical: 8, paddingHorizontal: 14 },
+  pillBelow: { alignSelf: 'flex-start', marginLeft: 14, marginBottom: 10 },
   pillRowText: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold },
   // Lista: ett kort med rader på 60 pt, 12 i hjørnene (kortet rundt har 16).
   rowCard: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
   row: { minHeight: 60, flexDirection: 'row', alignItems: 'center' },
   // Den valgte raden: 2 pt skoggrønn ramme med runde hjørner, på kortets farge.
   rowActive: { borderWidth: 2, borderRadius: 12, paddingRight: 12 },
-  rowTap: { flex: 1, minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14 },
+  rowTap: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14 },
   rowName: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold },
   rowLine: { ...interLine(12, 15, { multiline: true }), fontFamily: FONTS.sans },
   // Setningen under den lukkede linja, i linje med verdien (14 inni feltet).
