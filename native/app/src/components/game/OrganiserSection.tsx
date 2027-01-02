@@ -623,7 +623,7 @@ export function OrganiserSection({
       ) : null}
 
       {guestFlights ? (
-        <Text style={[ui.muted, styles.above, { color: colors.warningText }]} testID="organiser-guest-flights">
+        <Text style={[ui.muted, styles.above, canAdjust && styles.below, { color: colors.warningText }]} testID="organiser-guest-flights">
           {guestGroupsNote(guestFlights)}
         </Text>
       ) : null}
