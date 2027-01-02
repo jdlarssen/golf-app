@@ -57,6 +57,27 @@ describe('steg 1 «Hva slags arrangement?»', () => {
     expect(screen.getAllByRole('button')).toHaveLength(2);
   });
 
+  // #3044: mellom ikonet og merket ble «spennende» delt midt i ordet.
+  it.each([
+    ['vanlig', 1, false],
+    ['1,2', 1.2, false],
+    ['stor', 1.3, true],
+    ['største', 3.1, true],
+  ] as const)('med %s skrift får navnet og forklaringen plass til hele ord', async (_name, fontScale, stacked) => {
+    const before = Dimensions.get('window');
+    try {
+      Dimensions.set({ window: { ...before, fontScale } });
+      await render(<TypeStep intents={INTENTS} selected="kompis" onSelect={jest.fn()} />);
+      for (const intent of INTENTS) {
+        const text = within(screen.getByTestId(`create-type-${intent}`)).getByTestId(`create-type-${intent}-text`);
+        expect(StyleSheet.flatten(text.props.style)).toMatchObject(stacked ? { flexBasis: '100%', flexShrink: 0 } : { flex: 1 });
+        expect(styleOf(`create-type-${intent}`).flexWrap).toBe(stacked ? 'wrap' : undefined);
+      }
+    } finally {
+      await act(async () => Dimensions.set({ window: before }));
+    }
+  });
+
   // #3192: med stor skrift brytes teksten midt i ordene når «Prøv igjen» står ved siden av.
   it.each([
     ['vanlig', 1, 'row'],
