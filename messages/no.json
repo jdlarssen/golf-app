@@ -3236,7 +3236,7 @@
         "player_withdrawn": "Spilleren er trukket fra spillet.",
         "player_reinstated": "Spilleren er med igjen.",
         "admin_approved": "Scorekortet er godkjent.",
-        "scorecard_reopened": "Scorekortet er åpnet igjen. Spilleren kan rette og levere på nytt.",
+        "scorecard_reopened": "Scorekortet er åpnet igjen. Nå kan det rettes og leveres på nytt.",
         "invite_cancelled": "Invitasjonen er trukket tilbake.",
         "guest_added": "Gjesten er lagt til i spillet.",
         "guest_claim_sent": "Resultatet er sendt til {email}. Gjesten logger inn med den adressen og tar over kontoen."
@@ -5097,6 +5097,7 @@
         "reopenScorecard": "Åpne for redigering",
         "reopeningScorecardBusy": "Gjenåpner …",
         "reopenScorecardConfirm": "Åpne scorekortet til {name} for redigering? Eventuell godkjenning fjernes, og spilleren må levere på nytt.",
+        "reopenGuestScorecardConfirm": "Åpne scorekortet til {name} for redigering? Eventuell godkjenning fjernes. En i gruppa må rette det og levere på nytt.{matesLocked, select, true { Har alle i gruppa levert, må du også åpne kortet til den som skal rette.} other {}}",
         "approveOnBehalf": "Godkjenn på vegne av flight",
         "approvingBusy": "Godkjenner …"
       },

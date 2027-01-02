@@ -45,7 +45,7 @@ import { ReopenScorecardButton } from './ReopenScorecardButton';
 import { ScorecardTable } from '@/app/[locale]/games/[id]/_components/ScorecardTable';
 import { LiveFollowControl } from '@/app/[locale]/games/[id]/(home)/LiveFollowControl';
 import { fetchScorecardReviewData } from '@/lib/games/scorecardReviewData';
-import { cardModeOf, type ScoringGender } from '@/lib/scoring/modes/types';
+import { cardModeOf, sharesBallOnSomeHole, type ScoringGender } from '@/lib/scoring/modes/types';
 import { holeCountForRange } from '@/lib/games/holeScope';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import { ReopenDoor } from './ReopenDoor';
@@ -1190,6 +1190,8 @@ async function buildSections({
   const submittedCard = game.status === 'active' && !game.source_game_id && review && (() => {
     const submitted = players.filter((p) => p.submitted_at != null);
     if (submitted.length === 0) return null;
+    // A cup group's card is open for all of them, and a shared card opens for the whole team.
+    const matesLocked = !game.is_round_card && !sharesBallOnSomeHole(cardModeOf(game.game_mode, game.mode_config));
     return (
       <SectionCard ribbon={tSections('submittedScorecards')} id="leverte-scorekort">
         <div className="px-3.5 pb-3.5 pt-3">
@@ -1244,6 +1246,7 @@ async function buildSections({
                     <ReopenScorecardButton
                       reopenAction={reopen}
                       playerName={displayName(p)}
+                      guest={p.users?.is_guest ? { matesLocked } : undefined}
                     />
                   </div>
                   {review.holes.length > 0 && (
