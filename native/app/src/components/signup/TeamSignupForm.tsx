@@ -564,7 +564,7 @@ const styles = StyleSheet.create({
   // Med stor skrift: feltet på egen linje, telleren og «Ferdig» under (#3044).
   editWraps: { flexWrap: 'wrap', paddingVertical: 8 },
   editInputBeside: { flex: 1 },
-  editInputLine: { flexGrow: 1, flexShrink: 1, flexBasis: '100%' },
+  editInputLine: { flexGrow: 1, flexShrink: 0, flexBasis: '100%' },
   editInput: { fontSize: 24, fontFamily: EDIT_LINE.fontFamily, paddingVertical: 0 },
   counter: { fontSize: 13, fontFamily: FONTS.sans, fontVariant: ['tabular-nums'] },
   done: { minHeight: TAP, paddingVertical: 8, paddingHorizontal: 14, borderRadius: PILL, justifyContent: 'center' },

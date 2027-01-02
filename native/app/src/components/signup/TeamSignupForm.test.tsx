@@ -247,8 +247,8 @@ describe('lagnavnet', () => {
   it.each([
     ['vanlig', 1, undefined, { flex: 1 }],
     ['1,2', 1.2, undefined, { flex: 1 }],
-    ['stor', 1.3, 'wrap', { flexBasis: '100%' }],
-    ['største', 3.1, 'wrap', { flexBasis: '100%' }],
+    ['stor', 1.3, 'wrap', { flexBasis: '100%', flexShrink: 0 }],
+    ['største', 3.1, 'wrap', { flexBasis: '100%', flexShrink: 0 }],
   ] as const)('med %s skrift har feltet plass', async (_name, fontScale, flexWrap, field) => {
     const before = Dimensions.get('window');
     try {
