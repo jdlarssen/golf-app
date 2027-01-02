@@ -488,6 +488,24 @@ describe('Approve', () => {
       expect(button('approve-anna')).toBe(true);
     });
 
+    it('rakk ikke svaret ditt fram før kortet gikk ut av lista, sier siden fra', async () => {
+      const { approveScorecard } = jest.requireMock('../data/playerActions') as { approveScorecard: jest.Mock };
+      let answer: (value: unknown) => void = () => undefined;
+      approveScorecard.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+      await wait(2_000);
+      await fireEvent.press(screen.getByTestId('approve-siri'));
+      setCards(approved(siri), anna);
+      await act(async () => fireForeground());
+      await act(async () => answer({ ok: false, reason: 'no-rows' }));
+      expect(openCard()).toBe('approve-card-anna');
+      expect(screen.getByTestId('approve-swapped')).toBeTruthy();
+      expect(button('approve-anna')).toBe(true);
+      // Feilen gjaldt det andre kortet, og står ikke på dette.
+      expect(screen.queryByTestId('approve-error')).toBeNull();
+      await wait(1_000);
+      expect(button('approve-anna')).toBe(false);
+    });
+
     it('avvisningsarket lukkes når kortet forsvinner, og linja står', async () => {
       setCards(siri, anna);
       await wait(20_000);
