@@ -106,7 +106,7 @@ describe('inviteesWithDistinctNames', () => {
 
 // #3199: appens egne linjer. Nettet sender invitasjonene selv og har dem ikke.
 describe('e-postinvitasjonene som ikke gikk ut', () => {
-  const lines = (refused: string[], unknown: string[], started = false) => emailInviteLines({ sent: 0, refused, unknown }, started);
+  const lines = (refused: string[], unknown: string[], started = false) => emailInviteLines({ refused, unknown }, started);
 
   it('gikk ikke ut: hvem det gjelder, og hva du gjør', () => {
     expect(lines(['anna@eksempel.no'], [])).toEqual([
