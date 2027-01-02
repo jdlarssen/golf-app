@@ -45,6 +45,7 @@ import {
 } from 'react-native';
 import { Tap } from '../components/Tap';
 import { useWrappingRow } from '../components/LineText';
+import { noPeerApproves } from '../../../../lib/games/flightScope';
 import { NO_REJECTION_REASON } from '../../../../lib/games/rejectionReason';
 import { STATUS_LABELS, type GameStatus } from '../../../../lib/games/status';
 import { scoreOwnerForHole } from '../../../../lib/games/scoreOwner';
@@ -618,6 +619,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
       onOpenGame={(id) => navigation.push('GameHome', { gameId: id })}
       onFinish={finishOnTicket ? () => navigation.navigate('EndGame', { gameId }) : undefined}
       bundle={bundle}
+      noPeerApproves={noPeerApproves(roster, mode, [userId])}
       roundCard={roundCardActive ? { strokes: strokesSoFar, progress: !own?.many } : undefined}
     />
   );

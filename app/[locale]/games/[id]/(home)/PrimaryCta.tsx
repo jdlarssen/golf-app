@@ -42,6 +42,7 @@ export async function PrimaryCtaSection({
   formerTeamRowOwnerIds,
   myTeam,
   leagueFlight,
+  noPeerApproves,
   isRoundCard,
 }: {
   gameId: string;
@@ -55,6 +56,8 @@ export async function PrimaryCtaSection({
    * usually outside the flight.
    */
   leagueFlight: boolean;
+  /** #3174: nobody in the group can approve my card, for example because the others are guests. */
+  noPeerApproves: boolean;
   /** #3174: the scorecard a cup group keeps for its matches. */
   isRoundCard: boolean;
   /** #1441: limits «all holes filled» + the next-hole scan to the game's segment. */
@@ -186,7 +189,13 @@ export async function PrimaryCtaSection({
       nextHole={openHole ?? segmentHoles[0]}
       sibling={sibling}
       flightCardCount={flightCardCount}
-      pendingMessage={leagueFlight ? 'ctaSubmittedPendingMarker' : 'ctaSubmittedPendingApproval'}
+      pendingMessage={
+        leagueFlight
+          ? 'ctaSubmittedPendingMarker'
+          : noPeerApproves
+            ? 'ctaSubmittedPendingNoPeer'
+            : 'ctaSubmittedPendingApproval'
+      }
     />
   );
 }
@@ -286,7 +295,7 @@ function PrimaryCta({
   /** #2200: flightmates' cards I kept and can still deliver. 0 = no button. */
   flightCardCount: number;
   /** #2712: the line under a delivered card that waits for approval. */
-  pendingMessage: 'ctaSubmittedPendingApproval' | 'ctaSubmittedPendingMarker';
+  pendingMessage: 'ctaSubmittedPendingApproval' | 'ctaSubmittedPendingNoPeer' | 'ctaSubmittedPendingMarker';
 }) {
   const t = useTranslations('game.home');
   // #2200: the next thing to do once my own card is in.

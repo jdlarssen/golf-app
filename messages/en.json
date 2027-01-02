@@ -2790,6 +2790,7 @@
       "ctaReviewAndSubmit": "Review and submit",
       "ctaHolesFilled": "{count} of {total} holes entered",
       "ctaSubmittedPendingApproval": "Scorecard submitted — waiting for approval from another player.",
+      "ctaSubmittedPendingNoPeer": "Your card is in. Now it waits for approval.",
       "ctaSubmittedPendingMarker": "Your card is in. Now it waits for your marker.",
       "ctaSubmittedApproved": "Scorecard submitted and approved. Waiting for the organiser to finish the game.",
       "ctaDeliverFlight": "{count, plural, one {Submit the card you kept} other {Submit the cards you kept ({count})}}",

@@ -14,6 +14,7 @@ function player(
     user_id,
     flight_number,
     withdrawn_at: null,
+    is_guest: false,
     submitted_at: null,
     submitted_by_user_id: null,
     approved_at: null,
@@ -173,6 +174,23 @@ describe('resolveScorecardStamp — approval line', () => {
 
   it('pending: approval is required and missing', () => {
     expect(stamp(roster(), { requirePeerApproval: true })?.approval).toEqual({ kind: 'pending' });
+  });
+
+  // #3174: a guest never approves, so the card waits for the organiser.
+  it.each([
+    ['the others in the flight are guests', { is_guest: true }, { is_guest: true }, null],
+    ['one is a guest and the other has withdrawn', { is_guest: true }, { withdrawn_at: WITHDRAWN_AT }, null],
+    ['the only other player delivered the card', { is_guest: true }, {}, 'ola'],
+  ] as const)('pending, and nobody in the flight can approve: %s', (_why, anders, ola, deliveredBy) => {
+    const players = roster({ submitted_by_user_id: deliveredBy }, [player('eva', 2)]).map((p) =>
+      p.user_id === 'anders' ? { ...p, ...anders } : p.user_id === 'ola' ? { ...p, ...ola } : p,
+    );
+    expect(stamp(players)?.approval).toEqual({ kind: 'pending_no_peer' });
+  });
+
+  it('pending: one in the flight with an account is enough', () => {
+    const players = roster().map((p) => (p.user_id === 'anders' ? { ...p, is_guest: true } : p));
+    expect(stamp(players)?.approval).toEqual({ kind: 'pending' });
   });
 
   it('none: approval is not required and not given', () => {

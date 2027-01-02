@@ -91,6 +91,7 @@ import {
   eligibleForFlightAssignment,
   flightBuckets,
   flightIsFreeGrouping,
+  noPeerApproves,
   type FlightPlayer,
 } from '@/lib/games/flightScope';
 import { playerTeeOff } from '@/lib/games/flightTeeTimes';
@@ -1506,6 +1507,11 @@ export default async function GameHomePage({
                   approvedAt={me.approved_at}
                   requirePeerApproval={game.require_peer_approval}
                   leagueFlight={game.league_round_id != null}
+                  noPeerApproves={noPeerApproves(
+                    gwp.players.map((p) => ({ ...p, is_guest: p.users?.is_guest === true })),
+                    game.game_mode,
+                    [userId],
+                  )}
                   isRoundCard={game.is_round_card === true}
                   holeRange={holeRangeForGame(game)}
                   startType={gwp.game.start_type ?? 'first_tee'}

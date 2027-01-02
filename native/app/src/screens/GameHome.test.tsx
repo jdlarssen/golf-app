@@ -1694,10 +1694,10 @@ describe('GameHome — spillet finnes ikke', () => {
 
 // #2688: den som starter en ligaflight er `created_by`, men ikke arrangør.
 describe('GameHome i en ligaflight (#2688)', () => {
-  async function renderFlight(game: Partial<BundleGame>, mePlayer: Partial<BundlePlayer> = {}) {
+  async function renderFlight(game: Partial<BundleGame>, mePlayer: Partial<BundlePlayer> = {}, mate: Partial<BundlePlayer> = {}) {
     mockState.bundle = homeBundle({
       game: { createdBy: 'me', ...game },
-      players: [homePlayer({ userId: 'me', ...mePlayer }), homePlayer({ userId: 'ola' })],
+      players: [homePlayer({ userId: 'me', ...mePlayer }), homePlayer({ userId: 'ola', ...mate })],
     });
     mockState.scores = [];
     await render(
@@ -1764,6 +1764,14 @@ describe('GameHome i en ligaflight (#2688)', () => {
     const delivered = { submittedAt: at, submittedByUserId: 'me' };
     await renderFlight({ requirePeerApproval: true }, delivered);
     expect(screen.getByTestId('submitted-banner')).toHaveTextContent('Kortet er levert. Nå venter det på en makker.');
+  });
+
+  // #3174: en gjest godkjenner aldri, så kortet venter ikke på en makker.
+  it('sier bare «godkjenning» når de andre i gruppa er gjester', async () => {
+    const at = '2026-09-29T09:00:00.000Z';
+    const delivered = { submittedAt: at, submittedByUserId: 'me' };
+    await renderFlight({ requirePeerApproval: true }, delivered, { isGuest: true });
+    expect(screen.getByTestId('submitted-banner')).toHaveTextContent('Kortet er levert. Nå venter det på godkjenning.');
   });
 });
 
