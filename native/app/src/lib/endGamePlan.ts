@@ -16,6 +16,7 @@
 // så de kan ikke bli uenige (AGENTS.md felle 4).
 import { finishWithdrawalOffered } from '../../../../lib/games/softWithdrawRule';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
+import { inNameOrder } from './display';
 import { finishDoorOf } from './finishDoor';
 import { isGameOrganiser } from './gameOrganiser';
 import { cardModeFor } from './teamPlay';
@@ -64,7 +65,7 @@ export interface MissingEntry {
 }
 
 export interface FinishPlan {
-  /** Ikke-trukkede spillere, i roster-rekkefølge. Kåringen velges blant disse. */
+  /** Ikke-trukkede spillere, etter navn som alle listene her ({@link inNameOrder}). Kåringen velges blant disse. */
   active: BundlePlayer[];
   /** Aktive uten levert kort. */
   missing: MissingEntry[];
@@ -164,7 +165,7 @@ export function buildFinishPlan(
   const withdrawalSupported =
     finishWithdrawalOffered({ tournamentId: game.tournamentId, mode: cardModeFor(game) });
   const roster = splitFinishRoster(
-    bundle.players,
+    inNameOrder(bundle.players),
     (player) => player,
     game.requirePeerApproval,
   );
@@ -201,7 +202,7 @@ export function buildFinishPlan(
  * leses herfra, så de kan ikke bli uenige (AGENTS.md felle 4).
  */
 export interface FinishBlockers {
-  /** Leverte kort som venter på godkjenning, i roster-rekkefølge. */
+  /** Leverte kort som venter på godkjenning, etter navn. */
   unapproved: BundlePlayer[];
   /** Spillere uten kort som ikke er huket av. */
   unacknowledged: BundlePlayer[];

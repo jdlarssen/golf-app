@@ -36,6 +36,19 @@ export function displayName(player: {
 }
 
 /**
+ * Spillerne etter navnet på skjermen, så etter id (#3199). Serveren lover ingen
+ * rekkefølge, så en side som henter på nytt mens den står åpen, må sortere selv. Ellers
+ * kan to rader bytte plass mens noen trykker.
+ */
+export function inNameOrder<P extends { userId: string; name: string | null; nickname: string | null }>(
+  players: readonly P[],
+): P[] {
+  return [...players].sort(
+    (a, b) => displayName(a).localeCompare(displayName(b), 'nb') || (a.userId < b.userId ? -1 : 1),
+  );
+}
+
+/**
  * Kort navn til billettens navneliste (#2255): fornavnet, ellers kallenavnet
  * (`playerFirstName`, #2813), ellers samme plassholder som over. Bare for en
  * spiller som står alene: der flere står sammen, bruk {@link shortDisplayNames}.

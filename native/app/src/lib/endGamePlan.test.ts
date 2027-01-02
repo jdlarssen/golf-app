@@ -172,6 +172,24 @@ describe('buildFinishPlan', () => {
     expect(plan.unapproved).toEqual([]);
   });
 
+  // #3199: serveren lover ingen rekkefølge, og siden henter på nytt hvert 20. sekund. Da
+  // kunne to rader bytte plass mens arrangøren trykket.
+  it('listene står etter navn, så etter id, uansett rekkefølgen spillerne kommer i', () => {
+    const rows = [
+      player({ userId: 'u4', name: 'Åse', submittedAt: SUBMITTED }),
+      player({ userId: 'u3', name: 'Ola' }),
+      player({ userId: 'u2', name: 'Ola' }),
+      player({ userId: 'u1', name: 'Øyvind', submittedAt: SUBMITTED }),
+      player({ userId: 'u0', name: null, nickname: 'Bamse' }),
+    ];
+    for (const players of [rows, [...rows].reverse()]) {
+      const plan = buildFinishPlan(bundle(players, { requirePeerApproval: true }), ME);
+      expect(plan.active.map((p) => p.userId)).toEqual(['u0', 'u2', 'u3', 'u1', 'u4']);
+      expect(plan.missing.map((entry) => entry.player.userId)).toEqual(['u0', 'u2', 'u3']);
+      expect(plan.unapproved.map((p) => p.userId)).toEqual(['u1', 'u4']);
+    }
+  });
+
   it('i en cup trekker ikke avslutningen noen: det er «Styr cupen» som gjør det (#2752)', () => {
     const plan = buildFinishPlan(
       bundle(
@@ -196,8 +214,8 @@ describe('buildFinishPlan', () => {
     // Arrangørens EGEN rad kan ikke trekkes: `guard_game_players_self_update`
     // (0147) svarer 42501 uansett hva appen prøver.
     expect(plan.missing).toEqual([
-      { player: expect.objectContaining({ userId: ME }), withdrawable: false },
       { player: expect.objectContaining({ userId: MATE }), withdrawable: true },
+      { player: expect.objectContaining({ userId: ME }), withdrawable: false },
     ]);
   });
 
@@ -313,7 +331,7 @@ describe('winnerCandidates (#2284)', () => {
     );
     const ids = (acknowledged: Set<string>) =>
       winnerCandidates(plan, acknowledged).map((p) => p.userId);
-    expect(ids(new Set())).toEqual([ME, MATE, THIRD]);
+    expect(ids(new Set())).toEqual([MATE, ME, THIRD]);
     expect(ids(new Set([MATE]))).toEqual([ME, THIRD]);
   });
 
@@ -331,7 +349,7 @@ describe('winnerCandidates (#2284)', () => {
     );
     expect(
       winnerCandidates(noWd, new Set([MATE])).map((p) => p.userId),
-    ).toEqual([ME, MATE]);
+    ).toEqual([MATE, ME]);
   });
 });
 
