@@ -7,16 +7,24 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factoryen heises over importene og må bruke require */
 import { act, renderHook } from '@testing-library/react-native';
 import { GameNotFoundError } from '../data/gameNotFound';
-import { GAME_BUNDLE_TIMEOUT_MS, useGameBundle } from './useGameData';
+import { isDeviceOnline } from '../test/syncTriggersMock';
+import { GAME_BUNDLE_RETRY_PAUSE_MS, GAME_BUNDLE_TIMEOUT_MS, useGameBundle } from './useGameData';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 
+// `mockFocus.leave()` er en annen side oppå denne: fokuset går, men siden står montert.
+const mockFocus: { leave: () => void } = { leave: () => undefined };
 jest.mock('@react-navigation/native', () => ({
-  useFocusEffect: (callback: () => void) => {
+  useFocusEffect: (callback: () => void | (() => void)) => {
     const { useEffect } = require('react') as typeof import('react');
-    useEffect(callback, [callback]);
+    useEffect(() => {
+      const cleanup = callback();
+      mockFocus.leave = () => cleanup?.();
+      return cleanup;
+    }, [callback]);
   },
 }));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 
 jest.mock('./useOnResume', () => ({ useOnResume: () => undefined }));
 
@@ -38,6 +46,7 @@ beforeEach(() => {
   loadGameBundle.mockReset();
   refreshGameBundle.mockReset();
   forgetGameBundle.mockClear();
+  isDeviceOnline.mockReturnValue(true);
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
@@ -49,9 +58,17 @@ afterEach(() => {
 it('gir opp en henting som henger, og en ny henting kan lykkes', async () => {
   jest.useFakeTimers();
   loadGameBundle.mockResolvedValue(undefined);
-  refreshGameBundle.mockReturnValueOnce(new Promise(() => undefined)); // henger for alltid
+  refreshGameBundle.mockReturnValue(new Promise(() => undefined)); // henger for alltid
   const { result } = await renderHook(() => useGameBundle('g1'));
   expect(result.current.loading).toBe(true);
+
+  // #3199: den første gir opp, og den andre starter med en gang. Hjulet står hele tiden.
+  await act(async () => {
+    jest.advanceTimersByTime(GAME_BUNDLE_TIMEOUT_MS);
+  });
+  expect(refreshGameBundle).toHaveBeenCalledTimes(2);
+  expect(result.current.loading).toBe(true);
+  expect(result.current.errorText).toBeNull();
 
   await act(async () => {
     jest.advanceTimersByTime(GAME_BUNDLE_TIMEOUT_MS - 1);
@@ -65,6 +82,7 @@ it('gir opp en henting som henger, og en ny henting kan lykkes', async () => {
   expect(result.current.bundle).toBeNull();
   expect(result.current.errorText).not.toBeNull();
   expect(result.current.notFound).toBe(false);
+  expect(refreshGameBundle).toHaveBeenCalledTimes(2);
 
   // «Prøv igjen»: neste henting kommer fram.
   refreshGameBundle.mockResolvedValueOnce(CACHED);
@@ -143,6 +161,8 @@ it('avbryter selve hentingen når taket nås, og sier ingenting etter unmount', 
   });
   expect(signal.aborted).toBe(true);
 
+  await unmount();
+
   // En ny henting som henger, og så forsvinner skjermen før taket.
   const { result: second, unmount: unmountSecond } = await renderHook(() => useGameBundle('g2'));
   void second;
@@ -152,10 +172,10 @@ it('avbryter selve hentingen når taket nås, og sier ingenting etter unmount', 
     jest.advanceTimersByTime(GAME_BUNDLE_TIMEOUT_MS);
   });
   expect((console.error as jest.Mock).mock.calls.length).toBe(errorsBefore);
-  await unmount();
 });
 
 it('«Prøv igjen» uten lagret pakke viser at det hentes', async () => {
+  isDeviceOnline.mockReturnValue(false);
   loadGameBundle.mockResolvedValue(undefined);
   refreshGameBundle.mockRejectedValueOnce(new TypeError('Network request failed'));
   const { result } = await renderHook(() => useGameBundle('g1'));
@@ -175,6 +195,130 @@ it('«Prøv igjen» uten lagret pakke viser at det hentes', async () => {
   });
   expect(result.current.loading).toBe(false);
   expect(result.current.bundle).toBe(FRESH);
+});
+
+// #3199: på en ny telefon er første henting av runden ofte den tregeste, og den ga opp
+// etter ett forsøk. Uten noe å vise prøver den én gang til av seg selv.
+describe('andre forsøk når telefonen ikke har noe å vise', () => {
+  const HANGING = () => new Promise(() => undefined);
+  const wait = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    loadGameBundle.mockResolvedValue(undefined);
+  });
+
+  it('det andre forsøket kommer fram: runden vises, uten feil på veien', async () => {
+    refreshGameBundle.mockReturnValueOnce(HANGING()).mockResolvedValueOnce(FRESH);
+    const { result } = await renderHook(() => useGameBundle('g1'));
+    await wait(GAME_BUNDLE_TIMEOUT_MS);
+
+    expect(result.current.bundle).toBe(FRESH);
+    expect(result.current.errorText).toBeNull();
+    expect(result.current.loading).toBe(false);
+  });
+
+  it('feilet den første fort, venter den andre ett sekund', async () => {
+    refreshGameBundle.mockRejectedValueOnce(new Error('503')).mockResolvedValueOnce(FRESH);
+    const { result } = await renderHook(() => useGameBundle('g1'));
+    await wait(GAME_BUNDLE_RETRY_PAUSE_MS - 1);
+    expect(refreshGameBundle).toHaveBeenCalledTimes(1);
+    expect(result.current.loading).toBe(true);
+
+    await wait(1);
+    expect(refreshGameBundle).toHaveBeenCalledTimes(2);
+    expect(result.current.bundle).toBe(FRESH);
+  });
+
+  it.each<[string, () => void]>([
+    ['telefonen har en lagret kopi', () => loadGameBundle.mockResolvedValue(CACHED)],
+    ['telefonen sier at den er uten nett', () => isDeviceOnline.mockReturnValue(false)],
+  ])('bare ett forsøk når %s', async (_when, arrange) => {
+    arrange();
+    refreshGameBundle.mockRejectedValue(new TypeError('Network request failed'));
+    const { result } = await renderHook(() => useGameBundle('g1'));
+    await wait(GAME_BUNDLE_RETRY_PAUSE_MS);
+
+    expect(refreshGameBundle).toHaveBeenCalledTimes(1);
+    expect(result.current.loading).toBe(false);
+    expect(result.current.errorText).not.toBeNull();
+  });
+
+  it('nettet feiler før telefonen har lest kopien sin: den venter på lesingen, og prøver ikke igjen', async () => {
+    const stored = deferred<unknown>();
+    loadGameBundle.mockReturnValue(stored.promise);
+    refreshGameBundle.mockRejectedValue(new TypeError('Network request failed'));
+    const { result } = await renderHook(() => useGameBundle('g1'));
+    await act(async () => stored.resolve(CACHED));
+    expect(result.current.bundle).toBe(CACHED);
+    expect(result.current.answered).toBe(true);
+    await wait(GAME_BUNDLE_RETRY_PAUSE_MS);
+    expect(refreshGameBundle).toHaveBeenCalledTimes(1);
+  });
+
+  it('bare ett forsøk når runden er borte', async () => {
+    refreshGameBundle.mockRejectedValue(new GameNotFoundError('g1'));
+    const { result } = await renderHook(() => useGameBundle('g1'));
+    await wait(GAME_BUNDLE_RETRY_PAUSE_MS);
+
+    expect(refreshGameBundle).toHaveBeenCalledTimes(1);
+    expect(result.current.notFound).toBe(true);
+  });
+
+  it.each<[string, number, () => Promise<never>]>([
+    ['etter en henting som hang', GAME_BUNDLE_TIMEOUT_MS, HANGING as () => Promise<never>],
+    ['i pausen etter en rask feil', GAME_BUNDLE_RETRY_PAUSE_MS, () => Promise.reject(new Error('503'))],
+  ])('har spilleren gått ut av siden, starter ikke den andre (%s)', async (_when, ms, first) => {
+    refreshGameBundle.mockImplementation(first);
+    const { unmount } = await renderHook(() => useGameBundle('g1'));
+    await unmount();
+    await wait(ms);
+    expect(refreshGameBundle).toHaveBeenCalledTimes(1);
+
+    // Samme når en annen side ligger oppå. Kommer spilleren tilbake, henter fokuset på nytt.
+    refreshGameBundle.mockClear();
+    await renderHook(() => useGameBundle('g1'));
+    mockFocus.leave();
+    await wait(ms);
+    expect(refreshGameBundle).toHaveBeenCalledTimes(1);
+  });
+
+  it('har spilleren gått til en annen runde, starter ikke den andre, og et sent svar vises ikke', async () => {
+    const lateG1 = deferred<unknown>();
+    const other = { game: { id: 'g2' }, players: [], fetchedAt: '2026-10-19T08:00:00.000Z' };
+    // g1 henger i begge forsøkene, og det andre svarer etter at spilleren er på g2.
+    refreshGameBundle.mockReturnValueOnce(HANGING()).mockReturnValueOnce(lateG1.promise);
+    const { result, rerender } = await renderHook(({ id }: { id: string }) => useGameBundle(id), {
+      initialProps: { id: 'g1' },
+    });
+    await wait(GAME_BUNDLE_TIMEOUT_MS);
+    refreshGameBundle.mockReturnValueOnce(HANGING());
+    await rerender({ id: 'g2' });
+    await act(async () => lateG1.resolve(CACHED));
+    expect(result.current.bundle).toBeNull();
+    expect(result.current.loading).toBe(true);
+
+    // Fra g2 til g3 mens den første hentingen av g2 går: bare g3 hentes videre.
+    refreshGameBundle.mockResolvedValue(other);
+    await rerender({ id: 'g3' });
+    await wait(GAME_BUNDLE_TIMEOUT_MS);
+    expect(refreshGameBundle.mock.calls.map(([id]) => id as string)).toEqual(['g1', 'g1', 'g2', 'g3']);
+  });
+
+  it('feiler den første mens en nyere henting går, står hjulet til den nyere har svart', async () => {
+    const older = deferred<unknown>();
+    const newer = deferred<unknown>();
+    refreshGameBundle.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
+    const { result } = await renderHook(() => useGameBundle('g1'));
+    await act(async () => void result.current.refresh());
+    await act(async () => older.reject(new Error('503')));
+    expect(result.current.loading).toBe(true);
+    expect(result.current.errorText).toBeNull();
+
+    await act(async () => newer.resolve(FRESH));
+    expect(result.current.bundle).toBe(FRESH);
+    expect(refreshGameBundle).toHaveBeenCalledTimes(2);
+  });
 });
 
 // #1954 D2 (søsken-funn): et varseltrykk navigerer til GameHome med en annen

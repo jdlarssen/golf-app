@@ -62,6 +62,7 @@ import { REFUSED_WRITE_ERROR } from '../../../../lib/sync/classifyError';
 import { Scorecard } from './Scorecard';
 import { rangeForSegment, type NamedSegment } from '../../../../lib/scoring/holeSegment';
 import { expectBarFollowsTheRule } from '../test/fixedBar';
+import { isDeviceOnline } from '../test/syncTriggersMock';
 
 const GAME_ID = 'game-1';
 
@@ -1825,6 +1826,7 @@ describe('Scorecard', () => {
   });
 
   it('sier fra når spillet ikke kunne hentes, i stedet for å stå på «Henter scorekortet …» (#1954 A2)', async () => {
+    isDeviceOnline.mockReturnValue(false); // ellers prøver siden én gang til av seg selv
     // Ingen bundel i cachen og en henting som feiler (nettet falt): skjermen
     // skal si det, som hull- og tavleskjermen gjør, ikke vente for alltid.
     mockState.bundle = undefined;
@@ -1834,6 +1836,7 @@ describe('Scorecard', () => {
     await render(scorecardElement(GAME_ID, jest.fn()));
 
     await waitFor(() => expect(screen.getByTestId('scorecard-error')).toBeTruthy());
+    isDeviceOnline.mockReturnValue(true);
     // #1954 D2: en vei videre, som de andre spillskjermene (blokka er testet i GameLoadFailed.test).
     expect(screen.getByTestId('game-retry')).toBeTruthy();
     const calls = refreshGameBundle.mock.calls.length;

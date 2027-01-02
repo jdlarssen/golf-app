@@ -18,6 +18,7 @@ import type { ScreenProps } from '../navigation';
 import { stackNavigation } from '../test/stackNavigation';
 import { Approve } from './Approve';
 import { expectBarFollowsTheRule } from '../test/fixedBar';
+import { isDeviceOnline } from '../test/syncTriggersMock';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 jest.mock('react-native-safe-area-context', () => require('../test/safeAreaMock').safeAreaMock());
@@ -454,6 +455,7 @@ describe('Approve', () => {
   });
 
   it('sier fra når spillet ikke kunne hentes, i stedet for å stå på «Henter …» (#1954 A2)', async () => {
+    isDeviceOnline.mockReturnValueOnce(false); // ellers prøver siden én gang til av seg selv
     // Ingen bundel i cachen og en henting som feiler (nettet falt): skjermen
     // skal si det, som hull- og tavleskjermen gjør, ikke vente for alltid.
     mockState.bundle = null;

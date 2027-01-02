@@ -23,7 +23,7 @@ import { stackNavigation } from '../test/stackNavigation';
 import { holeScores, homeBundle, homePlayer } from '../test/homeFixtures';
 import { THREE_BY_SIX } from '../test/mixedRoundFixtures';
 import { roundMatch } from '../test/roundCardFixtures';
-import { fireForeground } from '../test/syncTriggersMock';
+import { fireForeground, isDeviceOnline } from '../test/syncTriggersMock';
 import { GameHome, RosterRow } from './GameHome';
 import { setBottomInset, bottomPadding } from '../test/safeAreaMock';
 
@@ -1639,6 +1639,7 @@ describe('GameHome — spillet finnes ikke', () => {
   });
 
   it('«Prøv igjen» henter spillet på nytt etter en nettfeil', async () => {
+    isDeviceOnline.mockReturnValueOnce(false); // ellers prøver siden én gang til av seg selv
     const { refreshGameBundle } = require('../data/gameBundle') as { refreshGameBundle: jest.Mock };
     mockState.bundle = null;
     refreshGameBundle.mockRejectedValueOnce(new TypeError('Network request failed'));
@@ -1650,6 +1651,7 @@ describe('GameHome — spillet finnes ikke', () => {
   });
 
   it('en nettfeil ber fortsatt om å sjekke nettet', async () => {
+    isDeviceOnline.mockReturnValueOnce(false); // ellers prøver siden én gang til av seg selv
     const { refreshGameBundle } = require('../data/gameBundle') as { refreshGameBundle: jest.Mock };
     mockState.bundle = null;
     refreshGameBundle.mockRejectedValueOnce(new TypeError('Network request failed'));
