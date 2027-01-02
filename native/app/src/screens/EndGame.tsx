@@ -188,6 +188,7 @@ type Notice = { text: string; at: NoticeAt; blocked?: boolean; cards?: RefusedCa
 
 export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   const { colors, scheme, ui } = useTheme();
+  const wrap = useWrappingRow();
   const { gameId } = route.params;
   // #2203: «Alle har levert» og påminnelsen om et spill som står stille lenker
   // til avslutt-siden; her i appen er det denne skjermen. #2759: de står til spillet
@@ -811,8 +812,8 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
           </View>
         ) : (
           <Card style={styles.progress} testID="end-game-progress">
-            <View style={styles.progressHead}>
-              <Text style={[styles.progressLabel, { color: colors.text }]}>
+            <View style={[styles.progressHead, wrap.row]}>
+              <Text style={[styles.progressLabel, wrap.text, { color: colors.text }]}>
                 {END_GAME_TEXT.deliveredHeading}
               </Text>
               <Text style={[styles.progressCount, { color: colors.text }]}>
