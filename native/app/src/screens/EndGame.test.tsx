@@ -30,8 +30,8 @@
 // Selve setningene er dekket av `lib/endGameCopy.test.ts`; det som testes her
 // er at riktig oversetter brukes på riktig sted.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { AccessibilityInfo, Alert, StyleSheet } from 'react-native';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo, Alert, Dimensions, StyleSheet } from 'react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { noticeMovesPage } from '../test/noticeMovesPage';
 import { bottomPadding, setBottomInset } from '../test/safeAreaMock';
 import { fetchCupManage } from '../data/cupManage';
@@ -1558,6 +1558,32 @@ describe('EndGame', () => {
 
     expect(screen.getByTestId('end-game-withdraw-self')).toBeTruthy();
   });
+  // Navnet delte linja med «Uten kort» og ble brutt inne i ordet.
+  it.each([
+    [1, undefined, 0, 'right'],
+    [3.1, 'wrap', '70%', 'left'],
+  ])('«Dette lagres» med skrift %s', async (fontScale, flexWrap, flexBasis, textAlign) => {
+    const before = Dimensions.get('window');
+    setBundle(
+      [
+        player({ userId: mockMe, submittedAt: '2026-09-01T09:00:00.000Z' }),
+        player({ userId: MATE, submittedAt: '2026-09-01T09:10:00.000Z' }),
+      ],
+      { sideTournamentEnabled: true, sideLdCount: 1, sideCtpCount: 0 },
+    );
+    await renderScreen();
+    await pickWinner('ld-1', MATE);
+    await fireEvent.press(screen.getByTestId('end-game-submit'));
+    await act(async () => Dimensions.set({ window: { ...before, fontScale } }));
+
+    const row = screen.getByTestId('end-game-saved-ld-1');
+    const styleOf = (text: RegExp) => StyleSheet.flatten(within(row).getByText(text).props.style);
+    expect(StyleSheet.flatten(row.props.style).flexWrap).toBe(flexWrap);
+    expect(styleOf(/drive/i).flexBasis ?? 0).toBe(flexBasis);
+    expect(styleOf(/Makker Makkersen/).textAlign).toBe(textAlign);
+    await act(async () => Dimensions.set({ window: before }));
+  });
+
   it('viser bekreft-steget, går tilbake med valgene i behold, og lander på tavla (#2578)', async () => {
     (fetchOwnProfile as jest.Mock).mockResolvedValueOnce({ isAdmin: true });
     setBundle(

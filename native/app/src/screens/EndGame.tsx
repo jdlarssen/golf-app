@@ -162,6 +162,7 @@ import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../theme';
 import { SearchScrollView } from '../components/KeyboardInset';
+import { useWrappingRow } from '../components/LineText';
 import { NoticeText } from '../components/NoticeText';
 
 /** Hvor ofte siden henter på nytt mens arrangøren venter på de andre. */
@@ -1303,6 +1304,7 @@ function ConfirmStep({
   onCancel: () => void;
 }) {
   const { colors } = useTheme();
+  const wrap = useWrappingRow();
   const saved = [
     { key: 'result', label: END_GAME_TEXT.resultLabel, value: resultText },
     ...rows,
@@ -1364,6 +1366,8 @@ function ConfirmStep({
               key={row.key}
               style={[
                 styles.savedRow,
+                wrap.row,
+                wrap.row && styles.savedRowWrapped,
                 // Tegningens rad er 50 pluss streken under (content-box).
                 index < saved.length - 1 && {
                   minHeight: 51,
@@ -1373,8 +1377,8 @@ function ConfirmStep({
               ]}
               testID={`end-game-saved-${row.key}`}
             >
-              <Text style={[styles.savedLabel, { color: colors.muted }]}>{row.label}</Text>
-              <Text style={[styles.savedValue, { color: colors.text }]}>{row.value}</Text>
+              <Text style={[styles.savedLabel, wrap.text, { color: colors.muted }]}>{row.label}</Text>
+              <Text style={[styles.savedValue, wrap.row && styles.savedValueWrapped, { color: colors.text }]}>{row.value}</Text>
             </View>
           ))}
         </Card>
@@ -1944,6 +1948,9 @@ const styles = StyleSheet.create({
     minHeight: 50,
     paddingHorizontal: 14,
   },
+  // Stor skrift: navnet står under ordet, med luft til streken.
+  savedRowWrapped: { rowGap: 2, paddingVertical: 10 },
+  savedValueWrapped: { textAlign: 'left' },
   savedLabel: { ...interLine(14, 17), fontFamily: FONTS.sans },
   savedValue: {
     ...interLine(15, 19, { multiline: true }),
