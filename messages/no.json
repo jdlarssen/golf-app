@@ -5164,6 +5164,7 @@
         "summary": "{players, plural, one {# spiller} other {# spillere}} · {flights, plural, one {# flight} other {# flighter}}",
         "suggestButton": "Foreslå inndeling",
         "suggestingBusy": "Deler inn…",
+        "guestsLeft": "{count, plural, one {I flight {numbers} er det bare gjester igjen, og ingen kan levere kortene. Flytt noen med konto dit.} other {I flight {numbers} er det bare gjester igjen, og ingen kan levere kortene. Flytt noen med konto til hver flight.}}",
         "flightOptionN": "Flight {n}",
         "flightMeta": "{count, plural, one {# spiller} other {# spillere}} · snitt HCP {avg}",
         "emptyFlight": "Ingen spillere ennå",

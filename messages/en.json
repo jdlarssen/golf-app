@@ -5164,6 +5164,7 @@
         "summary": "{players, plural, one {# player} other {# players}} · {flights, plural, one {# flight} other {# flights}}",
         "suggestButton": "Suggest assignment",
         "suggestingBusy": "Assigning…",
+        "guestsLeft": "{count, plural, one {Flight {numbers} has only guests left, and nobody can submit their cards. Move someone with an account there.} other {Flights {numbers} have only guests left, and nobody can submit their cards. Move someone with an account to each flight.}}",
         "flightOptionN": "Flight {n}",
         "flightMeta": "{count, plural, one {# player} other {# players}} · avg HCP {avg}",
         "emptyFlight": "No players yet",
