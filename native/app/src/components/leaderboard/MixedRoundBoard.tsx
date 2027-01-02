@@ -369,7 +369,7 @@ const styles = StyleSheet.create({
   part: { paddingVertical: 9, paddingHorizontal: 12, gap: 6 },
   partTop: { flexDirection: 'row', alignItems: 'center' },
   holes: { width: HOLES_W },
-  holesInline: { marginRight: 4 },
+  holesInline: { marginRight: 12 },
   holesText: { ...fraunces(500, 15, 20) },
   game: { ...interLine(13, 20, { multiline: true }), fontFamily: FONTS.sans },
   seat: { textAlign: 'center' },

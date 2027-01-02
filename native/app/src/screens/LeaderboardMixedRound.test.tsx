@@ -181,6 +181,8 @@ describe('stillingen i Byttelag', () => {
     textSize(2);
     await show(mixedBundle(), cupScores({ through: 3, lost: LOST }));
     expect(screen.getByTestId('mixed-round-part-1–3')).toHaveTextContent(/Selma 1Aksel 1Tuva –Even –/);
+    // Her er det ingen kolonner, så hullene trenger luft fram til spillet.
+    expect(StyleSheet.flatten(screen.getByText('1–3').props.style).marginRight).toBeGreaterThanOrEqual(12);
   });
 });
 
