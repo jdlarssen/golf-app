@@ -12,7 +12,7 @@ import { holeCountForRange, isHoleInRange } from '@/lib/games/holeScope';
 import type { HoleCounts } from '@/lib/games/finishGaps';
 import { undeliveredBack9SiblingUserIds } from '@/lib/games/segmentSibling';
 import { guestsNobodyDelivers } from '@/lib/games/flightDelivery';
-import { isDecidedMatch } from '@/lib/games/decidedMatch';
+import { isDecidedGame, matchesReading } from '@/lib/games/decidedMatch';
 import { filledHolesByPlayer } from '@/lib/games/filledHoles';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import { cardModeOf, type GameMode, type GameModeConfig } from '@/lib/scoring/modes/types';
@@ -101,7 +101,7 @@ export type ReminderPreview =
       /**
        * Holes entered by each active player without a card, and who has delivered
        * a card that lacks holes, for the finish pages. Both are empty for a match
-       * that is won: the holes after that are not played.
+       * that is won, and for a round where every match is: the holes after that are not played.
        * For a cup match they are the round's: that is where its strokes are.
        */
       holes: HoleCounts;
@@ -143,6 +143,11 @@ function latestReminder(players: readonly PlayerRow[]): string | null {
     latestMs = ms;
   }
   return latest;
+}
+
+async function isDecided(admin: ReturnType<typeof getAdminClient>, game: GameRow, playerIds: string[]): Promise<boolean> {
+  const matches = await matchesReading(admin, [game]);
+  return isDecidedGame(admin, game, playerIds, matches && (matches.get(game.id) ?? []));
 }
 
 /**
@@ -219,10 +224,11 @@ async function loadReminderContext(
     mode: cardModeOf(game.game_mode, game.mode_config),
   });
 
-  // A match won on hole 14 is over, so nobody in it lacks holes. The result is only
-  // read when someone does.
-  const lacksHoles = players.some((p) => p.withdrawn_at == null && (entered.get(p.user_id) ?? 0) < expectedHoles);
-  const decided = lacksHoles && (await isDecidedMatch(admin, game));
+  // A match won on hole 14 is over, so nobody in it lacks holes, and neither does anyone
+  // on a round card when all its matches are. The result is only read when someone does.
+  const active = players.filter((p) => p.withdrawn_at == null).map((p) => p.user_id);
+  const lacksHoles = active.some((id) => (entered.get(id) ?? 0) < expectedHoles);
+  const decided = lacksHoles && (await isDecided(admin, game, active));
   const filledByUser = decided ? new Map(players.map((p) => [p.user_id, expectedHoles])) : entered;
 
   // #1466: on a split-cup front9 host, a player whose back9 sibling is still

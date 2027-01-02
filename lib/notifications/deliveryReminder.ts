@@ -9,7 +9,7 @@ import {
 } from '@/lib/games/deliveryReminderSweep';
 import { undeliveredBack9SiblingUserIds } from '@/lib/games/segmentSibling';
 import { undeliveredFrontNineCards } from '@/lib/games/segmentCards';
-import { isDecidedMatch } from '@/lib/games/decidedMatch';
+import { isDecidedGame, type ReadingMatch } from '@/lib/games/decidedMatch';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
 import { selectAllRows } from '@/lib/supabase/selectAllRows';
 import { notify } from './notify';
@@ -128,6 +128,9 @@ const SWEEP_LOG_PREFIX = 'deliveryReminderSweep';
  * kort purres én gang (eierens svar 2026-09-27: «Et kvarter, én gang»).
  * Kom ikke varselet inn, ryddes stempelet igjen, så neste sveip prøver på nytt.
  *
+ * `matches`: matchene som leser slagene fra rundekortet (`matchesReading`). Ruta slår dem
+ * opp én gang for alle spillene. `null` betyr at oppslaget feilet.
+ *
  * Kaster ved en feilet lesing. Ruta fanger det per spill, så ett spill aldri
  * koster de andre påminnelsen. Selve sendingen er best-effort
  * (`sendDeliveryReminder`).
@@ -136,6 +139,7 @@ export async function runDeliveryReminderSweepForGame(
   admin: ReturnType<typeof getAdminClient>,
   game: SweepGame,
   now: number,
+  matches: readonly ReadingMatch[] | null,
 ): Promise<{ reminded: number }> {
   const { data: roster, error: rosterError } = await admin
     .from('game_players')
@@ -189,13 +193,15 @@ export async function runDeliveryReminderSweepForGame(
     undeliveredSiblingUserIds: await undeliveredBack9SiblingUserIds(admin, game),
     frontNineCards: await undeliveredFrontNineCards(admin, game),
   };
-  // #3174: a match won with holes left is over, as on «Avslutt». The result is read
+  // #3174: a match won with holes left is over, as on «Avslutt», and so is a round
+  // card when all its matches are (`isDecidedGame`). The result is read
   // only when it adds a card: a full card is reminded about either way.
   const full = deliveryReminderGroups(sweep);
   const ifDecided = deliveryReminderGroups({ ...sweep, decided: true });
   const cardCount = (list: typeof full) => list.flatMap((group) => group.cardUserIds).length;
+  const active = players.filter((p) => p.withdrawn_at == null).map((p) => p.user_id);
   const groups =
-    cardCount(ifDecided) > cardCount(full) && (await isDecidedMatch(admin, game)) ? ifDecided : full;
+    cardCount(ifDecided) > cardCount(full) && (await isDecidedGame(admin, game, active, matches)) ? ifDecided : full;
 
   const stamp = new Date(now).toISOString();
   let reminded = 0;

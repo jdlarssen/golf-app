@@ -49,6 +49,7 @@ type GameRow = {
   scheduled_tee_off_at: string | null;
   created_at: string | null;
   source_game_id: string | null;
+  is_round_card: boolean;
   course_id?: string;
   mode_config?: object;
 };
@@ -66,6 +67,8 @@ let db: {
     created_at: string | null;
   }[];
   undeliveredSiblings: { user_id: string }[];
+  /** #3174: the matches that read the round's strokes, and who is in them. */
+  matches: ReadingMatch[];
   /** Svaret stemplingen får. Byttes av testen som beviser 0-rader-loggingen. */
   stamp: QueryResponse;
   /** Settes for å bevise at en DB-feil bobler opp som et kast, ikke som `ok`. */
@@ -111,6 +114,7 @@ function respond(op: QueryOp): QueryResponse {
     if (value('id') === MATCH.id) return { data: MATCH };
     return { data: value('id') === GAME_ID ? db.game : null };
   }
+  if (op.table === 'games' && op.filters.some((f) => f.column === 'source_game_id' && f.op === 'in')) return { data: db.matches };
   // Eneste andre games-spørring er #1466-oppslaget etter back9-verter.
   if (op.table === 'games') return { data: db.back9Hosts };
   // Serves the page window like PostgREST does, capped at 1 000 rows (#1894).
@@ -126,6 +130,8 @@ function respond(op: QueryOp): QueryResponse {
     return { data: db.undeliveredSiblings };
   }
   if (op.table === 'game_players') {
+    const match = db.matches.find((m) => m.id === value('game_id'));
+    if (match) return { data: match.game_players };
     return db.readError === 'players' ? READ_ERROR : { data: db.players };
   }
   throw new Error(`uventet spørring: ${op.kind} ${op.table}`);
@@ -154,6 +160,7 @@ vi.mock('@/lib/notifications/deliveryReminder', () => ({
 
 import { sendDeliveryReminder } from '@/lib/notifications/deliveryReminder';
 import { previewReminder, sendReminders } from './remindUnsubmitted';
+import type { ReadingMatch } from './decidedMatch';
 
 const reminderMock = vi.mocked(sendDeliveryReminder);
 
@@ -185,6 +192,7 @@ beforeEach(() => {
       scheduled_tee_off_at: '2026-09-02T08:00:00+00:00',
       created_at: '2026-09-01T18:00:00+00:00',
       source_game_id: null,
+      is_round_card: false,
     },
     players: [
       player('ferdig'),
@@ -209,6 +217,7 @@ beforeEach(() => {
     ],
     back9Hosts: [],
     undeliveredSiblings: [],
+    matches: [],
     stamp: { data: [] },
     gameLookupThrows: false,
     readError: null,
@@ -431,6 +440,46 @@ describe('a match won before the last hole', () => {
     db.game = { ...db.game!, game_mode: 'stableford' };
     await expect(previewReminder(GAME_ID)).resolves.toMatchObject({ targetUserIds: [] });
     expect(fake.ops.map((op) => op.table)).not.toContain('course_holes');
+  });
+});
+
+/** #3174: the round card of a cup counts strokes, and the matches read it. */
+describe('a round card where the matches are won before the last hole', () => {
+  const singles = (one: string, two: string) =>
+    ({
+      id: `${one}-${two}`,
+      game_mode: 'singles_matchplay',
+      mode_config: { kind: 'singles_matchplay', team_size: 1, teams_count: 2, allowance_pct: 100 },
+      course_id: 'bane-1',
+      hole_from: 1,
+      hole_to: 18,
+      source_game_id: GAME_ID,
+      game_players: [one, two].map((id, i) => player(id, { team_number: i + 1, course_handicap: 0, tee_gender: 'mens' })),
+    }) as unknown as ReadingMatch;
+
+  beforeEach(() => {
+    db.game = { ...db.game!, game_mode: 'solo_strokeplay', tournament_id: 'cup-1', is_round_card: true, course_id: 'bane-1' };
+    db.players = [player('ola'), player('kari'), player('trukket', { withdrawn_at: '2026-09-02T09:00:00+00:00' })];
+    db.scores = ['ola', 'kari'].flatMap((id) =>
+      holes(id, 14).map((row) => ({ ...row, strokes: id === 'kari' && row.hole_number <= 5 ? 5 : 4 })),
+    );
+    db.matches = [singles('ola', 'kari')];
+  });
+
+  it('can be reminded about, and nothing is said about holes', async () => {
+    await expect(previewReminder(GAME_ID)).resolves.toMatchObject({
+      targetUserIds: ['ola', 'kari'],
+      unremindable: { unfinished: 0 },
+      holes: { byUser: {}, shortCards: [] },
+    });
+  });
+
+  it('needs the full cards when someone on it is in no match', async () => {
+    db.players.push(player('per'));
+    await expect(previewReminder(GAME_ID)).resolves.toMatchObject({
+      targetUserIds: [],
+      holes: { byUser: { ola: 14, kari: 14, per: 0 } },
+    });
   });
 });
 
