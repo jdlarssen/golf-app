@@ -195,8 +195,12 @@ describe('gruppene der du kan sende resultatet til en gjest', () => {
     scores: [],
     matches: [],
   });
-  const withGroups = (status: 'active' | 'finished') => {
-    snapshot = { ...cup(status), rounds: [card('kort-1', ['a']), card('kort-2', ['gjest-2']), card('kort-3', ['gjest-3'])] } as unknown as CupSnapshot;
+  const withGroups = (status: 'active' | 'finished', neverStarted?: string) => {
+    const roundCards = ['kort-1', 'kort-2', 'kort-3'].map((gameId) => ({
+      gameId,
+      status: gameId === neverStarted ? 'scheduled' : status,
+    }));
+    snapshot = { ...cup(status), roundCards, rounds: [card('kort-1', ['a']), card('kort-2', ['gjest-2']), card('kort-3', ['gjest-3'])] } as unknown as CupSnapshot;
     guestRows = [{ id: 'gjest-2' }, { id: 'gjest-3' }];
   };
   const manages = (yes: boolean) => {
@@ -209,6 +213,13 @@ describe('gruppene der du kan sende resultatet til en gjest', () => {
     withGroups('finished');
     manages(true);
     expect(await marked()).toEqual([false, true, false]);
+  });
+
+  // #3174: en runde som ikke ble spilt, har ingen resultater å sende.
+  it('ikke en gruppe som aldri startet, selv om cupen er ferdig', async () => {
+    withGroups('finished', 'kort-2');
+    manages(true);
+    expect(await marked()).toEqual([false, false, false]);
   });
 
   it.each([

@@ -1,18 +1,21 @@
 import 'server-only';
 import { gameOrganiserAccess } from '@/lib/api/appAuth';
 import { getAdminClient } from '@/lib/supabase/admin';
-import type { CupRound } from './cupLive';
+import type { CupSnapshot } from './getCupSnapshot';
 
 /**
- * The rounds of a finished cup where the caller sends a guest's result: someone in the
+ * The finished rounds of a cup where the caller sends a guest's result: someone in the
  * group is still a guest, and the caller organises the round (`gameOrganiserAccess`, the
  * rule `guestClaimScope` uses). It only decides a line of text on the cup page, so a
  * failed read gives no line instead of no cup.
  */
 export async function guestResultRounds(
   userId: string,
-  rounds: readonly Pick<CupRound, 'gameId' | 'players'>[],
+  cup: Pick<CupSnapshot, 'rounds' | 'roundCards'>,
 ): Promise<Set<string>> {
+  // #3174: a round nobody started has no result to send, also when the cup is finished.
+  const finished = new Set(cup.roundCards.filter((card) => card.status === 'finished').map((card) => card.gameId));
+  const rounds = cup.rounds.filter((round) => finished.has(round.gameId));
   const playerIds = [...new Set(rounds.flatMap((round) => round.players.map((player) => player.userId)))];
   if (playerIds.length === 0) return new Set();
 

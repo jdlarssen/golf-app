@@ -89,7 +89,7 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
     // Når cupen er ferdig, sier appen hvor arrangøren sender resultatet til gjestene.
     const guestResultGameIds =
       canManage === true && snapshot.tournament.status === 'finished'
-        ? await guestResultRounds(userId, snapshot.rounds)
+        ? await guestResultRounds(userId, snapshot)
         : undefined;
 
     const body: AppCupView = buildAppCupView(snapshot, {
