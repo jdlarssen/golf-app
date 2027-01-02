@@ -14,7 +14,7 @@ import { useTranslations } from 'next-intl';
 import { isStablefordFamily, type GameMode } from '@/lib/scoring/modes/types';
 import { settlementUnitKeyFor } from '@/lib/scoring/settlement';
 import { hcpAllowanceInPlay } from '@/lib/games/hcpAllowance';
-import { guestOnlyRoster } from '@/lib/games/guestOnlyRoster';
+import { guestOnlyGroups, guestOnlyRoster } from '@/lib/games/guestOnlyRoster';
 import {
   hasSideTournament,
   longestDriveForHoles,
@@ -2245,13 +2245,16 @@ export function useGameFormState({
   // round stops (guestOnlyRoster); the publish actions read the same rule
   // from the stored guest flag.
   // Editing a scheduled round publishes nothing, so the rule does not apply.
+  const guestIds = new Set(allPlayers.filter((p) => p.isGuest === true).map((p) => p.id));
   const guestOnly = publishes
     ? guestOnlyRoster({
         playerIds: selectedPlayerIds,
-        guestIds: new Set(allPlayers.filter((p) => p.isGuest === true).map((p) => p.id)),
+        guestIds,
         inviteEmailCount: inviteEmails.length,
       })
     : 'none';
+  // #3174: a team with only guests is said on «Klar?», and stops nothing.
+  const guestGroups = publishes ? guestOnlyGroups({ gameMode, players: orderedPayload, guestIds }) : null;
 
   const teamHandicapPctValid = isTexas
     ? texasHandicapPctValid
@@ -2595,6 +2598,7 @@ export function useGameFormState({
     playersValidForMode,
     canPublish,
     guestOnly,
+    guestGroups,
     pendingProfileCount,
     missingForPublish,
     missingForPublishCodes,

@@ -1521,6 +1521,8 @@
         "gross": "gross",
         "playersWarn": "{selected} of {expected}. You can add more later.",
         "playersGuestsOnly": "Only guests. Guests can't log in, so nobody can enter scores. Join yourself, or add a player with an account.",
+        "guestTeams": "{count, plural, one {Team {numbers} has only guests. Nobody can enter scores for the team. Swap in a player with an account.} other {Teams {numbers} have only guests. Nobody can enter scores for the teams. Swap in players with accounts.}}",
+        "guestFlights": "{count, plural, one {Flight {numbers} has only guests. Nobody can enter scores for them. Move someone with an account there.} other {Flights {numbers} have only guests. Nobody can enter scores for them. Move someone with an account to each flight.}}",
         "emailInvites": "{count} invited by email when you publish",
         "pendingProfiles": "{count, plural, one {1 awaiting profile} other {# awaiting profile}}",
         "source": {

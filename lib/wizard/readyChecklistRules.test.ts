@@ -155,6 +155,14 @@ describe('readyChecklist — only guests (#2570)', () => {
     });
   });
 
+  // #3174: the round can be published, so the row is amber and never red.
+  it('a team with only guests: an amber row, and a red row stays red', () => {
+    expect(row(readyChecklist({ ...BASE, guestGroups: true }), 'players').status).toBe('warn');
+    expect(row(readyChecklist({ ...BASE, guestGroups: true }), 'format').status).toBe('ok');
+    const blocked = readyChecklist({ ...BASE, guestGroups: true, codes: ['players'], messages: ['1 spiller til'] });
+    expect(row(blocked, 'players').status).toBe('block');
+  });
+
   it('only the players row carries the flag', () => {
     const rows = readyChecklist({
       ...BASE,

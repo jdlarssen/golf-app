@@ -2749,6 +2749,38 @@ describe('GameWizard: an address left in the e-mail field (#3199)', () => {
   });
 });
 
+// #3174: the rule is `guestOnlyGroups`, tested there. Here the row on step 5 is locked to it.
+describe('GameWizard: a flight or a team with only guests', () => {
+  const PLAYERS = EIGHT_PLAYERS.slice(0, 6).map((p, i) => ({ ...p, isGuest: i >= 4 }));
+
+  it('best ball: the players row is amber and says which flight, and the round can be published', () => {
+    renderWizard({
+      players: PLAYERS,
+      initialValues: {
+        game_mode: 'best_ball',
+        players: PLAYERS.map((p, i) => {
+          const team = Math.floor(i / 2) + 1;
+          return { user_id: p.id, team_number: team, flight_number: Math.ceil(team / 2) };
+        }),
+      },
+    });
+    pickKompisIntent();
+    clickNext();
+    chooseCourse('course-1');
+    chooseTee('tee-1');
+    setTeeOff(FUTURE_TEE_OFF);
+    clickNext();
+    fireEvent.click(screen.getByRole('button', { name: /^neste: lagene$/i }));
+    clickNext();
+    expectStep(5);
+
+    const row = screen.getByTestId('ready-row-players');
+    expect(row).toHaveAttribute('data-status', 'warn');
+    expect(row).toHaveTextContent('Flight 2 har bare gjester. Ingen kan føre slag for dem. Flytt noen med konto dit.');
+    expect(screen.getByRole('button', { name: /publiser og del/i })).toBeEnabled();
+  });
+});
+
 describe('GameWizard: «+ Gjest» (#3174)', () => {
   const ANNA: EarlierGuest = { id: 'anna', name: 'Anna', hcpIndex: 24.6, tee: 'D' };
   const BO: EarlierGuest = { id: 'bo', name: 'Bo', hcpIndex: -2, tee: 'M' };

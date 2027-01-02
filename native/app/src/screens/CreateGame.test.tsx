@@ -37,7 +37,7 @@ import { buildDraftPayload } from '../lib/wizardPayload';
 import { blockedWordLine } from '../lib/moderationCopy';
 import { CreateGame, blockedWordInDraft, readySettings } from './CreateGame';
 import { READY_TEXT } from '../lib/readyCopy';
-import { GUESTS_ONLY_NOTE } from '../lib/guestCopy';
+import { guestGroupsNote, GUESTS_ONLY_NOTE } from '../lib/guestCopy';
 import { CAP_START } from '../../../../lib/wizard/seatsAndDeadlineRules';
 import { expectBarFollowsTheRule } from '../test/fixedBar';
 
@@ -1640,6 +1640,44 @@ describe('CreateGame: «Minn gjengen på runden» (#2450)', () => {
     expect(screen.getByTestId('create-evening-reminder-preview')).toHaveTextContent(
       'TTørnyfre. kl. 20:00I morgen: Texas scramble09:00 på Losby Golfklubb. Gul tee, og du går ut i flight 1 med Ada, Ola og Per.',
     );
+  });
+});
+
+// #3174: reglene er `guestOnlyGroups` sine, og ordene `guestCopy.test.ts` sine. Her låses koblingen til raden.
+describe('CreateGame: et lag med bare gjester', () => {
+  afterEach(() => publishGameMock.mockClear());
+
+  it('Spillere-raden er gul og sier hvilket lag, og runden kan publiseres', async () => {
+    const { createGuest } = require('../data/guests') as { createGuest: jest.Mock };
+    for (const n of [1, 2]) {
+      createGuest.mockResolvedValueOnce({
+        ok: true,
+        guest: { id: `gjest-${n}`, name: `Gjest ${n}`, hcpIndex: 20, tee: 'M', gender: 'mens', level: 'normal' },
+      });
+    }
+    fetchRosterCandidatesMock.mockResolvedValueOnce([
+      ...mockCandidates,
+      { id: 'p4', name: 'Per Pe', nickname: null, hcpIndex: 15, gender: 'mens', level: 'normal', pending: false },
+    ]);
+    (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce(TEXAS_AND_STABLEFORD);
+    publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-guests' });
+    await renderWizard();
+    await formatToPlayers('texas_scramble');
+    for (const id of ['p2', 'p3', 'p4']) await fireEvent.press(screen.getByTestId(`create-player-${id}`));
+    for (const n of [1, 2]) {
+      await fireEvent.press(screen.getByTestId('create-guest-card'));
+      await fireEvent.changeText(screen.getByTestId('create-guest-form-name'), `Gjest ${n}`);
+      await fireEvent.changeText(screen.getByTestId('create-guest-form-hcp'), '20');
+      await fireEvent.press(screen.getByTestId('create-guest-form-submit'));
+    }
+    for (const [id, team] of [['me', 1], ['p2', 1], ['p3', 2], ['p4', 2], ['gjest-1', 3], ['gjest-2', 3]] as const) await assignTeam(id, team);
+    await fireEvent.press(screen.getByTestId('create-next'));
+
+    const row = screen.getByTestId('ready-row-players');
+    expect(row.props.accessibilityLabel).toMatch(/^Merk: Spillere/);
+    expect(row).toHaveTextContent(textPart(guestGroupsNote({ unit: 'team', numbers: [3] })));
+    await fireEvent.press(screen.getByTestId('create-publish'));
+    expect(publishGameMock).toHaveBeenCalledTimes(1);
   });
 });
 

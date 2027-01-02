@@ -1521,6 +1521,8 @@
         "gross": "brutto",
         "playersWarn": "{selected} av {expected}. Du kan legge til flere senere.",
         "playersGuestsOnly": "Bare gjester. Gjester kan ikke logge inn, så ingen kan føre slag. Bli med selv, eller legg til en spiller med konto.",
+        "guestTeams": "{count, plural, one {Lag {numbers} har bare gjester. Ingen kan føre slag for laget. Bytt inn en spiller med konto.} other {Lag {numbers} har bare gjester. Ingen kan føre slag for lagene. Bytt inn spillere med konto.}}",
+        "guestFlights": "{count, plural, one {Flight {numbers} har bare gjester. Ingen kan føre slag for dem. Flytt noen med konto dit.} other {Flight {numbers} har bare gjester. Ingen kan føre slag for dem. Flytt noen med konto til hver flight.}}",
         "emailInvites": "{count} får invitasjon på e-post når du publiserer",
         "pendingProfiles": "{count, plural, one {1 venter på profil} other {# venter på profil}}",
         "source": {

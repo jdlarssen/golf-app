@@ -11,6 +11,8 @@
 // App-egne er de få setningene nettet ikke har: e-posthinten uten «utkast»
 // (appen lagrer ingen utkast), og feilene bare en rute kan gi.
 import type { AddGuestRowsFailure, CreateGuestFailure } from '../data/guests';
+import type { GuestOnlyGroups } from '../../../../lib/games/guestOnlyRoster';
+import { formatNameList } from './display';
 import { GAME_LOCKED, OFFLINE_NOTE } from './rosterCopy';
 import { WEB_LINK_TEXT } from './webLink';
 
@@ -69,6 +71,16 @@ export const INVITE_EMAIL = {
 /** Sperren på siste steg, fra `wizard.ready.checklist.playersGuestsOnly`. */
 export const GUESTS_ONLY_NOTE =
   'Bare gjester. Gjester kan ikke logge inn, så ingen kan føre slag. Bli med selv, eller legg til en spiller med konto.';
+
+/** #3174: et lag eller en flight har bare gjester (`wizard.ready.checklist.guestTeams` og `guestFlights`). Et varsel, ingen sperre. */
+export function guestGroupsNote({ unit, numbers }: GuestOnlyGroups): string {
+  const which = formatNameList(numbers.map(String));
+  const one = numbers.length === 1;
+  if (unit === 'flight') {
+    return `Flight ${which} har bare gjester. Ingen kan føre slag for dem. Flytt noen med konto ${one ? 'dit' : 'til hver flight'}.`;
+  }
+  return `Lag ${which} har bare gjester. Ingen kan føre slag for ${one ? 'laget. Bytt inn en spiller' : 'lagene. Bytt inn spillere'} med konto.`;
+}
 
 /** Hvorfor gjesten ikke ble laget, som én setning. */
 export function describeCreateGuestFailure(reason: CreateGuestFailure): string {
