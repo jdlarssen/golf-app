@@ -243,6 +243,20 @@ describe('runDeliveryReminderSweepForGame', () => {
     });
   });
 
+  it('et fullt kort i en avgjort match venter ikke på et kort med hull igjen', async () => {
+    const match = { ...GAME, game_mode: 'singles_matchplay' as const };
+    const at = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
+    db.roster = [member('kari', { team_number: 1 }), member('ola', { team_number: 2 })];
+    db.scores = [
+      ...card('kari', 'kari').map((row) => ({ ...row, updated_at: at(20) })),
+      ...card('ola', 'ola').slice(0, 14).map((row) => ({ ...row, updated_at: at(20) })),
+    ];
+    decidedMock.mockResolvedValue(true);
+    await expect(run(match)).resolves.toEqual({ reminded: 1 });
+    expect(claims()[0]!.filters.find((f) => f.op === 'in')?.value).toEqual(['kari']);
+    decidedMock.mockReset();
+  });
+
   it('regner ikke ut resultatet når svaret ikke endrer noe: alle kort er fulle', async () => {
     await run();
     expect(decidedMock).not.toHaveBeenCalled();
