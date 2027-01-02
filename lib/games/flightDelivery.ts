@@ -255,3 +255,19 @@ export function flightDeliveryCards(
     return allowed ? [{ userId: p.user_id, missingHoles: missing.length }] : [];
   });
 }
+
+/**
+ * #3174: cards that would give the same sentence about empty holes, together: the same
+ * name and as many holes. In the order of the first of them.
+ */
+export function cardsWithSameGaps<T extends { missingHoles: number }>(
+  cards: readonly T[],
+  nameOf: (card: T) => string,
+): T[][] {
+  const groups = new Map<string, T[]>();
+  for (const card of cards) {
+    const key = `${card.missingHoles} ${nameOf(card)}`;
+    groups.set(key, [...(groups.get(key) ?? []), card]);
+  }
+  return [...groups.values()];
+}

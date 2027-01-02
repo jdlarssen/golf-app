@@ -2922,6 +2922,7 @@
         "guests": "{count, plural, one {{names} is a guest and can't submit on their own.} other {{names} are guests and can't submit on their own.}}",
         "submitButton": "Submit {count} cards",
         "missingFor": "{count, plural, one {{name} has no score on 1 hole.} other {{name} has no score on # holes.}}",
+        "missingForEach": "{count, plural, one {{name} each have no score on 1 hole.} other {{name} each have no score on # holes.}}",
         "missingForAfter": "{count, plural, one {It will be saved as not played.} other {They will be saved as not played.}}",
         "confirmOthers": "Submit for {names}? Only the organiser can undo this.",
         "submitOthersButton": "Submit for {names}",

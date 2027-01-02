@@ -8,6 +8,7 @@ import type { GameMode } from '../../../../lib/scoring/modes/types';
 import type { LocalScore } from '../data/db';
 import type { BundlePlayer } from '../data/gameBundle';
 import {
+  emptyHoleLines,
   deliverForButton,
   flightDeliveryButton,
   flightDeliveryFor,
@@ -444,5 +445,15 @@ describe('rosterMarks', () => {
       submittedAt: '2026-09-01T09:00:00.000Z',
     });
     expect(rosterMarks(submitted, SOLO, [submitted])).toEqual(['Flight\u00A01', 'Levert']);
+  });
+});
+
+describe('emptyHoleLines (#3174)', () => {
+  const card = (name: string, missingHoles: number) => ({ player: { name, nickname: null } as BundlePlayer, missingHoles });
+
+  it('én setning per kort, og én felles for to med samme navn og like mange tomme hull', () => {
+    expect(
+      emptyHoleLines([card('Anna', 2), card('Bo', 2), card('Anna', 2), card('Anna', 1), card('Kari', 0)]),
+    ).toEqual(['Anna og Anna mangler slag på 2 hull hver.', 'Bo mangler slag på 2 hull.', 'Anna mangler slag på 1 hull.']);
   });
 });
