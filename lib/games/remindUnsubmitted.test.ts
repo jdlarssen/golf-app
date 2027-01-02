@@ -71,7 +71,7 @@ let db: {
   /** Settes for å bevise at en DB-feil bobler opp som et kast, ikke som `ok`. */
   gameLookupThrows: boolean;
   /** Audit 2026-11-20: reads that answer with `error` instead of throwing. */
-  readError: 'game' | 'players' | 'scores' | null;
+  readError: 'game' | 'players' | 'scores' | 'course' | null;
 };
 
 const READ_ERROR = { data: null, error: { message: 'read failed' } };
@@ -119,7 +119,7 @@ function respond(op: QueryOp): QueryResponse {
     const [from, to] = op.range ?? [0, db.scores.length];
     return { data: db.scores.slice(from, Math.min(to + 1, from + 1000)) };
   }
-  if (op.table === 'course_holes') return { data: COURSE };
+  if (op.table === 'course_holes') return db.readError === 'course' ? READ_ERROR : { data: COURSE };
   if (op.table === 'game_players' && op.kind === 'update') return db.stamp;
   // Søsken-oppslaget filtrerer på `in game_id`; spillerlista på `eq game_id`.
   if (op.filters.some((f) => f.column === 'game_id' && f.op === 'in')) {
@@ -404,6 +404,21 @@ describe('a match won before the last hole', () => {
     db.scores = played(18, 5);
     await expect(previewReminder(GAME_ID)).resolves.toMatchObject({ targetUserIds: ['ola', 'kari'] });
     expect(fake.ops.map((op) => op.table)).not.toContain('course_holes');
+  });
+
+  // The holes are only an extra here: without the result the reminder still goes out.
+  it('counts as not decided when the result cannot be read, and the reminder still works', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    db.readError = 'course';
+    db.scores = [...rows('ola', 18, 4), ...rows('kari', 14, 4)];
+    await expect(previewReminder(GAME_ID)).resolves.toMatchObject({
+      targetUserIds: ['ola'],
+      unremindable: { unfinished: 1 },
+      holes: { byUser: { ola: 18, kari: 14 } },
+    });
+    await expect(sendReminders(GAME_ID)).resolves.toEqual({ ok: true, reminded: 1 });
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('result of the match'), expect.anything());
+    log.mockRestore();
   });
 
   it('asks only about a match: a stableford round with 14 holes is not finished', async () => {
