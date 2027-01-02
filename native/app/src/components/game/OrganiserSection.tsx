@@ -51,6 +51,7 @@ import {
   eligibleForFlightAssignment,
   needsFlightAssignment,
 } from '../../../../../lib/games/flightScope';
+import { guestOnlyGroups } from '../../../../../lib/games/guestOnlyRoster';
 import { offeredFlightNumbers } from '../../../../../lib/games/startlist';
 import { startsWithoutRound } from '../../../../../lib/games/startsWithoutRound';
 import {
@@ -110,7 +111,7 @@ import type { LocalScore } from '../../data/db';
 import { mixedRoundWithdrawText } from '../../lib/mixedRoundWithdraw';
 import { undoWithdrawOpen } from '../../../../../lib/games/softWithdrawRule';
 import { displayName } from '../../lib/display';
-import { describeAddGuestRowsFailure, GUEST_FORM } from '../../lib/guestCopy';
+import { describeAddGuestRowsFailure, GUEST_FORM, guestGroupsNote } from '../../lib/guestCopy';
 import { queueGuardText, queueSyncingLabel } from '../../lib/teeShotsCopy';
 import { useNotice } from '../../lib/useNotice';
 import { isQueueBlocked, useQueueGate } from '../../lib/useQueueGate';
@@ -523,6 +524,15 @@ export function OrganiserSection({
   const flightRowsApply =
     scheduled && eligibleForFlightAssignment(mode, teamSize, teamPlayers);
   const hasFlightRows = flightRowsApply && !setInCup;
+  // #3174: samme regel og setning som på «Klar?» og på nettets Startlista.
+  const guestFlights = hasFlightRows
+    ? guestOnlyGroups({
+        gameMode: mode,
+        players: activeTeamPlayers,
+        guestIds: new Set(guestsInRound.map(({ id }) => id)),
+        unit: 'flight',
+      })
+    : null;
   const teamsMissing = hasTeamRows && needsTeamAssignment(mode, teamSize, teamPlayers);
   const flightsMissing = hasFlightRows && needsFlightAssignment(mode, teamPlayers);
   const showTeams = hasTeamRows && (teamsMissing || adjusting);
@@ -609,6 +619,12 @@ export function OrganiserSection({
       {setInCup && (teamRowsApply || flightRowsApply) && (!startState || startState === 'waits_for_round') ? (
         <Text style={[ui.muted, styles.above]} testID="organiser-cup-roster">
           {describeRosterFailure('cup-roster-locked')}
+        </Text>
+      ) : null}
+
+      {guestFlights ? (
+        <Text style={[ui.muted, styles.above, { color: colors.warningText }]} testID="organiser-guest-flights">
+          {guestGroupsNote(guestFlights)}
         </Text>
       ) : null}
 
