@@ -22,8 +22,9 @@ import {
 import { formatRevealName } from '@/lib/names/formatRevealName';
 import { finishWithdrawalOffered } from '@/lib/games/softWithdrawRule';
 import {
+  noPeerApproves,
   organizerApprovalRow,
-  type FlightPlayer,
+  type ApprovalPlayer,
   type OrganizerApprovalRow,
 } from '@/lib/games/flightScope';
 import { resultPlace } from '@/lib/games/groupScorecard';
@@ -60,7 +61,7 @@ type SearchParams = Promise<{ error?: string; status?: string }>;
  * anyway.
  */
 function unapprovedApprovalState(
-  players: (FlightPlayer & { submitted_by_user_id: string | null })[],
+  players: ApprovalPlayer[],
   gameMode: GameMode,
   viewer: { userId: string; isAdmin: boolean },
   unapprovedUserIds: string[],
@@ -68,6 +69,7 @@ function unapprovedApprovalState(
   anyCanApprove: boolean;
   ownCardRow: OrganizerApprovalRow | undefined;
   allOwnCardNoPeer: boolean;
+  noPeer: boolean;
 } {
   const rows = unapprovedUserIds.map((userId) => ({
     userId,
@@ -82,6 +84,7 @@ function unapprovedApprovalState(
     allOwnCardNoPeer:
       rows.length > 0 &&
       rows.every((r) => r.row === 'own_card_no_peer' || r.row === 'card_awaits_marker'),
+    noPeer: noPeerApproves(players, gameMode, unapprovedUserIds),
   };
 }
 
@@ -179,7 +182,7 @@ export default async function CreatorAvsluttPage({
   const { data: ownRows } = await getAdminClient()
     .from('game_players')
     .select(
-      'user_id, flight_number, submitted_at, submitted_by_user_id, marker_user_id, approved_at, withdrawn_at, users!game_players_user_id_fkey(name, nickname)',
+      'user_id, flight_number, submitted_at, submitted_by_user_id, marker_user_id, approved_at, withdrawn_at, users!game_players_user_id_fkey(name, nickname, is_guest)',
     )
     .eq('game_id', gameId)
     .returns<
@@ -193,7 +196,7 @@ export default async function CreatorAvsluttPage({
         marker_user_id: string | null;
         approved_at: string | null;
         withdrawn_at: string | null;
-        users: { name: string | null; nickname: string | null } | null;
+        users: { name: string | null; nickname: string | null; is_guest: boolean } | null;
       }[]
     >();
 
@@ -212,8 +215,8 @@ export default async function CreatorAvsluttPage({
     stampsFromRow,
     game.require_peer_approval,
   );
-  const { anyCanApprove, ownCardRow, allOwnCardNoPeer } = unapprovedApprovalState(
-    gamePlayers,
+  const { anyCanApprove, ownCardRow, allOwnCardNoPeer, noPeer } = unapprovedApprovalState(
+    gamePlayers.map((gp) => ({ ...gp, is_guest: gp.users?.is_guest === true })),
     game.game_mode,
     role,
     unapproved.map((gp) => gp.user_id),
@@ -303,14 +306,14 @@ export default async function CreatorAvsluttPage({
               <li key={gp.user_id}>{displayName(gp)}</li>
             ))}
           </ul>
-          {!allOwnCardNoPeer && (
+          {!allOwnCardNoPeer && !noPeer && (
             <p className="mt-2 text-text">
               {t('unapprovedNote')}
             </p>
           )}
           {anyCanApprove && (
             <p className="mt-2 text-text">
-              {t('approveOverrideNote')}
+              {t(noPeer ? 'approveOverrideNoPeer' : 'approveOverrideNote')}
             </p>
           )}
           {ownCardRow === 'own_card_needs_peer' && (

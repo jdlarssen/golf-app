@@ -41,6 +41,11 @@ export type FlightPlayer = {
    * (`canApproveScorecardFor`).
    */
   marker_user_id?: string | null;
+  /**
+   * #3174: a guest (`users.is_guest`) cannot log in, so a guest never approves a
+   * card. Optional: only the approval surfaces read it, and they require it.
+   */
+  is_guest?: boolean;
 };
 
 /** Returnerer bare aktive (ikke-trukkede) spillere. */
@@ -151,6 +156,7 @@ export function suggestFlightSplit(
  *   • Trukkede spillere ekskluderes alltid (de er ikke på banen).
  *   • `userId` selv ekskluderes alltid.
  *   • #2200: den som leverte kortet (`submittedBy`), ekskluderes også.
+ *   • #3174: en gjest er aldri attestant.
  */
 export function peersForApproval(
   players: FlightPlayer[],
@@ -199,6 +205,7 @@ export function canApproveScorecardFor(
   const approver = players.find((p) => p.user_id === approverUserId);
   const owner = players.find((p) => p.user_id === ownerUserId);
   if (!approver || !owner) return false;
+  if (approver.is_guest) return false;
   if (approver.withdrawn_at != null || owner.withdrawn_at != null) return false;
   // #2661: in a simulator league the named marker approves the card, through
   // the server (`mayApproveAsMarker`), never a flightmate. Migration 0220
@@ -243,6 +250,35 @@ export type OrganizerApprovalRow =
   | 'card_awaits_marker';
 
 /**
+ * A roster row on the organiser's approval surfaces. Who delivered the card
+ * (#2200) and who is a guest (#3174) are required: a surface that forgets to read
+ * them fails tsc instead of pointing at someone who cannot approve.
+ */
+export type ApprovalPlayer = FlightPlayer & { submitted_by_user_id: string | null; is_guest: boolean };
+
+/**
+ * #3174: can no fellow player approve any of these cards? Then «en medspiller må
+ * godkjenne» is a dead end, and the surface names the organiser's own way out. A
+ * card that waits for its marker is never one of them: the marker approves it.
+ */
+export function noPeerApproves(
+  players: ApprovalPlayer[],
+  gameMode: GameMode,
+  cardUserIds: readonly string[],
+): boolean {
+  return (
+    cardUserIds.length > 0 &&
+    cardUserIds.every((cardUserId) => {
+      const card = players.find((p) => p.user_id === cardUserId);
+      return (
+        card?.marker_user_id == null &&
+        peersForApproval(players, gameMode, cardUserId, card?.submitted_by_user_id ?? null).length === 0
+      );
+    })
+  );
+}
+
+/**
  * Om arrangøren kan godkjenne `cardUserId`s kort på vegne av gruppa (#2213).
  *
  * En arrangør som ikke er global admin, kan aldri godkjenne sitt eget kort:
@@ -250,13 +286,11 @@ export type OrganizerApprovalRow =
  * godkjenning, så en knapp på egen rad ville alltid feilet. Global admin
  * slipper forbi vakta på `is_admin()`. Eget kort skiller mellom at en
  * medspiller kan godkjenne det (`peersForApproval`) og at ingen kan, for
- * eksempel når alle andre i flighten er trukket. Da er veien videre å åpne
- * kortet igjen og avslutte likevel.
+ * eksempel når alle andre i flighten er trukket eller gjester. Da er veien
+ * videre å åpne kortet igjen og avslutte likevel.
  */
 export function organizerApprovalRow(
-  // #2200: required, like on `pendingApprovalsFor`: a surface that forgets to
-  // read the column fails tsc instead of offering an approval the guard refuses.
-  players: (FlightPlayer & { submitted_by_user_id: string | null })[],
+  players: ApprovalPlayer[],
   gameMode: GameMode,
   viewer: { userId: string; isAdmin: boolean },
   cardUserId: string,
