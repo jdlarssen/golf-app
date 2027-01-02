@@ -315,7 +315,7 @@ export default async function GameStatusPage({
               </>
             ) : (
               <p className="font-sans text-[13px] leading-relaxed text-muted">
-                {t('remindNone', { totalHoles: expectedHoles })}
+                {t('remindNone')}
               </p>
             )}
           </div>
