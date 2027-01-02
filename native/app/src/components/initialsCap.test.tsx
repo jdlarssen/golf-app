@@ -68,6 +68,15 @@ it('en tekst i en rute med fast bredde og høyde har alltid et tak på skriften'
   expect(found.filter(({ where, capped }) => !capped && !LATER.includes(where)).map(({ where, line, text }) => `${where}:${line} ${text}`)).toEqual([]);
 });
 
+// #3199: slagene uten sirkel ble kuttet i siden, og «+1» ble delt. Kolonnen har fast bredde, men ingen høyde.
+it('hull for hull har ingen tekst uten tak i en kolonne med fast bredde', () => {
+  const found = files(join(SRC, 'components/holes')).flatMap((path) =>
+    textsInFixedBoxes(readFileSync(path, 'utf8'), ['width']).map((text) => ({ ...text, where: relative(SRC, path) })),
+  );
+  expect(found.length).toBeGreaterThan(5);
+  expect(found.filter(({ capped }) => !capped).map(({ where, line, text }) => `${where}:${line} ${text}`)).toEqual([]);
+});
+
 // Lagskiva får bokstavene som `label`, så søket over ser dem ikke.
 it.each(['lg', 'md', 'sm'] as const)('lagskiva (%s) og kapteinmerket har samme tak', async (size) => {
   await render(<TeamDisc kind="other" label="MW" size={size} captain ground="white" testID="disc" />);
