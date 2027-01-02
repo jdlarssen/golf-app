@@ -29,6 +29,9 @@ const RING_W = 1.5;
 /** Luft mellom to ringer, som designets doble former. */
 const RING_SPACE = 2;
 
+/** Så langt ut over ringen kan tallet gå, på hver side. */
+const ROOM = 20;
+
 /** Tallet krymper med ringene rundt; uten form står det litt større. */
 const NUMBER_SIZE = [15, 14, 14] as const;
 
@@ -75,10 +78,16 @@ export function ScoreShape({
   const numberColor = tonedNumber ? toneColor : colors.text;
   const step = RING_W + RING_SPACE;
 
+  const line = fraunces(600, NUMBER_SIZE[count]);
+  // Uten dette får tallet bare plassen inni den innerste ringen. Den er 14 pt i en form på
+  // 24, og linja er 17,3, så tallet ble kuttet nederst (#3199). Med like mye på hver side
+  // står tallet der det sto.
+  const room = { marginTop: line.marginTop - ROOM, marginBottom: line.marginBottom - ROOM, marginHorizontal: -ROOM };
+
   let content: ReactNode = (
     <Text
       maxFontSizeMultiplier={CARD_NUMBER_TEXT_CAP}
-      style={[styles.number, ui.num, fraunces(600, NUMBER_SIZE[count]), { color: numberColor }]}
+      style={[styles.number, ui.num, line, room, { color: numberColor }]}
       testID="score-shape-number"
     >
       {display ?? strokes}
