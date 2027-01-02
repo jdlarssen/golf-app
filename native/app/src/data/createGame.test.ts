@@ -1197,7 +1197,7 @@ describe('publishGame', () => {
       expect(await publish(draft({ inviteEmails: ['a@example.com', 'B@Example.com '] }))).toEqual({
         ok: true,
         gameId: GAME_ID,
-        emailInvites: { refused: ['a@example.com', 'b@example.com'], unknown: [] },
+        emailInvites: { sent: 0, refused: ['a@example.com', 'b@example.com'], unknown: [] },
       });
       // Én per adresse, normalisert som nettets liste.
       const sent = mockFetch.mock.calls
@@ -1231,7 +1231,7 @@ describe('publishGame', () => {
         expect(await publish(draft({ inviteEmails }))).toEqual({
           ok: true,
           gameId: GAME_ID,
-          emailInvites: { refused: ['b@example.com', 'c@example.com'], unknown: [] },
+          emailInvites: { sent: 1, refused: ['b@example.com', 'c@example.com'], unknown: [] },
         });
       });
 
@@ -1246,7 +1246,7 @@ describe('publishGame', () => {
         expect(await publish(draft({ inviteEmails }))).toEqual({
           ok: true,
           gameId: GAME_ID,
-          emailInvites: { refused: [], unknown: ['b@example.com'] },
+          emailInvites: { sent: 2, refused: [], unknown: ['b@example.com'] },
         });
       });
 
@@ -1261,7 +1261,7 @@ describe('publishGame', () => {
           expect(await pending).toEqual({
             ok: true,
             gameId: GAME_ID,
-            emailInvites: { refused: ['b@example.com'], unknown: ['a@example.com'] },
+            emailInvites: { sent: 1, refused: ['b@example.com'], unknown: ['a@example.com'] },
           });
         } finally {
           jest.useRealTimers();
@@ -1278,7 +1278,17 @@ describe('publishGame', () => {
         expect(await publish(draft({ teeOffNow: true, teeOffAt: null, inviteEmails }))).toEqual({
           ok: true,
           gameId: GAME_ID,
-          emailInvites: { refused: ['a@example.com'], unknown: [] },
+          emailInvites: { sent: 2, refused: ['a@example.com'], unknown: [] },
+        });
+      });
+
+      it('en adresse med konto står på lista, og telles ikke som e-post', async () => {
+        invites({ 'a@example.com': [200, { status: 'added' }], 'b@example.com': [500, { error: 'invite_failed' }] });
+        jest.spyOn(console, 'error').mockImplementation(() => {});
+        expect(await publish(draft({ inviteEmails }))).toEqual({
+          ok: true,
+          gameId: GAME_ID,
+          emailInvites: { sent: 1, refused: ['b@example.com'], unknown: [] },
         });
       });
 

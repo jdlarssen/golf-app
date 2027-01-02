@@ -113,12 +113,17 @@ export function GameReady({ navigation, route }: ScreenProps<'GameReady'>) {
     receipt.players,
   );
   const guests = inviteesWithDistinctNames(receiptGuests(receipt.players), receipt.players);
+  // #3199: the stored rows can have an invitation nobody knows went out, so after a problem only the sure ones count.
+  const emailCount = emailInvites?.sent ?? receipt.emailInvites;
   const kind = receiptLineKind({
     invitees: invitees.length,
     guests: guests.length,
-    emailInvites: receipt.emailInvites,
+    emailInvites: emailCount,
     hasShareLink: shareUrl != null,
   });
+  // «Ingen er invitert ennå» is not known to be true while an invitation is without an answer.
+  const saysNobody = kind === 'none' || kind === 'none_with_link';
+  const showsLine = !(saysNobody && (emailInvites?.unknown.length ?? 0) > 0);
   const when = invitationWhen(receipt.scheduledTeeOffAt);
   // Som nettets kort: uten tee går teen ut, uten bane går begge ut.
   const details = [
@@ -143,9 +148,11 @@ export function GameReady({ navigation, route }: ScreenProps<'GameReady'>) {
         <Text maxFontSizeMultiplier={TITLE_TEXT_CAP} style={[styles.title, { color: colors.text }]} accessibilityRole="header" testID="game-ready-title">
           {receiptTitle(receipt.name)}
         </Text>
-        <Text style={[styles.line, { color: colors.muted }]} testID="game-ready-line">
-          {receiptLine(kind, invitees.length > 0 ? invitees : guests, receipt.emailInvites)}
-        </Text>
+        {showsLine ? (
+          <Text style={[styles.line, { color: colors.muted }]} testID="game-ready-line">
+            {receiptLine(kind, invitees.length > 0 ? invitees : guests, emailCount)}
+          </Text>
+        ) : null}
         {/* #3199: the round's status now, not what was tapped: a start that failed leaves the round planned. */}
         {emailInviteLines(emailInvites, isRosterLocked(receipt.status)).map((line) => (
           <Text

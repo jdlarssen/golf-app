@@ -358,6 +358,8 @@ export type CreateGameFailure =
  * receipt only: never in a log, and never in a link.
  */
 export type EmailInviteProblems = {
+  /** How many the server said went out. An address with an account is on the roster, and not counted. */
+  sent: number;
   /** The invitation did not go out. */
   refused: string[];
   /** No answer: nobody knows whether it went out. */
@@ -929,6 +931,8 @@ async function rollBack(gameId: string): Promise<boolean> {
   ).ok;
 }
 
+type InviteOutcome = 'added' | 'sent' | 'refused' | 'unknown';
+
 /**
  * E-postene fra spillersteget (#3097), etter at runden og gjestene er lagret.
  *
@@ -949,7 +953,7 @@ async function inviteByEmail(
 ): Promise<EmailInviteProblems | undefined> {
   if (emails.length === 0) return undefined;
   // An address without an answer yet stays «unknown».
-  const outcome = new Map<string, 'sent' | 'refused' | 'unknown'>(emails.map((email) => [email, 'unknown']));
+  const outcome = new Map<string, InviteOutcome>(emails.map((email) => [email, 'unknown']));
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timedOut = new Promise<void>((resolve) => {
     timer = setTimeout(resolve, BEST_EFFORT_WAIT_MS);
@@ -959,7 +963,7 @@ async function inviteByEmail(
       Promise.allSettled(
         emails.map(async (email) => {
           const result = await inviteToGame(gameId, email);
-          if (result.ok) outcome.set(email, 'sent');
+          if (result.ok) outcome.set(email, result.kind);
           else if (!result.unclear) outcome.set(email, 'refused');
         }),
       ),
@@ -968,14 +972,15 @@ async function inviteByEmail(
   } finally {
     clearTimeout(timer);
   }
-  const refused = emails.filter((email) => outcome.get(email) === 'refused');
-  const unknown = emails.filter((email) => outcome.get(email) === 'unknown');
+  const withOutcome = (wanted: InviteOutcome) => emails.filter((email) => outcome.get(email) === wanted);
+  const refused = withOutcome('refused');
+  const unknown = withOutcome('unknown');
   if (refused.length + unknown.length === 0) return undefined;
   console.error('[publishGame] e-postinvitasjoner gikk ikke ut', gameId, {
     refused: refused.length,
     unknown: unknown.length,
   });
-  return { refused, unknown };
+  return { sent: withOutcome('sent').length, refused, unknown };
 }
 
 /**

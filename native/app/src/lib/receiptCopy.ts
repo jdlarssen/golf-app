@@ -16,7 +16,7 @@ import {
 } from '../../../../lib/games/publishReceipt';
 import { formatNameList, shortNamesAmong } from './display';
 import { formatMessage } from './kavalkadeCopy';
-import { INVITE_BY_EMAIL } from './rosterCopy';
+import { ADD_PLAYER, INVITE_BY_EMAIL } from './rosterCopy';
 
 export const RECEIPT_TEXT = {
   title: '{name} er klar',
@@ -123,7 +123,7 @@ export function emailInviteLines(
   if (unknown.length > 0) {
     const question = `Vi vet ikke om ${invitationsText(unknown)} gikk ut.`;
     lines.push(
-      started ? question : `${question} Åpne runden og trykk «${INVITE_BY_EMAIL.onWeb}» for å se hvem som er invitert.`,
+      started ? question : `${question} Åpne runden, trykk «${ADD_PLAYER.open}» og så «${INVITE_BY_EMAIL.onWeb}» for å se hvem som er invitert.`,
     );
   }
   return lines;

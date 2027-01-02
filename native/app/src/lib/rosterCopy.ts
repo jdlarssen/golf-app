@@ -301,6 +301,9 @@ export function describeSelfWithdrawFailure(
   }
 }
 
+/** Knappen som åpner og lukker spillervelgeren. Kvitteringen etter «Publiser» peker på den (#3199). */
+export const ADD_PLAYER = { open: 'Legg til spiller', close: 'Lukk listen' } as const;
+
 /**
  * E-post-invitasjonen (#1919) — etikettene picker-kortet bruker.
  *
