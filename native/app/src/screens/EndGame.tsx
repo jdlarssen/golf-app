@@ -192,20 +192,29 @@ type Notice = { text: string; at: NoticeAt; blocked?: boolean; cards?: RefusedCa
 
 type RoundStrokes = readonly LocalScore[] | null;
 
-/** Slagene i runden, hentet på nytt når skjermen åpnes (også fra et varsel). */
+/** Slagene i runden, hentet på nytt når skjermen åpnes (også fra et varsel), og når `lookedAgain` øker. */
 function RoundScores({
   gameId,
+  lookedAgain,
   onScores,
   children,
 }: {
   gameId: string;
+  lookedAgain: number;
   /** Det siste svaret: slagene, eller `null` når hentingen feilet. */
   onScores: (answer: { gameId: string; scores: RoundStrokes }) => void;
   /** `null` før de er hentet. */
   children: (scores: RoundStrokes) => ReactNode;
 }) {
   const { scores, reload } = useLocalScores(gameId);
-  const { scoresState, seedFailed } = useScoreCatchUp(gameId, reload);
+  const { scoresState, seedFailed, retry } = useScoreCatchUp(gameId, reload);
+  // Ikke ved første tegning: da henter `useScoreCatchUp` selv.
+  const seen = useRef(lookedAgain);
+  useEffect(() => {
+    if (seen.current === lookedAgain) return;
+    seen.current = lookedAgain;
+    retry();
+  }, [lookedAgain, retry]);
   // Før hentingen har lyktes kan telefonen mangle slag de andre har ført. Da sies ingenting om hull.
   const fetched = scoresState === 'fetched' && !seedFailed ? scores : null;
   useEffect(() => {
@@ -221,12 +230,14 @@ function RoundScores({
  */
 function FinishCost({
   roundId,
+  lookedAgain,
   listed,
   notesOf,
   withdraws,
   children,
 }: {
   roundId: string | null;
+  lookedAgain: number;
   listed: RoundStrokes;
   notesOf: (scores: RoundStrokes) => string[];
   /** Noen trekkes, og mister plassen sin. */
@@ -243,7 +254,7 @@ function FinishCost({
   // Uten ferske slag vet vi ikke om noe endres.
   const stands = latest.scores !== null && !latest.failed && notes.length === 0 && !withdraws;
   return (
-    <RoundScores gameId={roundId} onScores={onScores}>
+    <RoundScores gameId={roundId} lookedAgain={lookedAgain} onScores={onScores}>
       {() => children(notes, stands)}
     </RoundScores>
   );
@@ -668,6 +679,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
     return (
       <FinishCost
         roundId={game.gameMode === 'mixed_round' ? scoresGameId(game) : null}
+        lookedAgain={lookedAgain}
         listed={listed?.gameId === scoresGameId(game) ? listed.scores : null}
         notesOf={(roundScores) => [...openHoles(roundScores), ...withdrawNotes(mixedRoundWithdrawText(bundle, roundScores))]}
         withdraws={withdrawing.length > 0}
@@ -1002,7 +1014,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
         )}
 
         {canEndNow && game.gameMode === 'mixed_round' ? (
-          <RoundScores gameId={scoresGameId(game)} onScores={setListed}>
+          <RoundScores gameId={scoresGameId(game)} lookedAgain={lookedAgain} onScores={setListed}>
             {openHolesArea}
           </RoundScores>
         ) : null}
@@ -1143,7 +1155,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
               ))}
             </View>
             {game.gameMode === 'mixed_round' ? (
-              <RoundScores gameId={scoresGameId(game)} onScores={setListed}>
+              <RoundScores gameId={scoresGameId(game)} lookedAgain={lookedAgain} onScores={setListed}>
                 {withdrawArea}
               </RoundScores>
             ) : (
