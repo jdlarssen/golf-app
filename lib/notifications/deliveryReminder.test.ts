@@ -5,6 +5,7 @@ import {
   type QueryOp,
   type QueryResponse,
 } from '@/lib/supabase/testing/adminClientMock';
+import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
 
 /**
  * Type A (#2200 del 2): sveipen for ett spill. Den leser rosteret og slagene,
@@ -19,8 +20,9 @@ import {
 const GAME = {
   id: 'spill-1',
   name: 'Tirsdagsrunden',
-  game_mode: 'stableford' as const,
-  mode_config: null,
+  game_mode: 'stableford' as GameMode,
+  mode_config: { kind: 'stableford', team_size: 1 } as GameModeConfig,
+  course_id: 'bane-1',
   hole_from: 1,
   hole_to: 18,
   source_game_id: null, is_round_card: false,
@@ -90,6 +92,9 @@ vi.mock('./notify', () => ({
 vi.mock('@/lib/mail/deliverReminderNotification', () => ({
   sendDeliverReminderNotification: vi.fn(),
 }));
+
+const decidedMock = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/games/decidedMatch', () => ({ isDecidedMatch: decidedMock }));
 
 const frontMock = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/games/segmentCards', () => ({ undeliveredFrontNineCards: frontMock }));
@@ -217,6 +222,30 @@ describe('runDeliveryReminderSweepForGame', () => {
     await expect(run()).resolves.toEqual({ reminded: 0 });
     expect(claims()).toEqual([]);
     expect(notifyMock).not.toHaveBeenCalled();
+  });
+
+  // #3174: samme regel som «Avslutt»: en vunnet match er ferdig spilt.
+  describe('en match med hull igjen', () => {
+    const match = { ...GAME, game_mode: 'singles_matchplay' as const };
+    beforeEach(() => {
+      db.roster = [member('kari', { team_number: 1 }), member('ola', { team_number: 2 })];
+      db.scores = db.scores.filter((row) => row.user_id !== 'gjest' && (row.hole_number as number) <= 14);
+    });
+
+    it.each([
+      ['avgjort: begge får påminnelsen', true, [['kari'], ['ola']]],
+      ['ikke avgjort: ingen', false, []],
+    ])('%s', async (_what, decided, cards) => {
+      decidedMock.mockResolvedValueOnce(decided);
+      await expect(run(match)).resolves.toEqual({ reminded: cards.length });
+      expect(decidedMock).toHaveBeenCalledWith(fake.client, match);
+      expect(claims().map((op) => op.filters.find((f) => f.op === 'in')?.value)).toEqual(cards);
+    });
+  });
+
+  it('regner ikke ut resultatet når svaret ikke endrer noe: alle kort er fulle', async () => {
+    await run();
+    expect(decidedMock).not.toHaveBeenCalled();
   });
 
   it('varselet kom ikke inn: stempelet ryddes, så neste sveip prøver igjen', async () => {

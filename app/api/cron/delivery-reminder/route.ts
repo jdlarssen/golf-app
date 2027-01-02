@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
   const { data: pending, error: pendingError } = await admin
     .from('games')
     .select(
-      'id, name, game_mode, mode_config, hole_from, hole_to, source_game_id, is_round_card, tournament_id, scheduled_tee_off_at, created_at, game_players!inner(user_id)',
+      'id, name, game_mode, mode_config, course_id, hole_from, hole_to, source_game_id, is_round_card, tournament_id, scheduled_tee_off_at, created_at, game_players!inner(user_id)',
     )
     .eq('status', 'active')
     .is('source_game_id', null)

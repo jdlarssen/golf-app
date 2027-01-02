@@ -9,7 +9,8 @@ import {
 } from '@/lib/games/deliveryReminderSweep';
 import { undeliveredBack9SiblingUserIds } from '@/lib/games/segmentSibling';
 import { undeliveredFrontNineCards } from '@/lib/games/segmentCards';
-import type { GameMode } from '@/lib/scoring/modes/types';
+import { isDecidedMatch } from '@/lib/games/decidedMatch';
+import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
 import { selectAllRows } from '@/lib/supabase/selectAllRows';
 import { notify } from './notify';
 
@@ -93,7 +94,8 @@ export type SweepGame = {
   id: string;
   name: string;
   game_mode: GameMode;
-  mode_config: unknown;
+  mode_config: GameModeConfig;
+  course_id: string;
   hole_from: number;
   hole_to: number;
   source_game_id: string | null;
@@ -171,7 +173,7 @@ export async function runDeliveryReminderSweepForGame(
     marker_user_id: r.marker_user_id ?? null,
     is_guest: r.users?.is_guest ?? false,
   }));
-  const groups = deliveryReminderGroups({
+  const sweep = {
     players,
     scores,
     game: {
@@ -186,7 +188,14 @@ export async function runDeliveryReminderSweepForGame(
     now,
     undeliveredSiblingUserIds: await undeliveredBack9SiblingUserIds(admin, game),
     frontNineCards: await undeliveredFrontNineCards(admin, game),
-  });
+  };
+  // #3174: a match won with holes left is over, as on «Avslutt». The result is read
+  // only when it changes who is reminded.
+  const full = deliveryReminderGroups(sweep);
+  const ifDecided = deliveryReminderGroups({ ...sweep, decided: true });
+  const cardCount = (list: typeof full) => list.flatMap((group) => group.cardUserIds).length;
+  const groups =
+    cardCount(ifDecided) !== cardCount(full) && (await isDecidedMatch(admin, game)) ? ifDecided : full;
 
   const stamp = new Date(now).toISOString();
   let reminded = 0;
