@@ -636,10 +636,11 @@ function Answers<T extends string>({
   testIdPrefix: string;
 }) {
   const { colors } = useTheme();
+  const stacked = useStackedText();
   return (
     <View style={styles.answersBlock}>
       <Text style={[styles.legend, { color: colors.text }]}>{legend}</Text>
-      <View style={styles.answers} accessibilityRole="radiogroup" accessibilityLabel={legend}>
+      <View style={[styles.answers, stacked && styles.below]} accessibilityRole="radiogroup" accessibilityLabel={legend}>
         {options.map((option) => {
           const active = option === value;
           return (
@@ -651,6 +652,7 @@ function Answers<T extends string>({
               onPress={() => onChange(option)}
               style={[
                 styles.answer,
+                stacked ? null : styles.beside,
                 active
                   ? { backgroundColor: colors.primarySoft, borderColor: colors.primary }
                   : { backgroundColor: colors.bg, borderColor: colors.border },
@@ -658,9 +660,9 @@ function Answers<T extends string>({
             >
               {/* Samme størrelse valgt og ikke valgt: bare farge og vekt skifter. */}
               <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.85}
+                numberOfLines={stacked ? undefined : 1}
+                adjustsFontSizeToFit={!stacked}
+                minimumFontScale={stacked ? undefined : 0.85}
                 style={[
                   styles.answerText,
                   { color: colors.text, fontFamily: active ? FONTS.sansSemiBold : FONTS.sansMedium },
@@ -730,8 +732,8 @@ const styles = StyleSheet.create({
   legend: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
   answers: { flexDirection: 'row', gap: 8 },
   // Pillene som `SegmentedControl`: 44 høye, 1 pt ramme valgt og ikke valgt.
-  answer: { flex: 1, minHeight: TAP, borderRadius: PILL, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  answerText: { ...interLine(15, 18) },
+  answer: { minHeight: TAP, paddingVertical: 8, borderRadius: PILL, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  answerText: { ...interLine(15, 18), textAlign: 'center' },
   playersLegend: { marginBottom: 6 },
   playersPill: { flex: 1, minHeight: 48, borderRadius: PILL, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   playersText: { ...interLine(16, 20), fontFamily: FONTS.sansMedium, fontVariant: ['tabular-nums'], textAlign: 'center' },

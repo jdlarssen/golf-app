@@ -3,8 +3,9 @@
 // så «Velg best ball» og svarene kan leses og trykkes. Vanlig skrift er som tegnet.
 // Valg, forslag og rekkefølge har sine tester i `CreateGame.test.tsx`.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikken heises over importene */
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
+import { LEVELS } from '../../../../../lib/formats/recommendFormat';
 import { FormatStep } from './FormatStep';
 
 jest.mock('../../supabase', () => require('../../test/supabaseMock'));
@@ -58,5 +59,15 @@ describe.each([
     await fireEvent.press(screen.getByTestId('create-format-change'));
     expect(parentStyle('create-format-stableford').flexDirection).toBe(stacked ? 'column' : 'row');
     expect(styleOf('create-format-stableford').flex).toBe(stacked ? undefined : 1);
+  });
+
+  it(`står svarene i «To spørsmål» ${stacked ? 'under hverandre i full størrelse' : 'på én rad'}`, async () => {
+    await renderStep(fontScale);
+    await fireEvent.press(screen.getByTestId('create-format-questions-line'));
+    const answer = screen.getByTestId(`create-format-level-${LEVELS[0]}`);
+    expect(parentStyle(`create-format-level-${LEVELS[0]}`).flexDirection).toBe(stacked ? 'column' : 'row');
+    expect(StyleSheet.flatten(answer.props.style).flex).toBe(stacked ? undefined : 1);
+    const text = within(answer).getByText(/./).props;
+    expect([text.numberOfLines, text.adjustsFontSizeToFit]).toEqual(stacked ? [undefined, false] : [1, true]);
   });
 });
