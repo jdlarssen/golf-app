@@ -14,6 +14,7 @@
 // setningene ut.
 import { rotationSlotRange } from '../../../../lib/games/assignRotationSlots';
 import {
+  cardsWithSameGaps,
   flightDeliveryCards,
   type DeliveryPlayer,
 } from '../../../../lib/games/flightDelivery';
@@ -300,11 +301,16 @@ export function flightDeliveryLines(candidates: readonly BundlePlayer[]): string
   return lines;
 }
 
-/** «Tuva mangler slag på 2 hull.», én linje per kort med tomme hull (#3174). */
+/**
+ * «Tuva mangler slag på 2 hull.», én linje per kort med tomme hull (#3174). To med samme
+ * navn og like mange hull deler linja: «Anna og Anna mangler slag på 2 hull hver.»
+ */
 export function emptyHoleLines(cards: readonly FlightCard[]): string[] {
-  return cards
-    .filter((card) => card.missingHoles > 0)
-    .map((card) => `${displayName(card.player)} mangler slag på ${card.missingHoles} hull.`);
+  const withGaps = cards.filter((card) => card.missingHoles > 0);
+  return cardsWithSameGaps(withGaps, (card) => displayName(card.player)).map(
+    (same) =>
+      `${namesOf(same.map((card) => card.player))} mangler slag på ${same[0].missingHoles} hull${same.length > 1 ? ' hver' : ''}.`,
+  );
 }
 
 /**
