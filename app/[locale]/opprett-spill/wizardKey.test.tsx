@@ -26,6 +26,11 @@ vi.mock('@/lib/wizard/getWizardMountData', () => ({
 vi.mock('@/app/[locale]/admin/games/new/GameWizard', () => ({ GameWizard: () => null }));
 vi.mock('@/app/[locale]/admin/games/new/actions', () => ({ createGameDraft: vi.fn(), createAndPublishGame: vi.fn() }));
 
+vi.mock('@/i18n/navigation', () => ({
+  redirect: (to: { href: string }) => { throw new Error(to.href); },
+  Link: () => null, useRouter: () => ({}), usePathname: () => '/',
+}));
+
 import { GameWizard } from '@/app/[locale]/admin/games/new/GameWizard';
 import NewGamePage from '@/app/[locale]/admin/games/new/page';
 import OpprettSpillPage from './page';
@@ -86,5 +91,45 @@ it.each(['fra', 'sist'])('?%s=: a player keeps the tee they played from', async 
   expect(wizard!.props.initialValues).toMatchObject({
     player_genders: { kari: 'M' },
     player_tee_boxes: { kari: 'tee-57' },
+  });
+});
+
+describe('a round started from «Revansje» or «Som sist» has a draft of its own', () => {
+  const ID = '33333333-3333-4333-8333-333333333333';
+  const OTHER = '44444444-4444-4444-8444-444444444444';
+  const open = (search: Record<string, string>) => OpprettSpillPage({ searchParams: Promise.resolve(search) });
+  const sentTo = async (search: Record<string, string>) =>
+    new URL(await open(search).then(() => 'no redirect', (e: Error) => e.message), 'https://x.test');
+  const wizardOf = async (search: Record<string, string>) => (await findMount(await open(search), GameWizard, 'GameFormBody'))!;
+
+  it.each<[string, Record<string, string>, string]>([
+    ['Revansje', { fra: COURSE, ny: '1' }, `fra=${COURSE}`],
+    ['Endre', { sist: COURSE, ny: '1' }, `sist=${COURSE}`],
+    ['Bruk samme oppsett', { sist: COURSE, ny: '1', step: '5' }, `sist=${COURSE}&step=5`],
+    ['an id that was there', { fra: COURSE, ny: '1', utkast: ID }, `fra=${COURSE}`],
+  ])('%s: each press gets a new id', async (_name, search, kept) => {
+    const ids = [];
+    for (let i = 0; i < 2; i++) {
+      const to = await sentTo(search);
+      expect(to.pathname).toBe('/opprett-spill');
+      ids.push(to.searchParams.get('utkast'));
+      to.searchParams.delete('utkast');
+      expect(to.searchParams.toString()).toBe(kept);
+    }
+    expect(ids[0]).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+    expect(new Set([...ids, ID]).size).toBe(3);
+  });
+
+  it('the id follows the round, and another id starts the wizard over', async () => {
+    const one = await wizardOf({ fra: COURSE, utkast: ID });
+    expect(one.props.draftId).toBe(ID);
+    expect((await wizardOf({ fra: COURSE, utkast: ID, step: '4' })).key).toBe(one.key);
+    expect((await wizardOf({ fra: COURSE, utkast: OTHER })).key).not.toBe(one.key);
+  });
+
+  it.each<Record<string, string>>([{ utkast: 'abc' }, { ny: '1' }, {}])('%o: as an ordinary new game', async (extra) => {
+    const wizard = await wizardOf(extra);
+    expect(wizard.props.draftId).toBeUndefined();
+    expect(wizard.key).toBe((await wizardOf({})).key);
   });
 });

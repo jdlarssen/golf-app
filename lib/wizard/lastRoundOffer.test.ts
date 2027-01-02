@@ -3,6 +3,7 @@ import {
   carriedGameName,
   joinNames,
   lastRoundHrefs,
+  rematchHref,
   lastRoundPeople,
   shouldOfferLastRound,
 } from './lastRoundOffer';
@@ -46,9 +47,15 @@ describe('shouldOfferLastRound', () => {
 describe('lastRoundHrefs', () => {
   it('sends «Bruk samme oppsett» to «Klar?» and «Endre» to step 1', () => {
     expect(lastRoundHrefs('g-1')).toEqual({
-      use: '/opprett-spill?sist=g-1&step=5',
-      edit: '/opprett-spill?sist=g-1',
+      use: '/opprett-spill?sist=g-1&ny=1&step=5',
+      edit: '/opprett-spill?sist=g-1&ny=1',
     });
+  });
+});
+
+describe('rematchHref', () => {
+  it('«Revansje» starts a round of its own, like the two buttons on «Som sist»', () => {
+    expect(rematchHref('g-1')).toBe('/opprett-spill?fra=g-1&ny=1');
   });
 });
 

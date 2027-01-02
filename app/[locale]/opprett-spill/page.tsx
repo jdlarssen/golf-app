@@ -22,6 +22,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { getRoleContext } from '@/lib/admin/auth';
 import { parseIntent, type Intent } from '@/lib/wizard/intent';
 import { prefillPlayerCount } from '@/lib/wizard/playerCount';
+import { DRAFT_ID_PARAM, NEW_DRAFT_PARAM } from '@/lib/wizard/draftParams';
 import { resolveWizardDeepLink, type WizardDeepLink } from '@/lib/wizard/formatDeepLink';
 import { PRESET_INTENT } from '@/lib/seo/arrangePresets';
 import {
@@ -54,6 +55,9 @@ import { LastRoundCard, type LastRoundOffer } from './LastRoundCard';
 // eller versjonsfot rundt den; bannerne går inn som `notice`.
 
 type SearchParams = Promise<{
+  // A round started from a button: `ny=1` asks for a new draft, `utkast=<id>` is it (lib/wizard/draftParams.ts).
+  ny?: string | string[];
+  utkast?: string | string[];
   // #442: klubb-side kan dyplenke med forhåndsvalgt klubb.
   klubb?: string | string[];
   // #892: Klubbhuset kan dyplenke «… eller en cup» med ?intent=cup.
@@ -430,12 +434,14 @@ function deepLinkSeed(deepLink: WizardDeepLink): {
  * Only what the address says goes in: a lookup can fail on the way from one step to the next.
  */
 function wizardKeyFor({
+  draftId,
   fraId,
   sistId,
   seedKey,
   klubb,
   intent,
 }: {
+  draftId: string | undefined;
   fraId: string | undefined;
   sistId: string | undefined;
   seedKey: string | undefined;
@@ -443,7 +449,18 @@ function wizardKeyFor({
   intent: Intent | undefined;
 }): string {
   const source = fraId ?? (sistId ? `sist:${sistId}` : (seedKey ?? 'blank'));
-  return [source, klubb, intent].join('|');
+  return [source, klubb, intent, draftId].join('|');
+}
+
+/** The same address with a new draft id in the place of `?ny=1`. */
+function withNewDraft(sp: Awaited<SearchParams>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(sp)) {
+    const one = first(value);
+    if (one && key !== NEW_DRAFT_PARAM) params.set(key, one);
+  }
+  params.set(DRAFT_ID_PARAM, crypto.randomUUID());
+  return `/opprett-spill?${params}`;
 }
 
 /**
@@ -483,6 +500,12 @@ export default async function OpprettSpillPage({
   const { isAdmin } = await getRoleContext(supabase);
 
   const sp = await searchParams;
+  // A button that names a round was pressed: the round gets a draft of its own.
+  if (first(sp[NEW_DRAFT_PARAM]) && (first(sp.fra) || first(sp.sist))) {
+    redirect({ href: withNewDraft(sp), locale });
+  }
+  const draftParam = first(sp[DRAFT_ID_PARAM]);
+  const draftId = draftParam && isUuid(draftParam) ? draftParam : undefined;
   const t = await getTranslations({ locale, namespace: 'wizard' });
 
   // #2438: a new game gets the same tee-off suggestion as the admin route
@@ -579,7 +602,9 @@ export default async function OpprettSpillPage({
             }
           }
           initialExpectedPlayerCount={expectedPlayerCount}
+          draftId={draftId}
           wizardKey={wizardKeyFor({
+            draftId,
             fraId,
             sistId,
             seedKey: seed?.key,
@@ -651,6 +676,7 @@ async function GameFormBody({
   initialIntent,
   initialValues,
   wizardKey,
+  draftId,
   userId,
   isAdmin,
   notice,
@@ -668,6 +694,7 @@ async function GameFormBody({
   // #1007: remounts GameWizard when the `?fra=` source changes — useGameFormState
   // only reads initialValues once at mount (key-remount-fella, kjent memory-trap).
   wizardKey: string;
+  draftId: string | undefined;
   userId: string;
   isAdmin: boolean;
   notice: ReactNode;
@@ -710,6 +737,7 @@ async function GameFormBody({
       earlierGuests={earlierGuests}
       clubMemberIdsByClub={clubMemberIdsByClub}
       currentUserId={userId}
+      draftId={draftId}
       isAdmin={isAdmin}
       isClubAdmin={isClubAdmin}
       formatGuide={formatGuide}

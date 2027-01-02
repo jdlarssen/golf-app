@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { prepareLogout } from '@/lib/sync/localDataCleanup';
 import {
   WIZARD_DRAFT_KEY_PREFIX,
   WIZARD_DRAFT_TTL_MS,
@@ -523,6 +524,33 @@ describe('wizardStatePersistence — #2459 listWizardDrafts', () => {
       window.localStorage.setItem(KEY, JSON.stringify(stored));
       expect(listWizardDrafts('user-a', NOW)).toEqual([]);
     }
+  });
+});
+
+describe('wizardStatePersistence — a draft of its own for a round started from a button', () => {
+  const ID = '33333333-3333-4333-8333-333333333333';
+  const plain = wizardDraftStorageKey('u1', '/opprett-spill');
+
+  it('gets its own place, under the prefix that sign-out wipes', () => {
+    const own = wizardDraftStorageKey('u1', '/opprett-spill', ID);
+    expect(own).not.toBe(plain);
+    expect(own.startsWith(`${WIZARD_DRAFT_KEY_PREFIX}u1:`)).toBe(true);
+    expect(wizardDraftStorageKey('u1', '/en/opprett-spill', ID.toUpperCase())).toBe(own);
+  });
+
+  it.each(['', 'abc', `${ID}:x`, '../u2', `${ID} `])('an id that is not one («%s») is as none', (id) => {
+    expect(wizardDraftStorageKey('u1', '/opprett-spill', id)).toBe(plain);
+  });
+
+  it('both drafts are listed, and sign-out wipes both', async () => {
+    saveWizardDraft(plain, makeDraft(), CONTEXT, NOW, makeResume());
+    saveWizardDraft(wizardDraftStorageKey('u1', '/opprett-spill', ID), makeDraft(), CONTEXT, NOW + 1, makeResume());
+    expect(listWizardDrafts('u1', NOW + 2)).toHaveLength(2);
+
+    await prepareLogout({
+      drain: async () => {}, pendingCount: async () => 3, clear: async () => {}, clearStoredOwner: () => {}, clearDrafts: clearAllWizardDrafts,
+    });
+    expect(window.localStorage.length).toBe(0);
   });
 });
 

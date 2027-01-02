@@ -9,6 +9,7 @@ import {
 } from '@/lib/leaderboard';
 import { parseLeaderboardNavContext } from '@/lib/leaderboard/navContext';
 import { offersRematch } from '@/lib/games/rematch';
+import { rematchHref } from '@/lib/wizard/lastRoundOffer';
 import {
   getGameWithPlayers,
 } from '@/lib/games/getGameWithPlayers';
@@ -239,7 +240,7 @@ export default async function LeaderboardPage({
   );
   if (!showRevansje) return withScorecardCta;
   return (
-    <RevansjeCtaProvider href={`/opprett-spill?fra=${id}`}>
+    <RevansjeCtaProvider href={rematchHref(id)}>
       {withScorecardCta}
     </RevansjeCtaProvider>
   );

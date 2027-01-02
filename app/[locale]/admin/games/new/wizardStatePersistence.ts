@@ -34,6 +34,7 @@
 import type { Intent } from '@/lib/wizard/intent';
 import { safeInternalPath } from '@/lib/url/safeInternalPath';
 import { WIZARD_DRAFT_KEY_PREFIX, clearAllWizardDrafts } from '@/lib/wizard/draftKeys';
+import { isUuid } from '@/lib/url/isUuid';
 import { prizeListFromDraft } from '@/lib/games/prizes';
 import { asChosenHoles } from '@/lib/games/holeChoice';
 import { asMinTeeShots } from '@/lib/games/teeShots';
@@ -204,9 +205,14 @@ function pathWithoutLocale(pathname: string): string {
   return pathname.replace(/^\/en(?=\/|$)/, '') || '/';
 }
 
-/** Nøkkel per bruker og veiviser-flate. `/admin/games/new` og `/opprett-spill` er to. */
-export function wizardDraftStorageKey(userId: string, pathname: string): string {
-  return `${WIZARD_DRAFT_KEY_PREFIX}${userId}:${pathWithoutLocale(pathname)}`;
+/**
+ * Nøkkel per bruker og veiviser-flate. `/admin/games/new` og `/opprett-spill` er to. En runde
+ * startet fra en knapp (`DRAFT_ID_PARAM`) har sin egen. Id-en kommer fra adressen, så alt som
+ * ikke er en UUID, teller som ingen.
+ */
+export function wizardDraftStorageKey(userId: string, pathname: string, draftId?: string): string {
+  const own = draftId && isUuid(draftId) ? `:${draftId.toLowerCase()}` : '';
+  return `${WIZARD_DRAFT_KEY_PREFIX}${userId}:${pathWithoutLocale(pathname)}${own}`;
 }
 
 /**

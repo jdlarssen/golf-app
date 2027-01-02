@@ -5,6 +5,7 @@ import { nameInitials } from '@/lib/names/initials';
 import { playerFirstName, playerName } from '@/lib/names/playerName';
 import { first } from '@/lib/url/searchParams';
 import { COURSE_CHOSEN_PARAM, COURSE_PARAM } from '@/lib/wizard/courseParams';
+import { NEW_DRAFT_PARAM } from '@/lib/wizard/draftParams';
 
 /**
  * «Som sist» on step 1 of /opprett-spill (#2446): the newest round you played
@@ -45,8 +46,13 @@ export function shouldOfferLastRound(
  * ceiling, so `step=5` stays. «Endre» opens step 1 with the same values.
  */
 export function lastRoundHrefs(gameId: string): { use: string; edit: string } {
-  const edit = `/opprett-spill?sist=${encodeURIComponent(gameId)}`;
+  const edit = `/opprett-spill?sist=${encodeURIComponent(gameId)}&${NEW_DRAFT_PARAM}=1`;
   return { use: `${edit}&step=5`, edit };
+}
+
+/** «Revansje»: the wizard starts from the round named, never from a draft from before. */
+export function rematchHref(gameId: string): string {
+  return `/opprett-spill?fra=${encodeURIComponent(gameId)}&${NEW_DRAFT_PARAM}=1`;
 }
 
 /**
