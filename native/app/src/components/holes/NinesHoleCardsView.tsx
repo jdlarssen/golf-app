@@ -17,6 +17,8 @@ import {
   ninesPotLabel,
 } from '../../lib/holesCopy';
 import { DISC_TEXT_CAP, FONTS, useTheme } from '../../theme';
+import { LineText } from '../LineText';
+import { RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
 import {
   GoldChip,
   HoleHeader,
@@ -26,6 +28,7 @@ import {
   goldWash,
   holesStyles,
   nameOf,
+  useHolesRow,
 } from './holesShared';
 
 export function NinesHoleCardsView({
@@ -53,6 +56,7 @@ export function NinesHoleCardsView({
 
 function NinesHoleCardView({ hole, players }: { hole: NinesHoleCard; players: readonly BundlePlayer[] }) {
   const { colors, ui } = useTheme();
+  const wrap = useHolesRow();
   return (
     <View style={ui.card} testID={`hole-by-hole-card-${hole.holeNumber}`}>
       <HoleHeader
@@ -61,7 +65,7 @@ function NinesHoleCardView({ hole, players }: { hole: NinesHoleCard; players: re
         strokeIndex={hole.strokeIndex}
         right={
           hole.pot == null ? (
-            <Text style={[holesStyles.small, { color: colors.muted }]}>{NINES_HOLES_TEXT.ventePaaScore}</Text>
+            <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.small, { color: colors.muted }]}>{NINES_HOLES_TEXT.ventePaaScore}</Text>
           ) : (
             <GoldChip text={ninesPotLabel(hole.pot)} testID={`hole-by-hole-pot-${hole.holeNumber}`} />
           )
@@ -73,13 +77,14 @@ function NinesHoleCardView({ hole, players }: { hole: NinesHoleCard; players: re
           key={row.userId}
           style={[
             holesStyles.row,
+            wrap.row,
             row.isLeader
               ? { borderColor: goldEdge(colors.accent), backgroundColor: goldWash(colors.accent) }
               : { borderColor: 'transparent' },
           ]}
           testID={`hole-by-hole-row-${hole.holeNumber}-${row.userId}`}
         >
-          <View style={holesStyles.rowName}>
+          <View style={[holesStyles.rowName, wrap.name]}>
             {/* Plassen er dekor, som webbens `aria-hidden`: skjermleseren leser raden uten den. */}
             <View
               style={[
@@ -107,20 +112,20 @@ function NinesHoleCardView({ hole, players }: { hole: NinesHoleCard; players: re
                 {row.placement ?? '–'}
               </Text>
             </View>
-            <Text style={[ui.body, holesStyles.shrink, row.isLeader && styles.leaderName]} numberOfLines={1}>
+            <LineText maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[ui.body, holesStyles.shrink, row.isLeader && styles.leaderName]}>
               {nameOf(players, row.userId, HOLES_TEXT.unknownPlayerFull)}
-            </Text>
+            </LineText>
           </View>
           <View style={holesStyles.rowRight}>
             {row.pointsShown != null ? (
-              <Text style={[holesStyles.points, ui.num, { color: colors.accentText }]}>
+              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.points, ui.num, { color: colors.accentText }]}>
                 {`+${ninesPoints(row.pointsShown)}`}
               </Text>
             ) : null}
             {row.grossShown != null ? (
-              <Text style={[holesStyles.gross, ui.num, { color: colors.muted }]}>{ninesBruttoLabel(row.grossShown)}</Text>
+              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.gross, ui.num, { color: colors.muted }]}>{ninesBruttoLabel(row.grossShown)}</Text>
             ) : null}
-            <Text style={[holesStyles.value, ui.num, { color: row.isLeader ? colors.accentText : colors.text }]}>
+            <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.value, ui.num, { color: row.isLeader ? colors.accentText : colors.text }]}>
               {row.effectiveScore ?? '–'}
             </Text>
           </View>

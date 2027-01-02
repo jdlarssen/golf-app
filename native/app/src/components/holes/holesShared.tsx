@@ -8,7 +8,9 @@ import { StyleSheet, Text, View } from 'react-native';
 import { formatRevealName } from '../../../../../lib/names/formatRevealName';
 import type { BundlePlayer } from '../../data/gameBundle';
 import { HOLES_TEXT, holeNumberLabel, parSiChip } from '../../lib/holesCopy';
+import { useStackedText } from '../../lib/useStackedText';
 import { FONTS, fraunces, useTheme, TITLE_TEXT_CAP } from '../../theme';
+import { RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
 
 /**
  * Navnet slik webben skriver det: «Ola "Kompis" N.». Uten navn (en invitert
@@ -29,6 +31,19 @@ export function nameOf(players: readonly BundlePlayer[], userId: string, fallbac
  */
 export const goldEdge = (accent: string, alpha = '66') => `${accent}${alpha}`;
 export const goldWash = (accent: string, alpha = '0F') => `${accent}${alpha}`;
+
+/**
+ * Stilene for en rad med navnet til venstre og tallene til høyre, med stor skrift. Tallene
+ * går samlet ned på neste linje, men bare når hele navnet og tallene ikke får plass ved
+ * siden av hverandre. Begge er tomme med vanlig skrift.
+ *
+ * `useWrappingRow` gir navnet 70 % av bredden. Her står stjerna, plassen eller «Wolf» i samme
+ * gruppe som navnet, og 70 % kan da bli for lite til et helt etternavn.
+ */
+export function useHolesRow() {
+  const stacked = useStackedText();
+  return { row: stacked ? holesStyles.wrap : null, name: stacked ? holesStyles.whole : null };
+}
 
 /** «Hull for hull» og formatlinja under. */
 export function HolesTitle({ subtitle }: { subtitle: string }) {
@@ -71,14 +86,15 @@ export function HoleHeader({
   right?: ReactNode;
 } & ({ par: number; strokeIndex: number } | { par?: undefined; strokeIndex?: undefined })) {
   const { colors, ui } = useTheme();
+  const wrap = useHolesRow();
   return (
-    <View style={holesStyles.holeHeader}>
-      <View style={holesStyles.holeTitle}>
-        <Text style={[holesStyles.holeNumber, ui.num, { color: colors.text }]}>
+    <View style={[holesStyles.holeHeader, wrap.row]}>
+      <View style={[holesStyles.holeTitle, wrap.row]}>
+        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.holeNumber, ui.num, { color: colors.text }]}>
           {holeNumberLabel(holeNumber)}
         </Text>
         {par !== undefined && strokeIndex !== undefined ? (
-          <Text style={[holesStyles.small, ui.num, { color: colors.muted }]}>
+          <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.small, ui.num, { color: colors.muted }]}>
             {parSiChip(par, strokeIndex)}
           </Text>
         ) : null}
@@ -99,7 +115,7 @@ export function GoldChip({ text, testID }: { text: string; testID?: string }) {
       style={[holesStyles.chip, { borderColor: goldEdge(colors.accent), backgroundColor: goldWash(colors.accent, '14') }]}
       testID={testID}
     >
-      <Text style={[holesStyles.chipText, ui.num, { color: colors.accentText }]}>{text}</Text>
+      <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.chipText, ui.num, { color: colors.accentText }]}>{text}</Text>
     </View>
   );
 }
@@ -113,7 +129,10 @@ export const holesStyles = StyleSheet.create({
   small: { fontSize: 12, fontFamily: FONTS.sans },
   medium: { fontFamily: FONTS.sansMedium },
   shrink: { flexShrink: 1 },
-  holeHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  wrap: { flexWrap: 'wrap', rowGap: 4 },
+  // Må ikke kunne krympe, se `useWrappingRow`. Et navn som er bredere enn raden, brytes mellom ordene.
+  whole: { flexGrow: 1, flexShrink: 0, maxWidth: '100%' },
+  holeHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12 },
   holeTitle: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   holeNumber: { ...fraunces(600, 16) },
   row: {
@@ -135,7 +154,8 @@ export const holesStyles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   /** Stjerna er dekor (skjult for skjermleseren), 11 pt. Fargen settes der den brukes. */
   star: { fontSize: 11 },
-  rowRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  /** Til høyre også når den står alene på linja (`useHolesRow`). */
+  rowRight: { flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 'auto' },
   value: { ...fraunces(600, 18), minWidth: 24, textAlign: 'right' },
   /** «+5» foran scoren, i gull tekst (webbens `text-[12px] font-semibold`). */
   points: { fontSize: 12, fontFamily: FONTS.sansSemiBold },
