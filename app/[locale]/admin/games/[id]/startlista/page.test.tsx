@@ -20,13 +20,13 @@ const NOBODY_DELIVERS = 'I flight 2 er det bare gjester igjen, og ingen kan leve
  * Type B (#3174): the page names a flight where nobody has an account. A player who
  * withdrew during the round may still enter strokes for the flight, but not deliver.
  */
-it.each([
+it.each<[string, { guests: string[]; withdrawn?: string; status?: string }, string | null]>([
   ['only guests in flight 2', { guests: ['p5', 'p6'] }, NOBODY_ENTERS],
   ['a player with an account there too', { guests: ['p6'] }, null],
   ['the one with an account withdrew during the round', { guests: ['p6'], withdrawn: 'p5', status: 'active' }, NOBODY_DELIVERS],
   ['a guest withdrew during the round', { guests: ['p5', 'p6'], withdrawn: 'p5', status: 'active' }, NOBODY_ENTERS],
   ['the one with an account withdrew before the start', { guests: ['p6'], withdrawn: 'p5' }, NOBODY_ENTERS],
-] as { 0: string; 1: { guests: string[]; withdrawn?: string; status?: string }; 2: string | null }[])('%s', async (_what, { guests, withdrawn, status = 'scheduled' }, sentence) => {
+])('%s', async (_what, { guests, withdrawn, status = 'scheduled' }, sentence) => {
   const game = {
     id: 'g1', name: 'Onsdagsrunden', status, game_mode: 'stableford', mode_config: null,
     scheduled_tee_off_at: null, timezone: 'Europe/Oslo', tee_interval_minutes: null, tournament_id: null,
