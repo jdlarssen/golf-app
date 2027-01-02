@@ -15,7 +15,9 @@
 import { rotationSlotRange } from '../../../../lib/games/assignRotationSlots';
 import {
   cardsWithSameGaps,
+  deliversSplitDay,
   flightDeliveryCards,
+  splitDayGuests,
   type DeliveryPlayer,
 } from '../../../../lib/games/flightDelivery';
 import {
@@ -223,11 +225,18 @@ export interface FlightCard {
   missingHoles: number;
 }
 
-/** {@link flightDeliveryFor} med de tomme hullene, til advarselen på scorekortet. */
+/**
+ * {@link flightDeliveryFor} med de tomme hullene, til advarselen på scorekortet.
+ *
+ * #3174: på hull 10–18 av en delt cup-dag er det bare gjestene, og bare når mitt
+ * eget kort er levert: før det går gjestene med i min levering. `frontNine` er
+ * kortene i spillet med hull 1–9 (`useSegmentSibling`).
+ */
 export function flightCardsFor(
   bundle: DeliveryBundle,
   scores: readonly LocalScore[],
   actorId: string,
+  frontNine: ReadonlyMap<string, readonly number[] | null> | null = null,
 ): FlightCard[] {
   const players: DeliveryPlayer[] = bundle.players.map((player) => ({
     user_id: player.userId,
@@ -240,26 +249,32 @@ export function flightCardsFor(
     marker_user_id: player.markerUserId ?? null,
     is_guest: player.isGuest,
   }));
-  const missing = new Map(
-    flightDeliveryCards(actorId, {
-      players,
-      scores: scores.map((score) => ({
-        user_id: score.userId,
-        hole_number: score.holeNumber,
-        strokes: score.strokes,
-        entered_by: score.enteredBy,
-      })),
-      game: {
-        game_mode: bundle.game.gameMode as GameMode,
-        mode_config: bundle.game.modeConfig,
-        hole_from: bundle.game.holeRange.from,
-        hole_to: bundle.game.holeRange.to,
-        tournament_id: bundle.game.tournamentId,
-        source_game_id: bundle.game.sourceGameId,
-        is_round_card: bundle.game.isRoundCard === true,
-      },
-    }).map((card) => [card.userId, card.missingHoles] as const),
-  );
+  const game = {
+    game_mode: bundle.game.gameMode as GameMode,
+    mode_config: bundle.game.modeConfig,
+    hole_from: bundle.game.holeRange.from,
+    hole_to: bundle.game.holeRange.to,
+    tournament_id: bundle.game.tournamentId,
+    source_game_id: bundle.game.sourceGameId,
+    is_round_card: bundle.game.isRoundCard === true,
+  };
+  const input = {
+    players,
+    scores: scores.map((score) => ({
+      user_id: score.userId,
+      hole_number: score.holeNumber,
+      strokes: score.strokes,
+      entered_by: score.enteredBy,
+    })),
+    game,
+  };
+  const delivered = players.some((player) => player.user_id === actorId && player.submitted_at != null);
+  const cards = !deliversSplitDay(game)
+    ? flightDeliveryCards(actorId, input)
+    : delivered && frontNine
+      ? splitDayGuests(actorId, { ...input, frontNine }).map((userId) => ({ userId, missingHoles: 0 }))
+      : [];
+  const missing = new Map(cards.map((card) => [card.userId, card.missingHoles] as const));
   return bundle.players.flatMap((player) => {
     const missingHoles = missing.get(player.userId);
     return missingHoles === undefined ? [] : [{ player, missingHoles }];

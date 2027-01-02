@@ -10,6 +10,7 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { loadCardBundle, type CardBundle } from '../data/homeHero';
 import { refreshGameBundle, type GameBundle } from '../data/gameBundle';
+import { ownedScoresByPlayer } from '../../../../lib/games/filledHoles';
 import { enteredHoles } from '../../../../lib/games/nextHole';
 import { toRoster } from './roster';
 import { cardModeFor, filledHolesForOwner, foldLocalScores, myTeamCaptainId } from './teamPlay';
@@ -27,6 +28,24 @@ function myFilledHoles(card: CardBundle, userId: string): Map<number, number> {
   return new Map(mine.map((hole) => [hole, times.get(hole) ?? NaN]));
 }
 
+/** Hullene med slag på hvert åpne kort der. `null` på et kort det ikke står noe igjen på. */
+function openCards({ bundle, scores }: CardBundle): Map<string, number[] | null> {
+  const owned = ownedScoresByPlayer({
+    players: bundle.players.map((p) => ({ user_id: p.userId, team_number: p.teamNumber, withdrawn_at: p.withdrawnAt })),
+    scores: scores.filter((s) => s.strokes != null).map((s) => ({ user_id: s.userId, hole_number: s.holeNumber })),
+    mode: cardModeFor(bundle.game),
+  });
+  const closed = bundle.game.status === 'finished';
+  return new Map(
+    bundle.players
+      .filter((p) => p.withdrawnAt == null)
+      .map((p) => [
+        p.userId,
+        closed || p.submittedAt != null ? null : (owned.get(p.userId) ?? []).map((row) => row.hole_number),
+      ]),
+  );
+}
+
 export interface SegmentSiblingHoles {
   /** Hullene jeg har ført i den andre halvdelen. `null` uten søsken, og til halvdelen er lest. */
   filled: readonly number[] | null;
@@ -37,6 +56,11 @@ export interface SegmentSiblingHoles {
    * dem, så det som ligger her, er ikke nok til å si at et hull er tomt.
    */
   known: readonly number[] | null;
+  /**
+   * #3174: kortene til alle som er med der, til `splitDayGuests`. Som `known`:
+   * `null` til slagene er hentet.
+   */
+  cards: ReadonlyMap<string, readonly number[] | null> | null;
   /** Om slagene der er hentet siden skjermen ble åpnet, som i `useScoreCatchUp`. */
   scoresState: ScoresState;
   retry: () => void;
@@ -48,14 +72,19 @@ export interface SegmentSiblingHoles {
  */
 export function useSegmentSibling(bundle: GameBundle | null, userId: string): SegmentSiblingHoles {
   const siblingId = bundle?.segmentSibling?.gameId ?? null;
-  const [shown, setShown] = useState<{ id: string; filled: number[]; entered: Map<number, number> } | null>(null);
+  const [shown, setShown] = useState<{
+    id: string;
+    filled: number[];
+    entered: Map<number, number>;
+    cards: Map<string, number[] | null>;
+  } | null>(null);
 
   const read = useCallback(async () => {
     if (!siblingId) return false;
     const card = await loadCardBundle(siblingId);
     if (card) {
       const entered = myFilledHoles(card, userId);
-      setShown({ id: siblingId, filled: [...entered.keys()], entered });
+      setShown({ id: siblingId, filled: [...entered.keys()], entered, cards: openCards(card) });
     }
     return card !== null;
   }, [siblingId, userId]);
@@ -73,6 +102,8 @@ export function useSegmentSibling(bundle: GameBundle | null, userId: string): Se
   }, [siblingId, read]);
   const { scoresState, retry } = useScoreCatchUp(siblingId, reload);
 
-  const { filled, entered } = shown && shown.id === siblingId ? shown : { filled: null, entered: null };
-  return { filled, entered, known: scoresState === 'fetched' ? filled : null, scoresState, retry };
+  const { filled, entered, cards } =
+    shown && shown.id === siblingId ? shown : { filled: null, entered: null, cards: null };
+  const fetched = scoresState === 'fetched';
+  return { filled, entered, known: fetched ? filled : null, cards: fetched ? cards : null, scoresState, retry };
 }
