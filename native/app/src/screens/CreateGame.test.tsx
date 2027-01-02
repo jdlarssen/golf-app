@@ -93,6 +93,7 @@ jest.mock('@react-navigation/native', () => ({
     mockPreventRemove.enabled = enabled;
     mockPreventRemove.callback = callback;
   },
+  useIsFocused: () => true,
   useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
 }));
 jest.mock('react-native-safe-area-context', () => require('../test/safeAreaMock').safeAreaMock());

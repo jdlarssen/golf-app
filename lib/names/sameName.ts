@@ -7,14 +7,18 @@ export const nameKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLoca
  * What a guest form says when the typed name is in the round or the cup already. It is
  * advice and stops nothing: two people can have the same name. `key` is the text under
  * `game.players.guestForm`. A name that has a last name is asked for something else.
+ *
+ * `own` are the ids of the guest the form has sent already. When the answer was lost, the
+ * list has that guest, and a last name would make one more.
  */
 export function sameNameHint(
   typed: string,
-  names: readonly (string | null)[],
+  people: readonly { id: string; name: string | null }[],
+  own: readonly string[] = [],
 ): { key: 'sameName' | 'sameFullName'; name: string } | null {
   const name = typed.trim().replace(/\s+/g, ' ');
   if (name === '') return null;
   const key = nameKey(name);
-  if (!names.some((other) => other !== null && nameKey(other) === key)) return null;
+  if (!people.some((other) => other.name !== null && nameKey(other.name) === key && !own.includes(other.id))) return null;
   return { key: name.includes(' ') ? 'sameFullName' : 'sameName', name };
 }

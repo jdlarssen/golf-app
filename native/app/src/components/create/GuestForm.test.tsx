@@ -2,6 +2,7 @@
 // `lib/games/earlierGuests.test.ts` sine; her låses hva et trykk gjør.
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
+import { AccessibilityInfo } from 'react-native';
 import type { EarlierGuest } from '../../../../../lib/games/earlierGuests';
 import { createGuest } from '../../data/guests';
 import { GuestForm } from './GuestForm';
@@ -9,6 +10,7 @@ import { useTypedGuest } from './useTypedGuest';
 import type { GuestsInRound } from './EarlierGuests';
 
 let earlierGuests: EarlierGuest[] = [];
+jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 jest.mock('../../data/guests', () => ({
   createGuest: jest.fn(async ({ name }: { name: string }) => ({
     ok: true,
@@ -22,10 +24,10 @@ const ALL = { M: true, D: true, J: true };
 
 /** Skjemaet slik en side viser det: siden eier det som er skrevet. */
 function Form(props: Partial<ComponentProps<typeof GuestForm>> & { onAdded: jest.Mock }) {
-  return <GuestForm typed={useTypedGuest()} teeAvailability={ALL} earlierGuests={earlierGuests} names={[]} {...props} />;
+  return <GuestForm typed={useTypedGuest()} teeAvailability={ALL} earlierGuests={earlierGuests} people={[]} {...props} />;
 }
 
-async function open(over: { inRound?: GuestsInRound; names?: (string | null)[]; teeAvailability?: typeof ALL; onAdded?: jest.Mock } = {}) {
+async function open(over: { inRound?: GuestsInRound; people?: GuestsInRound; teeAvailability?: typeof ALL; onAdded?: jest.Mock } = {}) {
   const onAdded = over.onAdded ?? jest.fn();
   await render(<Form {...over} onAdded={onAdded} />);
   return onAdded;
@@ -164,7 +166,7 @@ describe('et navn som alt står i runden', () => {
   const type = (name: string) => fireEvent.changeText(screen.getByTestId('guest-form-name'), name);
 
   it('ber om etternavn, og gjesten kan legges til likevel', async () => {
-    const onAdded = await open({ names: ['Kari', 'Ola'] });
+    const onAdded = await open({ people: [{ id: 'kari', name: 'Kari' }, { id: 'ola', name: 'Ola' }] });
     await type('Ol');
     expect(screen.queryByTestId('guest-form-same-name')).toBeNull();
     await type('Ola');
@@ -187,9 +189,61 @@ describe('et navn som alt står i runden', () => {
     await type('Ola');
     await fireEvent.changeText(screen.getByTestId('guest-form-hcp'), '18');
     await tap('submit');
-    await view.rerender(<Form onAdded={onAdded} names={['Ola']} />);
+    await view.rerender(<Form onAdded={onAdded} people={[{ id: 'ny', name: 'Ola' }]} />);
     expect(screen.queryByTestId('guest-form-same-name')).toBeNull();
     await act(async () => done());
     expect(screen.queryByTestId('guest-form-same-name')).toBeNull();
+  });
+
+  // Svaret fra runden gikk tapt, men gjesten ble lagret, så siden har hen i lista.
+  describe('gjesten skjemaet alt har sendt', () => {
+    const FAILED = 'Det gikk ikke.';
+    const hint = () => screen.queryByTestId('guest-form-same-name');
+    const lost = async (fill: () => Promise<unknown>, id: string, name: string) => {
+      const onAdded = jest.fn(async () => FAILED);
+      const view = await render(<Form onAdded={onAdded} />);
+      await fill();
+      await tap('submit');
+      expect(screen.getByTestId('guest-form-error')).toHaveTextContent(FAILED);
+      const show = (...others: GuestsInRound) => view.rerender(<Form onAdded={onAdded} people={[{ id, name }, ...others]} />);
+      await show();
+      return show;
+    };
+
+    it('en ny gjest: ingen melding før feltene endres, men en annen med navnet gir den', async () => {
+      const show = await lost(
+        async () => {
+          await type('Ola');
+          await fireEvent.changeText(screen.getByTestId('guest-form-hcp'), '18');
+        },
+        'ny',
+        'Ola',
+      );
+      expect(hint()).toBeNull();
+      await show({ id: 'konto', name: 'Ola' });
+      expect(hint()).toBeOnTheScreen();
+      await show();
+      await fireEvent.changeText(screen.getByTestId('guest-form-hcp'), '20');
+      expect(hint()).toBeOnTheScreen();
+    });
+
+    it('en gjest fra før', async () => {
+      await lost(() => tap('earlier-anna'), 'anna', 'Anna');
+      expect(hint()).toBeNull();
+      await fireEvent.changeText(screen.getByTestId('guest-form-hcp'), '20');
+      expect(hint()).toBeOnTheScreen();
+    });
+  });
+
+  it('skjermleseren leser den én gang når den kommer', async () => {
+    const read = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    await open({ people: [{ id: 'ola', name: 'Ola' }] });
+    await type('Ol');
+    expect(read).not.toHaveBeenCalled();
+    await type('Ola');
+    await type('Ola ');
+    expect(read.mock.calls).toEqual([['Det er alt en Ola her. Legg til etternavn, så ser dere forskjell.']]);
+    // Android leser en slik tekst selv, og da ville den kommet to ganger.
+    expect(screen.getByTestId('guest-form-same-name').props.accessibilityLiveRegion).toBeUndefined();
   });
 });

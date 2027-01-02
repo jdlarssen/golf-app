@@ -16,6 +16,7 @@ jest.mock('../supabase', () => ({ ...require('../test/supabaseMock'), currentDev
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: () => true,
   useFocusEffect: (run: () => void) => require('react').useEffect(run, [run]),
 }));
 jest.mock('../lib/backTo', () => ({ backTo: jest.fn() }));

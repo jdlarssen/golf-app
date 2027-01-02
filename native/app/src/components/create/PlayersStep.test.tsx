@@ -14,6 +14,7 @@ import { EMPTY_TYPED_EMAIL } from '../../test/typedEmailStub';
 import { EMPTY_TYPED_GUEST } from '../../test/typedGuestStub';
 import { PlayersStep } from './PlayersStep';
 
+jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useIsFocused: () => true }));
 jest.mock('../../supabase', () => require('../../test/supabaseMock'));
 jest.mock('react-native-safe-area-context', () => require('../../test/safeAreaMock').safeAreaMock());
 

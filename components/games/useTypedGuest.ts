@@ -87,8 +87,8 @@ export function useTypedGuest(
     /** More guests from before to add once `guest` is in the round too. */
     hasMoreAfter: (guest: GuestInRound) => offer([...inRound, guest]).length > 0,
     isTyped,
-    /** The name is in the round already. Not while the guest is added: then it is the guest. */
-    sameName: isAdding ? null : sameNameHint(name, inRound.map((player) => player.name)),
+    /** The name is in the round already. Not when that is the guest who is added. */
+    sameName: isAdding ? null : sameNameHint(name, inRound, again ? [again.id] : []),
     /** The answer is on its way, also while the form is off the screen. */
     isAdding,
     startAdding,

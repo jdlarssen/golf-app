@@ -90,14 +90,15 @@ export function OtherPlayerSheet({
     chosen && playerShortName(chosen, (players ?? []).filter(({ id }) => id !== chosen.id).map(({ name }) => name));
 
   if (isAddingGuest) {
+    const takenPlayers = [...taken].map(([id, name]) => ({ id, name }));
     return (
       <BottomSheet title={ROUND_2_TEXT.addGuest} onClose={onClose} testID="knockout-guest">
         <GuestForm
           typed={typedGuest}
           teeAvailability={teeAvailability}
           earlierGuests={earlierGuests}
-          names={[...taken.values()]}
-          inRound={[...[...taken].map(([id, name]) => ({ id, name })), ...guests]}
+          people={takenPlayers}
+          inRound={[...takenPlayers, ...guests]}
           onAdded={({ id, name, hcpIndex }) => {
             onGuest({ id, name, hcpIndex });
             if (isOpen.current) onChoose({ id, name, hcpIndex });
