@@ -64,7 +64,12 @@ export type InviteFailure =
  */
 export type InviteResult =
   | { ok: true; kind: 'added' | 'sent' }
-  | { ok: false; reason: InviteFailure };
+  | {
+      ok: false;
+      reason: InviteFailure;
+      /** The answer does not say whether the invitation went out (#3199). */
+      unclear?: true;
+    };
 
 /**
  * Stien for ett spill. `encodeURIComponent` selv om id-en er en uuid fra vår
@@ -144,13 +149,17 @@ export async function inviteToGame(
   email: string,
 ): Promise<InviteResult> {
   const call = await callWebRoute(invitePath(gameId), 'POST', { email });
-  if (!call.ok) return call;
+  if (!call.ok) return call.reason === 'network' ? { ...call, unclear: true } : call;
 
   if (call.status === 200) {
     const status = call.body.status;
     if (status === 'added' || status === 'sent') return { ok: true, kind: status };
-    return { ok: false, reason: 'invite_failed' };
+    return { ok: false, reason: 'invite_failed', unclear: true };
   }
 
-  return { ok: false, reason: failureFor(call.status, call.body) };
+  const reason = failureFor(call.status, call.body);
+  // An error page from outside the route carries no code: the route may have done its work.
+  return refusalCode(call.body) === undefined && reason === 'invite_failed'
+    ? { ok: false, reason, unclear: true }
+    : { ok: false, reason };
 }

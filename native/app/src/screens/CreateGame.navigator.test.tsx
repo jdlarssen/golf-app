@@ -172,21 +172,34 @@ async function openWizard({ atType = false }: { atType?: boolean } = {}) {
   if (!atType) await fireEvent.press(await screen.findByTestId('create-type-kompis'));
 }
 
+/** Fra formatet til «Publiser», med det minste en runde trenger. */
+async function publishRound() {
+  await fireEvent.press(await screen.findByTestId('create-format-stableford'));
+  await fireEvent.press(screen.getByTestId('create-next'));
+  await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+  // #3097 tillegg 5: banen har én tee, så den er valgt og Tee-linja er sammenfoldet.
+  await fireEvent.press(screen.getByTestId('create-tee-line'));
+  await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
+  await fireEvent.press(screen.getByTestId('create-next'));
+  await fireEvent.press(screen.getByTestId('create-player-p2'));
+  await fireEvent.press(screen.getByTestId('create-next'));
+  await fireEvent.press(screen.getByTestId('create-publish'));
+}
+
 describe('CreateGame i en ekte navigator (#2746)', () => {
+  it('adressene som ikke gikk ut, følger med til kvitteringen (#3199)', async () => {
+    const emailInvites = { refused: ['anna@eksempel.no'], unknown: [] };
+    (publishGame as jest.Mock).mockResolvedValueOnce({ ok: true, gameId: 'new-game-1', emailInvites });
+    await openWizard();
+    await publishRound();
+
+    expect(ref.getRootState()?.routes[1]).toMatchObject({ name: 'GameReady', params: { gameId: 'new-game-1', emailInvites } });
+  });
+
   it('«Opprett» slipper gjennom sperra: kvitteringen erstatter veiviseren (#3097 PR 6)', async () => {
     (publishGame as jest.Mock).mockResolvedValueOnce({ ok: true, gameId: 'new-game-1' });
     await openWizard();
-
-    await fireEvent.press(await screen.findByTestId('create-format-stableford'));
-    await fireEvent.press(screen.getByTestId('create-next'));
-    await fireEvent.press(await screen.findByTestId('create-course-course-1'));
-    // #3097 tillegg 5: banen har én tee, så den er valgt og Tee-linja er sammenfoldet.
-    await fireEvent.press(screen.getByTestId('create-tee-line'));
-    await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
-    await fireEvent.press(screen.getByTestId('create-next'));
-    await fireEvent.press(screen.getByTestId('create-player-p2'));
-    await fireEvent.press(screen.getByTestId('create-next'));
-    await fireEvent.press(screen.getByTestId('create-publish'));
+    await publishRound();
 
     expect(ref.getRootState()?.routes.map((route) => route.name)).toEqual(['Home', 'GameReady']);
     expect(ref.getRootState()?.routes[1]?.params).toEqual({ gameId: 'new-game-1' });

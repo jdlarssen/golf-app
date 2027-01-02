@@ -80,7 +80,14 @@ describe('inviteToGame', () => {
     expect(await api().inviteToGame(GAME_ID, EMAIL)).toEqual({
       ok: false,
       reason: 'invite_failed',
+      unclear: true,
     });
+  });
+
+  // #3199: en feilside uten kode kommer ikke fra ruta. Den kan ha gjort jobben.
+  it('en feil uten kode sier ikke om invitasjonen gikk ut', async () => {
+    respondWith(504, {});
+    expect(await api().inviteToGame(GAME_ID, EMAIL)).toEqual({ ok: false, reason: 'invite_failed', unclear: true });
   });
 
   // #3174: grunnen går foran koden eldre apper kjenner.

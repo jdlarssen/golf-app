@@ -28,6 +28,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { TabBarFrame } from './components/BottomNav';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { RemountOnTextScale } from './components/RemountOnTextScale';
+import type { EmailInviteProblems } from './data/createGame';
 import { errorBoundaryVariantFor } from './lib/errorBoundaryCopy';
 import { INBOX_TEXT } from './lib/inboxCopy';
 import { clearDataExportFiles } from './data/dataExport';
@@ -160,8 +161,10 @@ export type RootStackParamList = {
   /**
    * Kvitteringen etter «Publiser» (#3097 PR 6), nettets `/games/[id]/klar`.
    * Den tar veiviserens plass, og «Gå til spillet» legger spillet oppå.
+   * `emailInvites` (#3199): invitasjonene som ikke gikk ut. Adressene finnes bare
+   * her, så de blir borte når kvitteringen lukkes.
    */
-  GameReady: { gameId: string };
+  GameReady: { gameId: string; emailInvites?: EmailInviteProblems };
   /**
    * `gameName` og `topLine` (#2228): toppen hullsiden setter selv når bundelen
    * er lest. De sendes også med når siden åpnes, så toppen står også når

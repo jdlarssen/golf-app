@@ -6,6 +6,7 @@
 import source from '../../../../messages/no.json';
 import {
   RECEIPT_TEXT,
+  emailInviteLines,
   inviteesWithDistinctNames,
   receiptLine,
   receiptShareText,
@@ -100,5 +101,55 @@ describe('inviteesWithDistinctNames', () => {
     const players = [rosterPlayer('a', null), rosterPlayer('b', 'Ola Hansen')];
     const distinct = inviteesWithDistinctNames([person('a', null), person('b', 'Ola')], players);
     expect(distinct.map((i) => i.shortName)).toEqual([null, 'Ola']);
+  });
+});
+
+// #3199: appens egne linjer. Nettet sender invitasjonene selv og har dem ikke.
+describe('e-postinvitasjonene som ikke gikk ut', () => {
+  const lines = (refused: string[], unknown: string[], started = false) => emailInviteLines({ refused, unknown }, started);
+
+  it('gikk ikke ut: hvem det gjelder, og hva du gjør', () => {
+    expect(lines(['anna@eksempel.no'], [])).toEqual([
+      'Invitasjonen til anna@eksempel.no gikk ikke ut. Åpne runden og send den på nytt.',
+    ]);
+    expect(lines(['anna@eksempel.no', 'bo@eksempel.no', 'kim@eksempel.no'], [])).toEqual([
+      'Invitasjonene til anna@eksempel.no, bo@eksempel.no og kim@eksempel.no gikk ikke ut. Åpne runden og send dem på nytt.',
+    ]);
+  });
+
+  it('vet ikke: hvor du ser hvem som er invitert', () => {
+    expect(lines([], ['anna@eksempel.no'])).toEqual([
+      'Vi vet ikke om invitasjonen til anna@eksempel.no gikk ut. Åpne runden og trykk «Inviter på nettsiden» for å se hvem som er invitert.',
+    ]);
+    expect(lines([], ['anna@eksempel.no', 'bo@eksempel.no'])).toEqual([
+      'Vi vet ikke om invitasjonene til anna@eksempel.no og bo@eksempel.no gikk ut. Åpne runden og trykk «Inviter på nettsiden» for å se hvem som er invitert.',
+    ]);
+  });
+
+  it('flere enn tre: antallet', () => {
+    const four = ['a@eksempel.no', 'b@eksempel.no', 'c@eksempel.no', 'd@eksempel.no'];
+    expect(lines(four, four)).toEqual([
+      '4 invitasjoner gikk ikke ut. Åpne runden og send dem på nytt.',
+      'Vi vet ikke om 4 invitasjoner gikk ut. Åpne runden og trykk «Inviter på nettsiden» for å se hvem som er invitert.',
+    ]);
+  });
+
+  it('runden har startet: ingen ting å sende på nytt', () => {
+    expect(lines(['anna@eksempel.no'], ['bo@eksempel.no'], true)).toEqual([
+      'Invitasjonen til anna@eksempel.no gikk ikke ut. Runden har startet, så du kan ikke sende den på nytt.',
+      'Vi vet ikke om invitasjonen til bo@eksempel.no gikk ut.',
+    ]);
+    expect(lines(['anna@eksempel.no', 'bo@eksempel.no'], [], true)).toEqual([
+      'Invitasjonene til anna@eksempel.no og bo@eksempel.no gikk ikke ut. Runden har startet, så du kan ikke sende dem på nytt.',
+    ]);
+  });
+
+  it('en adresse med tegn fra malene står som den er', () => {
+    expect(lines(["o'{x}#@eksempel.no"], [])[0]).toContain("o'{x}#@eksempel.no");
+  });
+
+  it('ingen: ingen linjer', () => {
+    expect(emailInviteLines(undefined, false)).toEqual([]);
+    expect(lines([], [])).toEqual([]);
   });
 });

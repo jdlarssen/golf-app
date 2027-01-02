@@ -353,8 +353,20 @@ export type CreateGameFailure =
    */
   | TextGuardError;
 
+/**
+ * #3199: the e-mail invitations that did not go out. The addresses are for the
+ * receipt only: never in a log, and never in a link.
+ */
+export type EmailInviteProblems = {
+  /** The invitation did not go out. */
+  refused: string[];
+  /** No answer: nobody knows whether it went out. */
+  unknown: string[];
+};
+
 export type CreateGameResult =
-  | { ok: true; gameId: string }
+  /** `emailInvites` is there only when an invitation did not go out for sure. */
+  | { ok: true; gameId: string; emailInvites?: EmailInviteProblems }
   | { ok: false; error: CreateGameFailure };
 
 /**
@@ -854,7 +866,7 @@ export async function publishGame(
     }
   }
 
-  await inviteByEmail(gameId, inviteEmails);
+  const emailInvites = await inviteByEmail(gameId, inviteEmails);
   await inviteRoster(gameId);
   // #3097 PR 4: «Nå» starter runden med en gang, som nettets spillside gjør når
   // arrangøren lander der etter publiseringen (E1). Samme rute som «Start runden
@@ -863,7 +875,7 @@ export async function publishGame(
   if (draft.teeOffNow) {
     await bestEffortCall(`/api/games/${encodeURIComponent(gameId)}/start`, '[publishGame start]', gameId);
   }
-  return { ok: true, gameId };
+  return emailInvites ? { ok: true, gameId, emailInvites } : { ok: true, gameId };
 }
 
 /**
@@ -924,27 +936,46 @@ async function rollBack(gameId: string): Promise<boolean> {
  * stopper aldri publiseringen, og skjermen venter høyst `BEST_EFFORT_WAIT_MS`.
  * Adressene går parallelt, og kallene får gå ferdig etter at vi slutter å vente.
  * Kjente kontoer settes rett på lista av ruta, ukjente får en invitasjon.
+ *
+ * #3199: adressene som ikke gikk ut, går tilbake til kvitteringen. Utfallet føres
+ * per adresse, så én som ikke svarer, skjuler ikke svarene de andre fikk. Loggen
+ * får bare antallet.
+ *
+ * @returns `undefined` når alle gikk ut.
  */
-async function inviteByEmail(gameId: string, emails: readonly string[]): Promise<void> {
-  if (emails.length === 0) return;
+async function inviteByEmail(
+  gameId: string,
+  emails: readonly string[],
+): Promise<EmailInviteProblems | undefined> {
+  if (emails.length === 0) return undefined;
+  // An address without an answer yet stays «unknown».
+  const outcome = new Map<string, 'sent' | 'refused' | 'unknown'>(emails.map((email) => [email, 'unknown']));
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timedOut = new Promise<'timeout'>((resolve) => {
-    timer = setTimeout(() => resolve('timeout'), BEST_EFFORT_WAIT_MS);
+  const timedOut = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, BEST_EFFORT_WAIT_MS);
   });
   try {
-    const results = await Promise.race([
-      Promise.allSettled(emails.map((email) => inviteToGame(gameId, email))),
+    await Promise.race([
+      Promise.allSettled(
+        emails.map(async (email) => {
+          const result = await inviteToGame(gameId, email);
+          if (result.ok) outcome.set(email, 'sent');
+          else if (!result.unclear) outcome.set(email, 'refused');
+        }),
+      ),
       timedOut,
     ]);
-    if (results === 'timeout') {
-      console.error('[publishGame] e-postinvitasjonene ga opp etter', BEST_EFFORT_WAIT_MS, 'ms', gameId);
-      return;
-    }
-    const refused = results.filter((r) => r.status === 'rejected' || !r.value.ok).length;
-    if (refused > 0) console.error('[publishGame] e-postinvitasjoner gikk ikke ut', gameId, refused);
   } finally {
     clearTimeout(timer);
   }
+  const refused = emails.filter((email) => outcome.get(email) === 'refused');
+  const unknown = emails.filter((email) => outcome.get(email) === 'unknown');
+  if (refused.length + unknown.length === 0) return undefined;
+  console.error('[publishGame] e-postinvitasjoner gikk ikke ut', gameId, {
+    refused: refused.length,
+    unknown: unknown.length,
+  });
+  return { refused, unknown };
 }
 
 /**

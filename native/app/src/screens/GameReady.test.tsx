@@ -67,9 +67,10 @@ function receipt(overrides: Partial<GameReceipt> = {}): GameReceipt {
 let mockLoad: GameReceiptResult = { ok: true, receipt: receipt() };
 
 /** Kvitteringen rendret. `waitFor` er det testen venter på før den går videre. */
-async function renderReady(waitFor = 'game-ready-screen') {
-  const navigation = stackNavigation([{ name: 'Home' }, { name: 'GameReady', params: { gameId: GAME_ID } }]);
-  const props = { navigation, route: { key: 'ready', name: 'GameReady', params: { gameId: GAME_ID } } };
+async function renderReady(waitFor = 'game-ready-screen', emailInvites?: { refused: string[]; unknown: string[] }) {
+  const params = { gameId: GAME_ID, ...(emailInvites && { emailInvites }) };
+  const navigation = stackNavigation([{ name: 'Home' }, { name: 'GameReady', params }]);
+  const props = { navigation, route: { key: 'ready', name: 'GameReady', params } };
   await render(
     <SessionProvider value={{ userId: 'me', email: 'arrangor@example.test' }}>
       <GameReady {...(props as unknown as ScreenProps<'GameReady'>)} />
@@ -129,6 +130,49 @@ describe('kvitteringen', () => {
     mockLoad = { ok: false, reason: 'not_found' };
     await renderReady('game-not-found');
     expect(screen.queryByTestId('game-retry')).toBeNull();
+  });
+});
+
+// #3199: runden er publisert, men en e-postinvitasjon gikk ikke ut.
+describe('e-postinvitasjonene som ikke gikk ut', () => {
+  const both = { refused: ['anna@eksempel.no'], unknown: ['bo@eksempel.no'] };
+  const shown = () => screen.queryAllByTestId('game-ready-email-invites').map((line) => line.props.children);
+
+  it('planlagt runde: én linje for hver av de to, og runden er fortsatt klar', async () => {
+    await renderReady('game-ready-screen', both);
+    expect(screen.getByTestId('game-ready-title')).toHaveTextContent('Fredagsrunden er klar');
+    expect(shown()).toEqual([
+      'Invitasjonen til anna@eksempel.no gikk ikke ut. Åpne runden og send den på nytt.',
+      'Vi vet ikke om invitasjonen til bo@eksempel.no gikk ut. Åpne runden og trykk «Inviter på nettsiden» for å se hvem som er invitert.',
+    ]);
+  });
+
+  it('startet runde: ingen linje ber deg sende på nytt', async () => {
+    mockLoad = { ok: true, receipt: receipt({ status: 'active' }) };
+    await renderReady('game-ready-screen', both);
+    expect(shown()).toEqual([
+      'Invitasjonen til anna@eksempel.no gikk ikke ut. Runden har startet, så du kan ikke sende den på nytt.',
+      'Vi vet ikke om invitasjonen til bo@eksempel.no gikk ut.',
+    ]);
+  });
+
+  it('«Nå», men starten feilet: runden står som planlagt, og du kan sende på nytt', async () => {
+    // Klokka for start er passert. Statusen avgjør, ikke tiden og ikke det du trykket.
+    mockLoad = { ok: true, receipt: receipt({ status: 'scheduled', scheduledTeeOffAt: '2026-01-01T10:00:00.000Z' }) };
+    await renderReady('game-ready-screen', { refused: ['anna@eksempel.no'], unknown: [] });
+    expect(shown()).toEqual(['Invitasjonen til anna@eksempel.no gikk ikke ut. Åpne runden og send den på nytt.']);
+  });
+
+  it('linja brytes og følger skriften: ikke kuttet, og uten tak', async () => {
+    await renderReady('game-ready-screen', { refused: [`${'lang'.repeat(15)}@eksempel.no`], unknown: [] });
+    const line = screen.getByTestId('game-ready-email-invites');
+    expect(line.props.numberOfLines).toBeUndefined();
+    expect(line.props.maxFontSizeMultiplier).toBeUndefined();
+  });
+
+  it('gikk alle ut, står det ingenting', async () => {
+    await renderReady();
+    expect(shown()).toEqual([]);
   });
 });
 

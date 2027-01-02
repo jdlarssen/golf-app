@@ -1197,6 +1197,7 @@ describe('publishGame', () => {
       expect(await publish(draft({ inviteEmails: ['a@example.com', 'B@Example.com '] }))).toEqual({
         ok: true,
         gameId: GAME_ID,
+        emailInvites: { refused: ['a@example.com', 'b@example.com'], unknown: [] },
       });
       // Én per adresse, normalisert som nettets liste.
       const sent = mockFetch.mock.calls
@@ -1205,6 +1206,97 @@ describe('publishGame', () => {
       expect(sent).toEqual(['a@example.com', 'b@example.com']);
       expect(logged).toHaveBeenCalled();
       expect(calledUrls()).toContain(ROSTER_URL);
+    });
+
+    // #3199: kvitteringen sier hvilke adresser som ikke gikk ut.
+    describe('adressene som ikke gikk ut', () => {
+      /** Svar per adresse. En adresse som ikke står her, er sendt. */
+      function invites(answers: Record<string, [number, unknown] | 'network' | 'silent'>): void {
+        const { queryStub, routeFrom } = mocks();
+        routeFrom({ formats: [queryStub(ACTIVE_FORMAT)], games: [queryStub(GAME_ROW)], game_players: [queryStub(PLAYER_ROWS)] });
+        mockFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+          const email = url === INVITE_URL ? (JSON.parse(String(init?.body)).email as string) : '';
+          const answer = answers[email] ?? [200, { status: 'sent' }];
+          if (answer === 'silent') return new Promise(() => {});
+          if (answer === 'network') throw new TypeError('Network request failed');
+          return new Response(JSON.stringify(answer[1]), { status: answer[0], headers: { 'Content-Type': 'application/json' } });
+        });
+      }
+      const inviteEmails = ['a@example.com', 'b@example.com', 'c@example.com'];
+
+      it('et nei fra serveren er «gikk ikke ut», og de andre er ikke med', async () => {
+        invites({ 'b@example.com': [500, { error: 'invite_failed' }], 'c@example.com': [429, { error: 'rate_limited' }] });
+        jest.spyOn(console, 'error').mockImplementation(() => {});
+
+        expect(await publish(draft({ inviteEmails }))).toEqual({
+          ok: true,
+          gameId: GAME_ID,
+          emailInvites: { refused: ['b@example.com', 'c@example.com'], unknown: [] },
+        });
+      });
+
+      it.each<[string, [number, unknown] | 'network']>([
+        ['nettet falt ut underveis', 'network'],
+        ['et svar som ikke kan leses', [200, { status: 'queued' }]],
+        ['en feilside uten kode', [504, {}]],
+      ])('%s er «vet ikke»', async (_label, answer) => {
+        invites({ 'b@example.com': answer });
+        jest.spyOn(console, 'error').mockImplementation(() => {});
+
+        expect(await publish(draft({ inviteEmails }))).toEqual({
+          ok: true,
+          gameId: GAME_ID,
+          emailInvites: { refused: [], unknown: ['b@example.com'] },
+        });
+      });
+
+      it('én adresse uten svar skjuler ikke svarene de andre fikk', async () => {
+        jest.useFakeTimers();
+        try {
+          invites({ 'a@example.com': 'silent', 'b@example.com': [500, { error: 'invite_failed' }] });
+          jest.spyOn(console, 'error').mockImplementation(() => {});
+          const { BEST_EFFORT_WAIT_MS } = require('./bestEffortCall') as typeof import('./bestEffortCall');
+          const pending = publish(draft({ inviteEmails }));
+          await jest.advanceTimersByTimeAsync(BEST_EFFORT_WAIT_MS);
+          expect(await pending).toEqual({
+            ok: true,
+            gameId: GAME_ID,
+            emailInvites: { refused: ['b@example.com'], unknown: ['a@example.com'] },
+          });
+        } finally {
+          jest.useRealTimers();
+        }
+      });
+
+      it('«Nå» og starten feiler: adressene følger med, og runden er publisert', async () => {
+        invites({ 'a@example.com': [500, { error: 'invite_failed' }] });
+        const byEmail = mockFetch.getMockImplementation()!;
+        mockFetch.mockImplementation(async (url: string, init?: RequestInit) =>
+          url.endsWith('/start') ? new Response('{"error":"start_failed"}', { status: 500 }) : byEmail(url, init),
+        );
+        jest.spyOn(console, 'error').mockImplementation(() => {});
+        expect(await publish(draft({ teeOffNow: true, teeOffAt: null, inviteEmails }))).toEqual({
+          ok: true,
+          gameId: GAME_ID,
+          emailInvites: { refused: ['a@example.com'], unknown: [] },
+        });
+      });
+
+      it('gikk alle ut, er det ingenting å si', async () => {
+        invites({});
+        expect(await publish(draft({ inviteEmails }))).toEqual({ ok: true, gameId: GAME_ID });
+      });
+
+      it('adressene skrives aldri i loggen', async () => {
+        invites({ 'a@example.com': [500, { error: 'invite_failed' }], 'b@example.com': 'network', 'c@example.com': [200, {}] });
+        const logged = ['error', 'warn', 'log', 'info'].map((level) =>
+          jest.spyOn(console, level as 'error').mockImplementation(() => {}),
+        );
+        await publish(draft({ inviteEmails }));
+        const text = logged.flatMap((spy) => spy.mock.calls.flat().map((x) => (x instanceof Error ? x.stack : JSON.stringify(x)))).join(' ');
+        expect(text).toContain(GAME_ID);
+        expect(text).not.toContain('@example.com');
+      });
     });
   });
 

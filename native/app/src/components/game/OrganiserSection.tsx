@@ -1044,7 +1044,7 @@ export function OrganiserSection({
           {/* Blir stående (#1891): pending-oversyn, «Send på nytt» og avlysning
               av en invitasjon bor på nettsiden. */}
           <WebLinkButton
-            label="Inviter på nettsiden"
+            label={INVITE_BY_EMAIL.onWeb}
             path={`/games/${encodeURIComponent(game.id)}/spillere`}
             testID="organiser-invite-link"
           />
