@@ -190,12 +190,12 @@ export async function runDeliveryReminderSweepForGame(
     frontNineCards: await undeliveredFrontNineCards(admin, game),
   };
   // #3174: a match won with holes left is over, as on «Avslutt». The result is read
-  // only when it changes who is reminded.
+  // only when it adds a card: a full card is reminded about either way.
   const full = deliveryReminderGroups(sweep);
   const ifDecided = deliveryReminderGroups({ ...sweep, decided: true });
   const cardCount = (list: typeof full) => list.flatMap((group) => group.cardUserIds).length;
   const groups =
-    cardCount(ifDecided) !== cardCount(full) && (await isDecidedMatch(admin, game)) ? ifDecided : full;
+    cardCount(ifDecided) > cardCount(full) && (await isDecidedMatch(admin, game)) ? ifDecided : full;
 
   const stamp = new Date(now).toISOString();
   let reminded = 0;

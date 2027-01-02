@@ -28,6 +28,12 @@ import { holeRangeForGame, isFullRound } from '@/lib/scoring/holeSegment';
 export const REMINDER_QUIET_MS = 15 * 60 * 1000;
 
 /**
+ * Et kort med hull igjen i en avgjort match venter lenger (#3174): gruppa kan spille
+ * videre, et hull tar ofte rundt et kvarter, og kortet får påminnelsen bare én gang.
+ */
+export const DECIDED_QUIET_MS = 45 * 60 * 1000;
+
+/**
  * Så lenge venter et fullt kort for hull 10–18 på hull 1–9, regnet fra det nyeste
  * slaget på de to kortene (#3174). En match kan være avgjort med hull igjen, og de
  * blir aldri ført. Da skal påminnelsen likevel komme.
@@ -76,8 +82,9 @@ export type ReminderGroup = {
  * appbygg lar ikke føreren levere andres kort der. Kortet purres bare én gang,
  * så påminnelsen må gå til en som kan levere. Et gjestekort går til føreren.
  *
- * #3174: i en match som er avgjort (`decided`), er alle kortene ferdige, også med
- * hull igjen. Kvarteret regnes da fra det nyeste slaget i hele matchen.
+ * #3174: i en match som er avgjort (`decided`), er også kortene med hull igjen
+ * ferdige. De venter `DECIDED_QUIET_MS` fra det nyeste slaget i hele matchen. Et fullt
+ * kort venter aldri på dem: det følger kvarteret, også når mottakeren er den samme.
  *
  * Kortene samles per mottaker, og gruppen går når det nyeste siste hullet i
  * hele gruppen er minst et kvarter gammelt. Da får en fører ÉN påminnelse for
@@ -163,14 +170,17 @@ export function deliveryReminderGroups(input: {
 
   const newestInMatch = decided ? Math.max(...scores.map((s) => Date.parse(s.updated_at))) : -Infinity;
 
-  const byRecipient = new Map<string, { cards: string[]; newestMs: number }>();
+  type Waiting = { quietMs: number; byRecipient: Map<string, { cards: string[]; newestMs: number }> };
+  const fullCards: Waiting = { quietMs: REMINDER_QUIET_MS, byRecipient: new Map() };
+  const openCards: Waiting = { quietMs: DECIDED_QUIET_MS, byRecipient: new Map() };
   for (const p of players) {
     if (p.submitted_at != null || p.withdrawn_at != null) continue;
     if (p.deliver_reminder_sent_at != null) continue;
     if (undeliveredSiblingUserIds?.has(p.user_id)) continue;
 
     const rows = owned.get(p.user_id) ?? [];
-    if (!decided && rows.length < expectedHoles) continue;
+    const isFull = rows.length >= expectedHoles;
+    if (!isFull && !decided) continue;
 
     // Siste hull: nyeste `updated_at`; ved likt tidspunkt vinner høyest hull.
     // En makker uten slag i en avgjort match har ingen rad.
@@ -182,32 +192,41 @@ export function deliveryReminderGroups(input: {
     const frontNine = frontNineCards?.get(p.user_id);
     const newestMs = Math.max(
       last ? Date.parse(last.updated_at) : -Infinity,
-      newestInMatch,
+      isFull ? -Infinity : newestInMatch,
       frontNine?.newestAt ?? -Infinity,
     );
     if (now - newestMs <= FRONT_NINE_WAIT_MS && awaitsFrontNine(frontNine, enteredHoles(rows))) continue;
 
     const recipient = recipientFor(p.user_id, last?.entered_by ?? null);
     if (recipient == null) continue;
+    const { byRecipient } = isFull ? fullCards : openCards;
     const entry = byRecipient.get(recipient) ?? { cards: [], newestMs: -Infinity };
     entry.cards.push(p.user_id);
     entry.newestMs = Math.max(entry.newestMs, newestMs);
     byRecipient.set(recipient, entry);
   }
 
-  return players
-    .filter((p) => {
-      const entry = byRecipient.get(p.user_id);
-      return entry != null && now - entry.newestMs >= REMINDER_QUIET_MS;
-    })
-    .map((p) => {
-      const cardUserIds = byRecipient.get(p.user_id)!.cards;
-      return {
+  const dueCards = (recipientId: string): string[] => {
+    const due = new Set(
+      [fullCards, openCards].flatMap(({ quietMs, byRecipient }) => {
+        const entry = byRecipient.get(recipientId);
+        return entry != null && now - entry.newestMs >= quietMs ? entry.cards : [];
+      }),
+    );
+    return players.filter((p) => due.has(p.user_id)).map((p) => p.user_id);
+  };
+
+  return players.flatMap((p) => {
+    const cardUserIds = dueCards(p.user_id);
+    if (cardUserIds.length === 0) return [];
+    return [
+      {
         recipientId: p.user_id,
         cardUserIds,
         otherCardUserIds: cardUserIds.filter(
           (id) => id !== p.user_id && !sameTeamCard(id, p.user_id),
         ),
-      };
-    });
+      },
+    ];
+  });
 }

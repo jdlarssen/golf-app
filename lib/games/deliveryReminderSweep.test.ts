@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  DECIDED_QUIET_MS,
   REMINDER_QUIET_MS,
   deliveryReminderGroups,
   type SweepPlayer,
@@ -265,7 +266,8 @@ describe('deliveryReminderGroups', () => {
   describe('a match that is decided with holes left', () => {
     const match: DeliveryGame = { ...stableford, game_mode: 'singles_matchplay' };
     const players = [player('kari', { team_number: 1 }), player('ola', { team_number: 2 })];
-    const fourteen = (lastAt?: string) => [...card('kari', 'kari', { holes: 14, lastAt }), ...card('ola', 'kari', { holes: 14, lastAt })];
+    const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
+    const fourteen = (lastAt = ago(46)) => [...card('kari', 'kari', { holes: 14, lastAt }), ...card('ola', 'kari', { holes: 14, lastAt })];
     const own = (id: string) => ({ recipientId: id, cardUserIds: [id], otherCardUserIds: [] });
 
     it('the cards are finished, and each goes to its owner', () => {
@@ -273,10 +275,64 @@ describe('deliveryReminderGroups', () => {
       expect(groups(players, fourteen(), { game: match })).toEqual([]);
     });
 
-    it('waits a quarter of an hour after the last stroke in the match, whoever it was for', () => {
-      const late = new Date(NOW - REMINDER_QUIET_MS + 1000).toISOString();
-      const scores = [...card('kari', 'kari', { holes: 15, lastAt: late }), ...card('ola', 'ola', { holes: 14 })];
+    it.each([
+      [44, []],
+      [45, [own('kari'), own('ola')]],
+    ])('no more strokes after hole 14, %i minutes later', (minutes, expected) => {
+      expect(DECIDED_QUIET_MS).toBe(45 * 60_000);
+      expect(groups(players, fourteen(ago(minutes)), { game: match, decided: true })).toEqual(expected);
+    });
+
+    it('the wait counts from the last stroke in the match, whoever it was for', () => {
+      const scores = [...card('kari', 'kari', { holes: 15, lastAt: ago(44) }), ...card('ola', 'ola', { holes: 14, lastAt: ago(60) })];
       expect(groups(players, scores, { game: match, decided: true })).toEqual([]);
+    });
+
+    it('the group plays on, a hole every 16 minutes: one reminder, a quarter of an hour after hole 18', () => {
+      const start = NOW;
+      const strokes = ['kari', 'ola'].flatMap((user_id) =>
+        Array.from({ length: 18 }, (_, i): SweepScore => {
+          const at = new Date(start + (i + 1 - 14) * 16 * 60_000).toISOString();
+          return { user_id, hole_number: i + 1, strokes: 4, entered_by: 'kari', updated_at: at, client_updated_at: at };
+        }),
+      );
+      const sent: [number, string][] = [];
+      const stamped = new Map<string, string>();
+      for (let minute = 0; minute <= 4 * 16 + 120; minute += 1) {
+        const now = start + minute * 60_000;
+        for (const group of deliveryReminderGroups({
+          players: players.map((p) => ({ ...p, deliver_reminder_sent_at: stamped.get(p.user_id) ?? null })),
+          scores: strokes.filter((s) => Date.parse(s.updated_at) <= now),
+          game: match,
+          now,
+          decided: true,
+        })) {
+          sent.push([minute, group.cardUserIds.join()]);
+          group.cardUserIds.forEach((id) => stamped.set(id, 'sent'));
+        }
+      }
+      // Kari keyed both full cards, so she gets one reminder for the two.
+      expect(sent).toEqual([[4 * 16 + 15, 'kari,ola']]);
+    });
+
+    it.each([
+      ['the other card has its own owner', 'ola'],
+      ['the same player is reminded about both', 'kari'],
+    ])('a full card goes after a quarter of an hour while another has holes left: %s', (_what, keyer) => {
+      const guest = keyer === 'kari';
+      const two = [{ ...players[0], submitted_at: guest ? OLD : null }, { ...players[1], is_guest: guest }, player('per', { team_number: 2, is_guest: guest })];
+      const game: DeliveryGame = { ...match, game_mode: 'fourball_matchplay' };
+      const scores = (full: number, open: number) => [
+        ...card('kari', 'kari', { lastAt: ago(full) }),
+        ...card('ola', keyer, { lastAt: ago(full) }),
+        ...card('per', guest ? 'kari' : 'per', { holes: 14, lastAt: ago(open) }),
+      ];
+      const cards = (full: number, open: number) =>
+        groups(two, scores(full, open), { game, decided: true }).flatMap((group) => group.cardUserIds);
+      const fullCards = guest ? ['ola'] : ['kari', 'ola'];
+      expect(cards(16, 1)).toEqual(fullCards);
+      expect(cards(16, 44)).toEqual(fullCards);
+      expect(cards(46, 46)).toEqual([...fullCards, 'per']);
     });
 
     it('a partner without a stroke gets the reminder too, as on «Avslutt»', () => {

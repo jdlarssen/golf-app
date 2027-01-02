@@ -11,7 +11,7 @@ import {
 // Leverings-påminnelsen gikk før bare når spilleren selv åpnet spillsiden, og
 // aldri til gjester. De som ikke leverte, hadde nesten aldri tastet et slag
 // selv, så den traff sjelden noen som kunne gjøre noe. Nå finner denne sveipen
-// kortene som har vært ferdige i et kvarter, og sender påminnelsen til den som
+// kortene som er ferdige og har ligget lenge nok (`deliveryReminderGroups`), og sender påminnelsen til den som
 // kan levere dem. Regelen bor i `lib/games/deliveryReminderSweep.ts`, og
 // kravet og sendingen per spill i `runDeliveryReminderSweepForGame`. Ruta er
 // bare orkestreringen.
