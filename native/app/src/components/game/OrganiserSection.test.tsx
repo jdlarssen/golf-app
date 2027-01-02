@@ -370,6 +370,30 @@ describe('OrganiserSection — flight i lagformater (#2290)', () => {
     expect(screen.queryByTestId('organiser-team-user-5-1')).toBeNull();
   });
 
+  // #3174: nettets Startlista sier det samme (`guestOnlyGroups`).
+  it.each([
+    ['bare gjester i flight 2', [5, 6, 7, 8], 'Flight 2 har bare gjester. Ingen kan føre slag for dem. Flytt noen med konto dit.'],
+    ['én med konto i flight 2', [6, 7, 8], null],
+  ] as const)('en flight med bare gjester: %s', async (_, guests, note) => {
+    const base = bundle('scheduled', { gameMode: 'stableford', modeConfig: { team_size: 1 } });
+    const inFlights = roster(8, false).map((p, i) => ({
+      ...p,
+      flightNumber: Math.floor(i / 4) + 1,
+      isGuest: (guests as readonly number[]).includes(i + 1),
+    }));
+    await render(
+      <OrganiserSection
+        bundle={{ ...base, players: inFlights }}
+        userId={ME}
+        onChanged={jest.fn()}
+        onFinish={jest.fn()}
+        onOpenPayments={jest.fn()}
+      />,
+    );
+    if (note) expect(screen.getByTestId('organiser-guest-flights')).toHaveTextContent(note);
+    else expect(screen.queryByTestId('organiser-guest-flights')).toBeNull();
+  });
+
   it('tilbyr de samme flightene som nettet: tre for åtte, og en flight satt på nettet over det står valgt', async () => {
     const base = bundle('scheduled', {
       gameMode: 'stableford',
