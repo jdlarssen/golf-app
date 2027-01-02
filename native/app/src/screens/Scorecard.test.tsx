@@ -181,6 +181,8 @@ const mockState: {
   /** #3174: hullene jeg har ført i spillet med hull 1–9 på en delt cup-dag. */
   front: number[];
   frontAt?: string;
+  /** #3174: hullene som er ført for `other` der. */
+  frontOther?: number[];
   /** Hull 10–18 i `back9-game`. Uten: som `scores`. */
   back?: number[];
 } = {
@@ -237,7 +239,10 @@ jest.mock('../data/db', () => ({
   listQueue: jest.fn(() => mockState.queue),
   listScoresForGame: jest.fn(async (_db: unknown, gameId: string) =>
     gameId === 'front9-game'
-      ? mockState.front.map((holeNumber) => ({ gameId: 'front9-game', userId: 'me', holeNumber, strokes: 4, clientUpdatedAt: mockState.frontAt }))
+      ? [
+          ...mockState.front.map((holeNumber) => ({ gameId: 'front9-game', userId: 'me', holeNumber, strokes: 4, clientUpdatedAt: mockState.frontAt })),
+          ...(mockState.frontOther ?? []).map((holeNumber) => ({ gameId: 'front9-game', userId: 'other', holeNumber, strokes: 4 })),
+        ]
       : gameId === 'back9-game' && mockState.back
         ? mockState.back.map((holeNumber) => ({ gameId: 'back9-game', userId: 'me', holeNumber, strokes: 4 }))
         : mockState.scores,
@@ -752,6 +757,49 @@ describe('Scorecard', () => {
         mockState.front = [1, 2, 3, 4, 5, 6, 7, 8, 9];
         await act(async () => { mockFocus.all.forEach((run) => run()); });
         await waitFor(() => expect(screen.getByTestId('round-done-greeting')).toBeTruthy());
+      });
+    });
+
+    // #3174: en gjest leverer ikke selv. Nettets leveringsside har den samme knappen.
+    describe('mitt kort er levert, gjestens står igjen', () => {
+      const { submitCard } = require('../data/submitCard') as { submitCard: jest.Mock };
+      const nine = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+      const delivered = '2026-09-01T12:32:00.000Z';
+      const rig = (isGuest: boolean, frontOther: number[], backOther: number, mine: string | null = delivered) => {
+        const b = half('back9', sibling('front9', mine));
+        mockState.bundle = {
+          ...b,
+          game: { ...b.game, tournamentId: 'cup-1' },
+          players: b.players.map((p) => (p.userId === 'me' ? { ...p, submittedAt: mine } : { ...p, isGuest })),
+        } as never;
+        mockState.scores = [
+          ...scored(10, 18),
+          ...scored(10, backOther).map((s) => ({ ...s, id: s.id.replace('#me#', '#other#'), userId: 'other' })),
+        ];
+        mockState.frontOther = frontOther;
+      };
+      afterEach(() => { mockState.frontOther = undefined; });
+
+      it('alle 18 hullene er ført: knappen leverer kortet', async () => {
+        rig(true, nine, 18);
+        submitCard.mockClear();
+        await render(scorecardElement('half', jest.fn()));
+        await waitFor(() => expect(screen.getByTestId('deliver-for-flight')).toBeEnabled());
+        await fireEvent.press(screen.getByTestId('deliver-for-flight'));
+        expect(submitCard).toHaveBeenCalledWith('half', ['other'], undefined, []);
+      });
+
+      it.each<[string, Parameters<typeof rig>]>([
+        ['et hull mangler på hull 1–9', [true, nine.slice(1), 18]],
+        ['et hull mangler på hull 10–18', [true, nine, 17]],
+        ['makkeren har konto', [false, nine, 18]],
+        ['mitt kort er ikke levert: gjestens går med det', [true, nine, 18, null]],
+      ])('ingen knapp: %s', async (_what, args) => {
+        rig(...args);
+        await render(scorecardElement('half', jest.fn()));
+        await act(async () => undefined);
+        expect(screen.queryByTestId('deliver-for-flight')).toBeNull();
+        expect(screen.queryByTestId('submit-flight')).toBeNull();
       });
     });
 

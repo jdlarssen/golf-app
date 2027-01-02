@@ -591,7 +591,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
 
   // #2200: makkernes kort jeg kan levere med mitt eget. De rå lokale slagene,
   // ikke de lag-foldede: den delte regelen finner selv eieren av hver rad.
-  const flightCards = flightCardsFor(bundle, localScores, userId);
+  const flightCards = flightCardsFor(bundle, localScores, userId, frontNine.cards);
   const flightMates = flightCards.map((card) => card.player);
   // Mitt kort er levert, men makkernes står igjen: egen knapp under
   // lesevisningen. Samme porter som lever-knappen, bortsett fra eget kort.
