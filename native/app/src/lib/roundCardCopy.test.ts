@@ -16,6 +16,10 @@ describe('roundCardResultLine', () => {
     );
   });
 
+  it('poeng under null har det lange minustegnet (#3209)', () => {
+    expect(roundCardResultLine({ totals: { ...totals, points: -3 }, points: true, handicapPart: null })).toBe('Resultat: −3 poeng');
+  });
+
   it('slagene når poengene er ukjente, og ingen resultat uten spilte hull', () => {
     expect(roundCardResultLine({ totals: { ...totals, points: null }, points: true, handicapPart: null })).toBe(
       'Resultat: 85 slag',

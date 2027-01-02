@@ -31,6 +31,7 @@ import {
   type RoundDoneFlightRow,
   type RoundDoneModel,
 } from '../../lib/roundDone';
+import { formatSignedPoints } from '../../../../../lib/leaderboard/vsPar';
 import type { RoundHighlight } from '../../../../../lib/scorecard/roundSummary';
 import { FONTS, PILL, fraunces, interLine, TAP, useTheme, withAlpha, TITLE_TEXT_CAP } from '../../theme';
 import { ScoreShape } from './ScoreShape';
@@ -172,7 +173,7 @@ function Band({ model }: { model: RoundDoneModel }) {
   const cells = [
     {
       id: 'round-done-headline',
-      value: String(model.headline.value),
+      value: model.headline.kind === 'points' ? formatSignedPoints(model.headline.value) : String(model.headline.value),
       unit: headlineUnit(model.headline.kind),
     },
     { id: 'round-done-birdies', value: String(model.birdies), unit: birdieUnit(model.birdies) },

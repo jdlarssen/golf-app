@@ -156,6 +156,8 @@ describe('startbodens egne tekster', () => {
     expect(standingDetail(s(1, 21, 7, null, 12), 'points')).toBe(
       'blant 12 spillere · 21 poeng etter 7 hull',
     );
+    // #3209: poeng under null har det lange minustegnet, som på tavla.
+    expect(standingDetail(s(3, -2, 7, null, 12), 'points')).toBe('av 12 spillere · −2 poeng etter 7 hull');
     // Avstand 0 (lik sum, men rangert bak) vises ikke, som på tavla.
     expect(standingDetail(s(2, 20, 7, 0, 5), 'points')).toBe('av 5 spillere · 20 poeng etter 7 hull');
   });

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { buildSupabaseMock } from '@/tests/serverActionMocks';
 import { findElement } from '@/tests/findElement';
@@ -9,7 +10,7 @@ import { findElement } from '@/tests/findElement';
  * the round page.
  */
 const { state } = vi.hoisted(() => ({
-  state: { holes: [] as number[], range: { from: 1, to: 18 }, startType: 'first_tee', mode: 'solo_strokeplay', mateDelivered: false },
+  state: { holes: [] as number[], range: { from: 1, to: 18 }, startType: 'first_tee', mode: 'solo_strokeplay', mateDelivered: false, strokes: 4 },
 }));
 
 const player = (user_id: string, submitted_at: string | null) => ({
@@ -30,7 +31,7 @@ const client = () =>
     byTable: {
       courses: [{ data: { name: 'Bane' }, error: null }],
       course_holes: [{ data: Array.from({ length: 18 }, (_, i) => ({ hole_number: i + 1, par_mens: 4, par_ladies: 4, par_juniors: 4, stroke_index: i + 1 })), error: null }],
-      scores: [{ data: state.holes.map((hole_number) => ({ user_id: 'a-me', hole_number, strokes: 4 })), error: null }],
+      scores: [{ data: state.holes.map((hole_number) => ({ user_id: 'a-me', hole_number, strokes: state.strokes })), error: null }],
     },
   });
 vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => client() }));
@@ -54,7 +55,7 @@ import { LinkButton } from '@/components/ui/Button';
 const upTo = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
 beforeEach(() => {
-  Object.assign(state, { holes: [], range: { from: 1, to: 18 }, startType: 'first_tee', mode: 'solo_strokeplay', mateDelivered: false });
+  Object.assign(state, { holes: [], range: { from: 1, to: 18 }, startType: 'first_tee', mode: 'solo_strokeplay', mateDelivered: false, strokes: 4 });
 });
 
 it.each<[string, Partial<typeof state>, number]>([
@@ -72,4 +73,14 @@ it.each<[string, Partial<typeof state>, number]>([
   const table = findElement(page, (element) => 'layout' in element.props)!;
   const content = await (table.type as (props: unknown) => Promise<ReactNode>)(table.props);
   expect(findElement(content, (element) => element.type === LinkButton)!.props.href).toBe(`/games/g1/holes/${hole}`);
+});
+
+it('points below zero have the minus sign the boards have, on the hole and in the total (#3209)', async () => {
+  Object.assign(state, { mode: 'modified_stableford', holes: [1], strokes: 8 });
+  const page = await ScorecardPage({ params: Promise.resolve({ id: 'g1' }) });
+  const table = findElement(page, (element) => 'layout' in element.props)!;
+  const content = await (table.type as (props: unknown) => Promise<ReactNode>)(table.props);
+  render(findElement(content, (element) => 'scoresByUserHole' in element.props && 'pointsFn' in element.props)!);
+  expect(screen.getByTestId('scorecard-b-points-1-a-me')).toHaveTextContent(/^−3$/);
+  expect(screen.getByTestId('scorecard-b-total-points-a-me')).toHaveTextContent(/^−3$/);
 });

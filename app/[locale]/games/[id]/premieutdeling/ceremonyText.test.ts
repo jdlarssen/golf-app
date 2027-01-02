@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CeremonyPlace } from '@/lib/games/ceremony';
-import { afterColon, placeText, type PlaceWords } from './ceremonyText';
+import { afterColon, ceremonyScore, placeText, type PlaceWords } from './ceremonyText';
 
 // Type A (#2298): the phone's read-out lines.
 
@@ -20,6 +20,13 @@ describe('afterColon', () => {
     ['Side prizes', 'side prizes'],
   ])('%s → %s', (title, expected) => {
     expect(afterColon(title)).toBe(expected);
+  });
+});
+
+describe('ceremonyScore', () => {
+  it('points below zero have the minus sign the boards have (#3209)', () => {
+    const line = { key: 'a', rank: 1, total: -2, unit: 'points' as const, members: ['a'], teamNumber: null };
+    expect(ceremonyScore(line, words.units)).toEqual({ value: '−2', unit: 'poeng' });
   });
 });
 

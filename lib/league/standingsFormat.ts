@@ -37,9 +37,10 @@ export function formatNetToPar(n: number, formatDecimal: FormatDecimal, decimals
   return n > 0 ? `+${str}` : `−${str}`;
 }
 
-/** Plain points, one decimal only when fractional (a tie split). */
+/** Plain points, one decimal only when fractional (a tie split), and a real minus sign below zero. */
 export function formatPoints(value: number, formatDecimal: FormatDecimal): string {
-  return Number.isInteger(value) ? String(value) : formatDecimal(value, 1);
+  const abs = Math.abs(value);
+  return `${value < 0 ? '−' : ''}${Number.isInteger(value) ? abs : formatDecimal(abs, 1)}`;
 }
 
 /** The season value column per model. */

@@ -11,6 +11,7 @@ import { formatNumber } from '@/lib/i18n/format';
 import { leagueCardAccess, loadLeagueCard } from '@/lib/league/leagueCardAccess';
 import { isPointsBasedFormat } from '@/lib/league/flightFormat';
 import { formatRoundCell } from '@/lib/league/standingsFormat';
+import { formatSignedPoints } from '@/lib/leaderboard/vsPar';
 import { showsNetTotal } from '@/lib/scorecard/netTotal';
 import { isUuid } from '@/lib/url/isUuid';
 import { ScorecardTable } from '@/app/[locale]/games/[id]/_components/ScorecardTable';
@@ -59,7 +60,7 @@ export default async function LeagueCardPage({ params }: { params: Params }) {
   // Points per hole in stableford; the net strokes in stroke play on the net
   // axis; nothing more on a gross stroke-play card.
   const extraColumn = pointsBased
-    ? { label: t('colPoints'), values: new Map(cells.map((cell) => [cell.holeNumber, cell.points])) }
+    ? { label: t('colPoints'), values: new Map(cells.map((cell) => [cell.holeNumber, cell.points === null ? null : formatSignedPoints(cell.points)])) }
     : card.axis === 'net'
       ? { label: t('colNet'), values: new Map(cells.map((cell) => [cell.holeNumber, cell.net])) }
       : undefined;

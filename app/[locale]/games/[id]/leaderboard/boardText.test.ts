@@ -25,6 +25,7 @@ const tc = createTranslator({ locale: 'no', messages, namespace: 'leaderboard.co
 describe('followTotalLabel — the big total on the follow page', () => {
   it.each([
     ['points', 26, '26 p'],
+    ['points', -3, '−3 p'],
     ['net', 74, '74 netto'],
     ['toPar', -2, '−2'],
     ['toPar', 0, 'E'],

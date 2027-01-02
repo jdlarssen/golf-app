@@ -252,6 +252,23 @@ describe('#1029 — final checkpoint agrees with standings at a raw-score tie', 
     expect(facts.decidedByTiebreak).toBeUndefined();
   });
 
+  it('points below zero have a minus sign in the score label (#3209)', () => {
+    const facts = buildRoundReportFacts({
+      result: {
+        ...result,
+        holes: [tieHole(1, 2, -3)],
+        players: [
+          { userId: 'u1', totalPoints: 2, rank: 1, holesPlayed: 1, tiedWith: [] },
+          { userId: 'u2', totalPoints: -3, rank: 2, holesPlayed: 1, tiedWith: [] },
+        ],
+      },
+      nameByUserId,
+      gameMode: 'modified_stableford',
+      ...BASE,
+    });
+    expect(facts.standings.map((s) => s.scoreLabel)).toEqual(['2 poeng', '−3 poeng']);
+  });
+
   it('#2738: a points game with the #2625 flag says its points in the score label', () => {
     const facts = (r: StablefordResult) =>
       buildRoundReportFacts({

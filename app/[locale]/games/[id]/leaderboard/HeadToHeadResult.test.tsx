@@ -67,4 +67,13 @@ describe('HeadToHeadResult', () => {
     expect(verdict.textContent).not.toBe('');
     expect(verdict.textContent).toContain('Alice Andersen');
   });
+
+  it('a score below zero has the minus sign the verdict has, on the card and for a screen reader (#3209)', () => {
+    const props = defaultProps();
+    render(<HeadToHeadResult {...props} sideB={{ ...props.sideB, score: -3 }} />);
+    const card = screen.getByTestId('head-to-head');
+    expect(card.textContent).toContain('−3');
+    expect(card.textContent).not.toContain('-3');
+    expect(screen.getByTestId('h2h-bar').getAttribute('aria-label')).toContain('−3');
+  });
 });

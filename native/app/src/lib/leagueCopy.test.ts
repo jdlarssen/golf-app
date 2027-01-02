@@ -92,7 +92,7 @@ describe('#2815: kortet bak et resultat i tabellen', () => {
       leagueCardResultLine({ format: 'stroke', value: -2, playingHandicap: 5 }),
       leagueCardResultLine({ format: 'modified_stableford', value: -3, playingHandicap: null }),
       leagueCardHeading(null),
-    ]).toEqual(['Resultat: E', 'Resultat: −2 · Spillehandicap 5', 'Resultat: -3 poeng', 'Kortet til Ukjent spiller']);
+    ]).toEqual(['Resultat: E', 'Resultat: −2 · Spillehandicap 5', 'Resultat: −3 poeng', 'Kortet til Ukjent spiller']);
   });
 });
 

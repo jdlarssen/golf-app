@@ -1,4 +1,4 @@
-import { formatVsPar } from '@/lib/leaderboard/vsPar';
+import { formatSignedPoints, formatVsPar } from '@/lib/leaderboard/vsPar';
 import type { CeremonyLine, CeremonyPlace } from '@/lib/games/ceremony';
 import { sideLabel } from '@/lib/games/sideLabel';
 import type { CeremonySidePrize } from './ceremonyData';
@@ -17,7 +17,8 @@ export interface CeremonyUnits {
 /** «36» + «poeng», «70» + «slag», «−2» + «mot par» — the podium's own form. */
 export function ceremonyScore(line: CeremonyLine, units: CeremonyUnits): { value: string; unit: string } {
   if (line.unit === 'toPar') return { value: formatVsPar(line.total), unit: units.toPar };
-  return { value: String(line.total), unit: line.unit === 'points' ? units.points : units.net };
+  if (line.unit === 'points') return { value: formatSignedPoints(line.total), unit: units.points };
+  return { value: String(line.total), unit: units.net };
 }
 
 /** The line's members by name; an unknown player keeps a place in the list. */

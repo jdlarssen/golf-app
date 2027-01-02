@@ -32,7 +32,7 @@ export async function ScorecardTable({
   scores: ReadonlyMap<number, number | null>;
   teeGender: ScoringGender;
   holeRange: HoleRange;
-  extraColumn?: { label: string; values: ReadonlyMap<number, number | null> };
+  extraColumn?: { label: string; values: ReadonlyMap<number, number | string | null> };
 }) {
   const t = await getTranslations('game.approve');
   const segmentHoles = holes.filter((h) =>

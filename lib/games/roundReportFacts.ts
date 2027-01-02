@@ -27,6 +27,7 @@ import { runningMatchStatus } from '@/lib/scoring/modes/matchplayRunningStatus';
 import { knockoutMatchName, knockoutPlace, matchAfterRound1 } from '@/lib/knockout/bracket';
 import { matchNameNo } from '@/lib/knockout/matchNameNo';
 import type { KnockoutBracket } from '@/lib/knockout/setup';
+import { formatSignedPoints } from '@/lib/leaderboard/vsPar';
 import { formatPublicName } from '@/lib/names/formatPublicName';
 import { formatRevealName } from '@/lib/names/formatRevealName';
 import type { FlightLeagueFacts } from '@/lib/league/flightLeagueFacts';
@@ -375,7 +376,7 @@ function allNames(names: readonly (string | null)[]): string | null {
 function formatScoreLabel(score: ShareCardScore): string {
   switch (score.kind) {
     case 'points':
-      return `${String(score.value).replace('.', ',')} poeng`;
+      return `${formatSignedPoints(score.value).replace('.', ',')} poeng`;
     case 'skins':
       return `${score.value} skins`;
     case 'vsPar':

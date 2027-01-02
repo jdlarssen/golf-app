@@ -2,6 +2,7 @@
 //
 // Overskriften er den samme som på Vinterliga-kortet («Kortet til …»), så de
 // to kortene leses likt.
+import { formatSignedPoints } from '../../../../lib/leaderboard/vsPar';
 import type { ScorecardGridTotals } from '../../../../lib/scorecard/scorecardGrid';
 import { BOARD_TEXT } from './boardCopy';
 import { formatMessage } from './kavalkadeCopy';
@@ -44,7 +45,7 @@ export function roundCardResultLine(opts: {
     totals.played === 0
       ? null
       : opts.points && totals.points != null
-        ? `Resultat: ${totals.points} poeng`
+        ? `Resultat: ${formatSignedPoints(totals.points)} poeng`
         : `Resultat: ${totals.brutto} slag`;
   const handicap = opts.handicapPart ? capitalize(handicapPartText(opts.handicapPart)) : null;
   const parts = [result, handicap].filter((part): part is string => part != null);

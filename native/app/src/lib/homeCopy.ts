@@ -13,7 +13,7 @@
 import type { TeeOffProximity } from '../../../../lib/format/teeOffProximity';
 import type { FinishedResultBadge } from '../../../../lib/games/finishedResultBadge';
 import type { LiveBoardUnit, ViewerStanding } from '../../../../lib/leaderboard/liveBoard';
-import { formatVsPar } from '../../../../lib/leaderboard/vsPar';
+import { formatSignedPoints, formatVsPar } from '../../../../lib/leaderboard/vsPar';
 import { formatNumberNb } from './kavalkadeCopy';
 
 export const HOME_TEXT = {
@@ -88,7 +88,7 @@ export function placeLine(standing: Pick<ViewerStanding, 'rank' | 'tied'>): stri
 
 function totalAfter(total: number, unit: LiveBoardUnit, holes: number): string {
   const after = `etter ${holes} hull`;
-  if (unit === 'points') return `${total} poeng ${after}`;
+  if (unit === 'points') return `${formatSignedPoints(total)} poeng ${after}`;
   if (unit === 'net') return `${total} slag netto ${after}`;
   return `${formatVsPar(total)} ${after}`;
 }

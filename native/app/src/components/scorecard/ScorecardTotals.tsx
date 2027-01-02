@@ -13,7 +13,7 @@
 // (`netPanel`) under summene, og pila snur opp mens den er åpen.
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { formatVsPar } from '../../../../../lib/leaderboard/vsPar';
+import { formatSignedPoints, formatVsPar } from '../../../../../lib/leaderboard/vsPar';
 import type { ScorecardGridTotals } from '../../../../../lib/scorecard/scorecardGrid';
 import { NET_PERCENT_TEXT } from '../../lib/netPercentCopy';
 import { vsParSpoken } from '../../lib/roundCardCopy';
@@ -102,14 +102,14 @@ export function ScorecardTotals({
           <View
             style={styles.right}
             accessible
-            accessibilityLabel={`Poeng ${totals.points ?? 'ukjent'}`}
+            accessibilityLabel={`Poeng ${totals.points === null ? 'ukjent' : formatSignedPoints(totals.points)}`}
           >
             <Text style={[label, styles.rowLabel]}>Poeng</Text>
             <Text
               style={[styles.points, ui.num, { color: colors.primary }]}
               testID="total-poeng"
             >
-              {totals.points ?? '—'}
+              {totals.points === null ? '—' : formatSignedPoints(totals.points)}
             </Text>
           </View>
         ) : null}

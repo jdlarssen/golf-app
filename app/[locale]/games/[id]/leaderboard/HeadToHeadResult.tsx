@@ -8,7 +8,7 @@ import {
 } from '@/components/ui/LeaderboardBackLink';
 import { Kicker } from '@/components/ui/Kicker';
 import { formatRevealName } from '@/lib/names/formatRevealName';
-import { headToHeadSummary } from '@/lib/leaderboard/headToHead';
+import { headToHeadSummary, scoreText } from '@/lib/leaderboard/headToHead';
 import { LeaderboardShell } from './LeaderboardChrome';
 import { ConfettiBurst } from './ConfettiBurst';
 
@@ -181,7 +181,7 @@ export function HeadToHeadResult({
         <div className="grid grid-cols-2 gap-3">
           <SidePanel
             name={nameA}
-            score={sideA.scoreLabel ?? sideA.score}
+            score={scoreText(sideA)}
             subLabel={sideA.subLabel}
             unitLabel={unitLabel}
             colorVar="--player-a"
@@ -190,7 +190,7 @@ export function HeadToHeadResult({
           />
           <SidePanel
             name={nameB}
-            score={sideB.scoreLabel ?? sideB.score}
+            score={scoreText(sideB)}
             subLabel={sideB.subLabel}
             unitLabel={unitLabel}
             colorVar="--player-b"
@@ -206,9 +206,9 @@ export function HeadToHeadResult({
           role="img"
           aria-label={t('barAriaLabel', {
             nameA,
-            scoreA: sideA.scoreLabel ?? sideA.score,
+            scoreA: scoreText(sideA),
             nameB,
-            scoreB: sideB.scoreLabel ?? sideB.score,
+            scoreB: scoreText(sideB),
           })}
         >
           <span
@@ -282,7 +282,7 @@ function SidePanel({
   align,
 }: {
   name: string;
-  score: number | string;
+  score: string;
   subLabel?: string;
   unitLabel: string;
   colorVar: string;

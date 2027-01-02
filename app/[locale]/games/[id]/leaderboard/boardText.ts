@@ -17,7 +17,7 @@ import {
   type BoardTotalSr,
 } from '@/lib/leaderboard/boardRules';
 import type { LiveBoardRow, LiveBoardUnit, ViewerStanding } from '@/lib/leaderboard/liveBoard';
-import { formatVsPar } from '@/lib/leaderboard/vsPar';
+import { formatSignedPoints, formatVsPar } from '@/lib/leaderboard/vsPar';
 
 export type BoardT = ReturnType<typeof useTranslations<'leaderboard.board'>>;
 export type BoardCommonT = ReturnType<typeof useTranslations<'leaderboard.common'>>;
@@ -56,7 +56,7 @@ export function columnHeading(t: BoardT, unit: LiveBoardUnit): string {
 export function followTotalLabel(tf: FollowT, unit: LiveBoardUnit, total: number | null): string {
   if (total === null) return '—';
   if (unit === 'toPar') return formatVsPar(total);
-  if (unit === 'points') return tf('totalPoints', { total });
+  if (unit === 'points') return tf('totalPoints', { total: formatSignedPoints(total) });
   return tf('totalNet', { total });
 }
 
