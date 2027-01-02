@@ -7,7 +7,7 @@ import { SurveyDone } from './SurveyDone';
 // #3044 (Type C): the ways on from the receipt.
 const show = (state: 'answered' | 'already' | 'closed') =>
   render(
-    <NextIntlClientProvider locale="nb" messages={messages}>
+    <NextIntlClientProvider locale="no" messages={messages}>
       <SurveyDone state={state} leagueId="l1" closesAt={Date.parse('2027-04-11T21:59:59Z')} />
     </NextIntlClientProvider>,
   );
