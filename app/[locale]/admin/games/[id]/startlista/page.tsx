@@ -1,5 +1,6 @@
 import { first } from '@/lib/url/searchParams';
 import { notFound } from 'next/navigation';
+import type { ReactNode } from 'react';
 import { getTranslations, getLocale } from 'next-intl/server';
 import { redirect } from '@/i18n/navigation';
 import { getServerClient } from '@/lib/supabase/server';
@@ -150,20 +151,7 @@ export default async function StartlistaPage({
   const players = startlistaPlayers(roster, tDetail('unknownPlayer'));
   const startlist = buildStartlist(players);
 
-  // #3174: the same rule and sentence as on «Klar?». It stays until someone with an
-  // account is moved there.
-  const guestFlights = guestOnlyGroups({
-    gameMode: game.game_mode,
-    players: players.map((p) => ({ ...p, team_number: null })),
-    guestIds: new Set(roster.filter((p) => p.users?.is_guest).map((p) => p.user_id)),
-    unit: 'flight',
-  });
-  const guestFlightsNote =
-    guestFlights &&
-    (await getTranslations('wizard.ready.checklist'))('guestFlights', {
-      count: guestFlights.numbers.length,
-      numbers: joinNames(guestFlights.numbers.map(String), locale),
-    });
+  const guestFlightsNote = await guestFlightsBanner(game.game_mode, roster, locale);
 
   const statusCode = first(sp.status);
   const errorCode = first(sp.error);
@@ -197,13 +185,13 @@ export default async function StartlistaPage({
         headingId={HEADING_ID}
       />
 
-      {(statusBanner || errorMessage || guestFlightsNote) && (
+      {(statusBanner || errorMessage) && (
         <div className="mt-4 space-y-2">
           {statusBanner && <Banner tone="success">{statusBanner}</Banner>}
           {errorMessage && <Banner tone="error">{errorMessage}</Banner>}
-          {guestFlightsNote && <Banner tone="warning">{guestFlightsNote}</Banner>}
         </div>
       )}
+      {guestFlightsNote}
 
       <StartlistaClient
         gameId={id}
@@ -260,4 +248,32 @@ function startlistaPlayers(roster: RosterRow[], unknownPlayer: string): Startlis
       initials: nameInitials(full),
     };
   });
+}
+
+/**
+ * #3174: the same rule and sentence as on «Klar?». It stays until someone with an
+ * account is moved there. Null when no flight has only guests.
+ */
+async function guestFlightsBanner(
+  gameMode: GameMode,
+  roster: readonly RosterRow[],
+  locale: AppLocale,
+): Promise<ReactNode> {
+  const flights = guestOnlyGroups({
+    gameMode,
+    players: roster
+      .filter((p) => p.withdrawn_at === null)
+      .map((p) => ({ user_id: p.user_id, flight_number: p.flight_number, team_number: null })),
+    guestIds: new Set(roster.filter((p) => p.users?.is_guest).map((p) => p.user_id)),
+    unit: 'flight',
+  });
+  if (!flights) return null;
+  const t = await getTranslations('wizard.ready.checklist');
+  return (
+    <div className="mt-4">
+      <Banner tone="warning">
+        {t('guestFlights', { count: flights.numbers.length, numbers: joinNames(flights.numbers.map(String), locale) })}
+      </Banner>
+    </div>
+  );
 }
