@@ -249,6 +249,12 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
 
   const freshPlan = bundle && gameActive ? buildFinishPlan(bundle, userId) : null;
 
+  // Haken gjelder kortet som mangler nå. Har spilleren levert, og kortet åpnes igjen,
+  // skal arrangøren krysse av på nytt før hen kan bli trukket.
+  if (freshPlan && [...acknowledged].some((id) => !isMissing(freshPlan, id))) {
+    setAcknowledged(new Set([...acknowledged].filter((id) => isMissing(freshPlan, id))));
+  }
+
   // Kan runden fortsatt avsluttes? Regnet her, før de tidlige returene, så
   // bekreft-steget kan sjekke det på nytt når bundelen hentes på nytt mens
   // siden står åpen (fokus, en app som kommer tilbake). Samme `canFinish` som
@@ -1708,6 +1714,10 @@ function statusFor(
   return player.approvedAt === null
     ? `${submitted} · ${END_GAME_TEXT.awaitingApproval}`
     : `${submitted} · ${END_GAME_TEXT.approved}`;
+}
+
+function isMissing(plan: FinishPlan, userId: string): boolean {
+  return plan.missing.some((entry) => entry.player.userId === userId);
 }
 
 /**
