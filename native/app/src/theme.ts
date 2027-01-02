@@ -389,6 +389,14 @@ type LineOptions = { multiline?: boolean; pixelRatio?: number; platform?: 'ios' 
 const NO_FONT_PADDING: { includeFontPadding?: false } =
   Platform.OS === 'android' ? { includeFontPadding: false } : {};
 
+/**
+ * En tekst på to linjer mistet den siste på iPhone (#3044). Står teksten nesten på en hel
+ * piksel, runder Yoga toppen opp og bunnen ned, og boksen blir én piksel for lav. Da legger
+ * iOS alt på én linje og klipper den. Med en høyde som ikke er hele piksler, rundes bunnen
+ * alltid opp. Margen tar bort det luften legger til, så knappen er like høy.
+ */
+const KEEPS_LAST_LINE = { paddingBottom: 0.1, marginBottom: -0.1 };
+
 /** Fraunces sin ascent og descent i skriftstørrelser (`hhea`: 1956 og 510 av 2000). */
 const FRAUNCES_METRICS = { ascent: 0.978, descent: 0.255, natural: FRAUNCES_LINE };
 
@@ -890,7 +898,7 @@ const createUi = (c: ThemeColors, { borderW = 1 }: { borderW?: number } = {}) =>
     },
     // `textAlign` centres a label that breaks over two lines with large text
     // (#3044). Beside an icon in a row, the place sets `auto` itself.
-    buttonText: { ...NO_FONT_PADDING, color: c.onPrimary, fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
+    buttonText: { ...NO_FONT_PADDING, ...KEEPS_LAST_LINE, color: c.onPrimary, fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
     buttonSecondary: {
       borderRadius: PILL,
       borderWidth: borderW,
@@ -902,7 +910,7 @@ const createUi = (c: ThemeColors, { borderW = 1 }: { borderW?: number } = {}) =>
       justifyContent: 'center',
       marginTop: 8,
     },
-    buttonSecondaryText: { ...NO_FONT_PADDING, color: c.primary, fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
+    buttonSecondaryText: { ...NO_FONT_PADDING, ...KEEPS_LAST_LINE, color: c.primary, fontSize: 16, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
     link: {
       minHeight: TAP,
       justifyContent: 'center',

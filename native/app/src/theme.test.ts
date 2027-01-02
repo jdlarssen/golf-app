@@ -593,6 +593,17 @@ describe('SUNLIGHT_THEME', () => {
   });
 });
 
+describe('knappetekst på to linjer (#3044)', () => {
+  it.each(['light', 'dark'] as const)('%s: boksen er aldri på hele piksler, og knappen blir ikke høyere', (scheme) => {
+    for (const style of [themeFor(scheme).ui.buttonText, themeFor(scheme).ui.buttonSecondaryText]) {
+      const { paddingBottom = 0, marginBottom = 0 } = style as { paddingBottom?: number; marginBottom?: number };
+      // Mellom 0 og 1 piksel, både på 2x og 3x: da rundes bunnen av teksten alltid opp.
+      for (const scale of [2, 3]) expect(paddingBottom * scale > 0.01 && paddingBottom * scale < 0.99).toBe(true);
+      expect(Number(paddingBottom) + Number(marginBottom)).toBe(0);
+    }
+  });
+});
+
 // #2755: vinnermynten (`Nassau-hull-B3-*`, og Skins-myntene om natten). Om
 // natten forsvant `surfaceStrong` mot kortet (1,23:1); en mynt som ikke er
 // tekst trenger minst 3:1 mot flaten (WCAG 1.4.11), og initialene 4,5:1.
