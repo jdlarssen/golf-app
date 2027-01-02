@@ -426,6 +426,21 @@ describe('CreateGame: hva slags arrangement (#2753)', () => {
     expect(screen.getByTestId('create-next-hint').props.children).toBe('Velg hva slags arrangement først');
   });
 
+  // #3192: uten svar vet vi ikke om du har en klubb. Linja står der flisen ville stått.
+  it('klubbene kan ikke hentes: det står, og «Prøv igjen» henter flisen', async () => {
+    (fetchClubOptions as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+    mockClubOptions.value = ONE_CLUB;
+    await renderWizard({ atType: true });
+    expect(await screen.findByTestId('create-clubs-failed')).toHaveTextContent('Fikk ikke hentet klubbene');
+    expect(screen.queryByTestId('create-type-klubb')).toBeNull();
+    expect(screen.getByTestId('create-type-kompis')).toBeTruthy();
+    expect(screen.getByTestId('create-type-cup')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('create-clubs-retry'));
+    expect(await screen.findByTestId('create-type-klubb')).toBeTruthy();
+    expect(screen.queryByTestId('create-clubs-failed')).toBeNull();
+  });
+
   it('et trykk på Kompis-runde går rett til formatene for kompis', async () => {
     (fetchFormatCatalog as jest.Mock).mockClear();
     await renderWizard();

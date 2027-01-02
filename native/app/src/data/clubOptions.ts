@@ -3,8 +3,8 @@
 // medlemmene. Serveren avgjør med nettets regel (`GET /api/games/club-options`).
 //
 // Hentingen KASTER ved feil, som de andre lesingene i veiviseren (`useRemote`).
-// Veiviseren leser en feil som «ingen flis», slik nettet gjør når oppslaget
-// feiler: en blindvei er verre enn en flis som mangler.
+// Da vet vi ikke om du har en klubb, og steg 1 sier det der flisen ville stått,
+// med «Prøv igjen» (#3192).
 import type { AppClubOptions } from '../../../../lib/clubs/appClubOptionsView';
 import { callWebRoute } from './webApi';
 

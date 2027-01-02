@@ -11,9 +11,13 @@
 // (#3097); «Neste» står for den som kommer tilbake hit. Tittelen står i rammen
 // (`CreateGame`). Hvilke typer som vises, avgjør skjermen: «Solo / test» finnes
 // ikke i appen.
+//
+// Kunne klubbene ikke hentes (#3192), står «Fikk ikke hentet klubbene» og «Prøv igjen»
+// der «Klubb-turnering» ville stått.
+import { Fragment } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
-import { ARRANGEMENT_TILES, type AppIntent } from '../../lib/arrangementCopy';
+import { ARRANGEMENT_TILES, CLUB_TEXT, type AppIntent } from '../../lib/arrangementCopy';
 import { fraunces, interLine, FONTS, useTheme } from '../../theme';
 import { ChevronIcon, CupIcon, HakeIcon, KlubbIcon, KompisIcon, type IconProps } from '../icons/Icons';
 
@@ -27,13 +31,16 @@ export function TypeStep({
   intents,
   selected,
   onSelect,
+  onRetryClubs = null,
 }: {
   /** Typene arrangøren kan velge, i nettets rekkefølge. */
   intents: readonly AppIntent[];
   selected: AppIntent | null;
   onSelect: (intent: AppIntent) => void;
+  /** Hentingen av klubbene feilet. Trykket henter dem på nytt. */
+  onRetryClubs?: (() => void) | null;
 }) {
-  const { colors } = useTheme();
+  const { colors, ui } = useTheme();
 
   return (
     <View testID="create-step-type">
@@ -43,36 +50,47 @@ export function TypeStep({
           const Icon = ICONS[intent];
           const tile = ARRANGEMENT_TILES[intent];
           return (
-            <Tap
-              key={intent}
-              testID={`create-type-${intent}`}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              accessibilityLabel={tile.label}
-              onPress={() => onSelect(intent)}
-              style={[
-                styles.row,
-                index > 0 && { borderTopWidth: 1, borderTopColor: colors.divider },
-                active && { backgroundColor: colors.primarySoft },
-              ]}
-            >
-              <Icon color={colors.primary} size={24} strokeWidth={1.6} />
-              <View style={styles.text}>
-                <Text style={[styles.label, { color: colors.text }]}>{tile.label}</Text>
-                <Text style={[styles.description, { color: colors.muted }]}>{tile.description}</Text>
-              </View>
-              {active ? (
-                <HakeIcon color={colors.primary} size={18} strokeWidth={2.2} testID={`create-type-${intent}-mark`} />
-              ) : (
-                <ChevronIcon
-                  direction="right"
-                  color={colors.primary}
-                  size={18}
-                  strokeWidth={2}
-                  testID={`create-type-${intent}-mark`}
-                />
-              )}
-            </Tap>
+            <Fragment key={intent}>
+              <Tap
+                testID={`create-type-${intent}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={tile.label}
+                onPress={() => onSelect(intent)}
+                style={[
+                  styles.row,
+                  index > 0 && { borderTopWidth: 1, borderTopColor: colors.divider },
+                  active && { backgroundColor: colors.primarySoft },
+                ]}
+              >
+                <Icon color={colors.primary} size={24} strokeWidth={1.6} />
+                <View style={styles.text}>
+                  <Text style={[styles.label, { color: colors.text }]}>{tile.label}</Text>
+                  <Text style={[styles.description, { color: colors.muted }]}>{tile.description}</Text>
+                </View>
+                {active ? (
+                  <HakeIcon color={colors.primary} size={18} strokeWidth={2.2} testID={`create-type-${intent}-mark`} />
+                ) : (
+                  <ChevronIcon
+                    direction="right"
+                    color={colors.primary}
+                    size={18}
+                    strokeWidth={2}
+                    testID={`create-type-${intent}-mark`}
+                  />
+                )}
+              </Tap>
+              {onRetryClubs && intent === 'kompis' ? (
+                <View style={[styles.row, styles.failed, { borderTopColor: colors.divider }]}>
+                  <Text style={[styles.failedText, { color: colors.muted }]} testID="create-clubs-failed">
+                    {CLUB_TEXT.failed}
+                  </Text>
+                  <Tap onPress={onRetryClubs} style={styles.retry} testID="create-clubs-retry" accessibilityRole="button">
+                    <Text style={ui.linkText}>{CLUB_TEXT.retry}</Text>
+                  </Tap>
+                </View>
+              ) : null}
+            </Fragment>
           );
         })}
       </View>
@@ -84,6 +102,10 @@ const styles = StyleSheet.create({
   // Skjermen har 20 i sidemarg, tegningen 16 (som kortene på steg 2–4).
   card: { marginTop: 16, marginHorizontal: -4, borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
   row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14 },
+  // Brytes til to linjer når skriften er stor, så begge delene står hele.
+  failed: { flexWrap: 'wrap', borderTopWidth: 1, columnGap: 12, rowGap: 0 },
+  failedText: { ...interLine(15, 21, { multiline: true }), fontFamily: FONTS.sans, flexGrow: 1, flexShrink: 1 },
+  retry: { minHeight: 44, justifyContent: 'center' },
   text: { flex: 1, gap: 2 },
   label: fraunces(600, 17),
   description: { ...interLine(12, 16, { multiline: true }), fontFamily: FONTS.sans },
