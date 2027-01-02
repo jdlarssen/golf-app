@@ -41,7 +41,7 @@ export type SignupViewerFacts = {
    */
   ownRequestCancellable: boolean;
   /** #3192: a new request or team from the player is refused, and why (`oldRequestAnswer`). */
-  refusal: SignupRefusal | null;
+  refusal?: SignupRefusal | null;
   /** #2837: every seat is taken. False without a cap or when the count failed. */
   isFull: boolean;
   /** The count behind `isFull`, for «12 av 12 plasser». Numbers, never names. */
