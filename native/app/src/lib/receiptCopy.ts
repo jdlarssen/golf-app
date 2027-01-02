@@ -16,6 +16,7 @@ import {
 } from '../../../../lib/games/publishReceipt';
 import { formatNameList, shortNamesAmong } from './display';
 import { formatMessage } from './kavalkadeCopy';
+import { INVITE_BY_EMAIL } from './rosterCopy';
 
 export const RECEIPT_TEXT = {
   title: '{name} er klar',
@@ -87,6 +88,45 @@ export function receiptLine(
         ? RECEIPT_TEXT.guestsWithLink
         : RECEIPT_TEXT.invited;
   return formatMessage(text, { names: formatNameList(parts) });
+}
+
+/** «til anna@…, bo@… og kim@…» for opptil tre adresser, ellers bare antallet. */
+const MAX_ADDRESSES = 3;
+
+function invitationsText(emails: readonly string[]): string {
+  if (emails.length === 1) return `invitasjonen til ${emails[0]}`;
+  if (emails.length <= MAX_ADDRESSES) return `invitasjonene til ${formatNameList([...emails])}`;
+  return `${emails.length} invitasjoner`;
+}
+
+/**
+ * #3199: e-postinvitasjonene som ikke gikk ut, appens egne ord: én linje for dem
+ * vi vet om, og én for dem uten svar. `started` er rundens status når kvitteringen
+ * vises. En startet runde tar ikke imot invitasjoner, så da ber ingen linje deg
+ * om å sende på nytt.
+ */
+export function emailInviteLines(
+  problems: { refused: readonly string[]; unknown: readonly string[] } | undefined,
+  started: boolean,
+): string[] {
+  const { refused = [], unknown = [] } = problems ?? {};
+  const lines: string[] = [];
+  if (refused.length > 0) {
+    const which = invitationsText(refused);
+    const it = refused.length === 1 ? 'den' : 'dem';
+    lines.push(
+      `${which.charAt(0).toUpperCase()}${which.slice(1)} gikk ikke ut. ${
+        started ? `Runden har startet, så du kan ikke sende ${it} på nytt.` : `Åpne runden og send ${it} på nytt.`
+      }`,
+    );
+  }
+  if (unknown.length > 0) {
+    const question = `Vi vet ikke om ${invitationsText(unknown)} gikk ut.`;
+    lines.push(
+      started ? question : `${question} Åpne runden og trykk «${INVITE_BY_EMAIL.onWeb}» for å se hvem som er invitert.`,
+    );
+  }
+  return lines;
 }
 
 /** Teksten som følger lenka i delingsarket. */

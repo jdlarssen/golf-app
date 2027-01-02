@@ -1086,10 +1086,10 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         // tilbake fra spillet gir kvitteringen. A screen opened on top (a push
         // notification) stays in front; the receipt opens when the wizard is
         // in front again.
-        const createdGameId = result.gameId;
+        const { gameId: createdGameId, emailInvites } = result;
         leaveWhenFocused(() => {
           leavingRef.current = true;
-          backTo(navigation, 'GameReady', { gameId: createdGameId });
+          backTo(navigation, 'GameReady', { gameId: createdGameId, ...(emailInvites && { emailInvites }) });
         });
         return;
       }

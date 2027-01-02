@@ -31,6 +31,7 @@ import {
   receiptLineKind,
 } from '../../../../lib/games/publishReceipt';
 import { isPubliclyViewable, signupShareUrl } from '../../../../lib/games/publicSignupVisibility';
+import { isRosterLocked } from '../../../../lib/games/status';
 import { GameLoadFailed } from '../components/GameLoadFailed';
 import { InvitationCard } from '../components/create/ReadyParts';
 import { Tap } from '../components/Tap';
@@ -39,6 +40,7 @@ import { backTo } from '../lib/backTo';
 import { cardWhenText, invitationWhen, teeName } from '../lib/readyCopy';
 import {
   RECEIPT_TEXT,
+  emailInviteLines,
   inviteesWithDistinctNames,
   receiptLine,
   receiptShareText,
@@ -62,7 +64,7 @@ export function GameReady({ navigation, route }: ScreenProps<'GameReady'>) {
   const { colors, ui } = useTheme();
   const insets = useSafeAreaInsets();
   const { userId } = useSession();
-  const { gameId } = route.params;
+  const { gameId, emailInvites } = route.params;
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const latest = useLatestLoad();
 
@@ -144,6 +146,17 @@ export function GameReady({ navigation, route }: ScreenProps<'GameReady'>) {
         <Text style={[styles.line, { color: colors.muted }]} testID="game-ready-line">
           {receiptLine(kind, invitees.length > 0 ? invitees : guests, receipt.emailInvites)}
         </Text>
+        {/* #3199: the round's status now, not what was tapped: a start that failed leaves the round planned. */}
+        {emailInviteLines(emailInvites, isRosterLocked(receipt.status)).map((line) => (
+          <Text
+            key={line}
+            style={[styles.line, { color: colors.danger }]}
+            accessibilityRole="alert"
+            testID="game-ready-email-invites"
+          >
+            {line}
+          </Text>
+        ))}
       </View>
 
       <InvitationCard name={receipt.name} when={when ? cardWhenText(when) : null} details={details} />

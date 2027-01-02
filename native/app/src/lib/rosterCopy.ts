@@ -286,6 +286,8 @@ export function describeSelfWithdrawFailure(
 export const INVITE_BY_EMAIL = {
   placeholder: 'E-postadresse',
   submit: 'Send invitasjon',
+  /** Knappen under feltet. Kvitteringen etter «Publiser» peker på den (#3199). */
+  onWeb: 'Inviter på nettsiden',
   emptyList: 'Ingen flere å velge her. Inviter med e-post under.',
 } as const;
 
