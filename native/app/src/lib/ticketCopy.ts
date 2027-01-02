@@ -7,7 +7,7 @@
 // i `homeCopy.ts`, og statusmerket er de delte `STATUS_LABELS`.
 
 import type { LiveBoardUnit } from '../../../../lib/leaderboard/liveBoard';
-import { formatVsPar } from '../../../../lib/leaderboard/vsPar';
+import { formatSignedPoints, formatVsPar } from '../../../../lib/leaderboard/vsPar';
 
 /**
  * #2451: spillerens egen starttid i venterommet. Webbens
@@ -135,7 +135,7 @@ export function approveButton(count: number): string {
  * netto», og mot par «+3» (den delte `formatVsPar`). Et poengspill viser alltid poeng (#2738).
  */
 export function stubTotal(total: number, unit: LiveBoardUnit): string {
-  if (unit === 'points') return `${total}\u00A0p`;
+  if (unit === 'points') return `${formatSignedPoints(total)}\u00A0p`;
   if (unit === 'net') return `${total}\u00A0netto`;
   return formatVsPar(total);
 }
