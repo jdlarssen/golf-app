@@ -1696,6 +1696,21 @@ describe('EndGame', () => {
     await act(async () => Dimensions.set({ window: before }));
   });
 
+  it.each([
+    [1, undefined, 0],
+    [3.1, 'wrap', '70%'],
+  ])('tallet på leverte kort med skrift %s', async (fontScale, flexWrap, flexBasis) => {
+    const before = Dimensions.get('window');
+    setBundle([player({ userId: mockMe, submittedAt: '2026-09-01T09:00:00.000Z' }), player({ userId: MATE })]);
+    await act(async () => Dimensions.set({ window: { ...before, fontScale } }));
+    await renderScreen();
+
+    const label = within(screen.getByTestId('end-game-progress')).getByText('Levert scorekort');
+    expect(StyleSheet.flatten(label.parent?.props.style).flexWrap).toBe(flexWrap);
+    expect(StyleSheet.flatten(label.props.style).flexBasis ?? 0).toBe(flexBasis);
+    await act(async () => Dimensions.set({ window: before }));
+  });
+
   it('viser bekreft-steget, går tilbake med valgene i behold, og lander på tavla (#2578)', async () => {
     (fetchOwnProfile as jest.Mock).mockResolvedValueOnce({ isAdmin: true });
     setBundle(
