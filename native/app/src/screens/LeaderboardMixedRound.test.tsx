@@ -198,7 +198,7 @@ describe('resultatet av Byttelag', () => {
     expect(parts()).toHaveLength(6);
     expect(parts().at(-1)).toMatch(/Ingen fikk poeng i denne delen$/);
     expect(screen.queryByTestId('mixed-round-after')).toBeNull();
-    expect(header().header?.({ navigation: {} }).props.pill?.text).toBe('Sluttresultat · 18 hull');
+    expect(header().header?.({ navigation: {} }).props.children.props.pill?.text).toBe('Sluttresultat · 18 hull');
   });
 
   it.each([
