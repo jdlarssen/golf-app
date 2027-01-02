@@ -54,7 +54,7 @@ function card(
   }));
 }
 
-function groups(players: SweepPlayer[], scores: SweepScore[], opts: { game?: DeliveryGame; siblings?: Set<string>; front?: Map<string, SegmentCard> } = {}) {
+function groups(players: SweepPlayer[], scores: SweepScore[], opts: { game?: DeliveryGame; siblings?: Set<string>; front?: Map<string, SegmentCard>; decided?: boolean } = {}) {
   return deliveryReminderGroups({
     players,
     scores,
@@ -62,6 +62,7 @@ function groups(players: SweepPlayer[], scores: SweepScore[], opts: { game?: Del
     now: NOW,
     undeliveredSiblingUserIds: opts.siblings,
     frontNineCards: opts.front,
+    decided: opts.decided,
   });
 }
 
@@ -256,6 +257,39 @@ describe('deliveryReminderGroups', () => {
       const players = [kari, player('gjest', { team_number: 2, is_guest: true })];
       expect(groups(players, [...nine('kari'), ...nine('gjest')], { game: match })).toEqual([
         { recipientId: 'kari', cardUserIds: ['kari', 'gjest'], otherCardUserIds: ['gjest'] },
+      ]);
+    });
+  });
+
+  // #3174: a match can be won with holes left, and those are never entered.
+  describe('a match that is decided with holes left', () => {
+    const match: DeliveryGame = { ...stableford, game_mode: 'singles_matchplay' };
+    const players = [player('kari', { team_number: 1 }), player('ola', { team_number: 2 })];
+    const fourteen = (lastAt?: string) => [...card('kari', 'kari', { holes: 14, lastAt }), ...card('ola', 'kari', { holes: 14, lastAt })];
+    const own = (id: string) => ({ recipientId: id, cardUserIds: [id], otherCardUserIds: [] });
+
+    it('the cards are finished, and each goes to its owner', () => {
+      expect(groups(players, fourteen(), { game: match, decided: true })).toEqual([own('kari'), own('ola')]);
+      expect(groups(players, fourteen(), { game: match })).toEqual([]);
+    });
+
+    it('waits a quarter of an hour after the last stroke in the match, whoever it was for', () => {
+      const late = new Date(NOW - REMINDER_QUIET_MS + 1000).toISOString();
+      const scores = [...card('kari', 'kari', { holes: 15, lastAt: late }), ...card('ola', 'ola', { holes: 14 })];
+      expect(groups(players, scores, { game: match, decided: true })).toEqual([]);
+    });
+
+    it('a partner without a stroke gets the reminder too, as on «Avslutt»', () => {
+      const four = [...players, player('per', { team_number: 2 })];
+      const fourball: DeliveryGame = { ...match, game_mode: 'fourball_matchplay' };
+      expect(groups(four, fourteen(), { game: fourball, decided: true })).toEqual([own('kari'), own('ola'), own('per')]);
+    });
+
+    it('the guest\'s card follows once the scorekeeper has delivered their own', () => {
+      const withGuest = (submitted_at: string | null) => [{ ...players[0], submitted_at }, { ...players[1], is_guest: true }];
+      expect(groups(withGuest(null), fourteen(), { game: match, decided: true })).toEqual([own('kari')]);
+      expect(groups(withGuest(OLD), fourteen(), { game: match, decided: true })).toEqual([
+        { recipientId: 'kari', cardUserIds: ['ola'], otherCardUserIds: ['ola'] },
       ]);
     });
   });

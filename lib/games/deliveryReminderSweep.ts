@@ -76,6 +76,9 @@ export type ReminderGroup = {
  * appbygg lar ikke føreren levere andres kort der. Kortet purres bare én gang,
  * så påminnelsen må gå til en som kan levere. Et gjestekort går til føreren.
  *
+ * #3174: i en match som er avgjort (`decided`), er alle kortene ferdige, også med
+ * hull igjen. Kvarteret regnes da fra det nyeste slaget i hele matchen.
+ *
  * Kortene samles per mottaker, og gruppen går når det nyeste siste hullet i
  * hele gruppen er minst et kvarter gammelt. Da får en fører ÉN påminnelse for
  * alle kortene hen har ført, også når hull 18 ble tastet kort for kort eller et
@@ -91,8 +94,11 @@ export function deliveryReminderGroups(input: {
   undeliveredSiblingUserIds?: ReadonlySet<string>;
   /** #3174: de uleverte kortene for hull 1–9, når spillet er hull 10–18 (`undeliveredFrontNineCards`). */
   frontNineCards?: ReadonlyMap<string, SegmentCard>;
+  /** #3174: matchen er avgjort (`isDecidedMatch`), så hullene som er igjen, blir ikke spilt. */
+  decided?: boolean;
 }): ReminderGroup[] {
-  const { players, scores, game, now, undeliveredSiblingUserIds, frontNineCards } = input;
+  const { players, scores, game, now, undeliveredSiblingUserIds, frontNineCards, decided = false } = input;
+  if (scores.length === 0) return [];
   const mode = game.game_mode;
   const expectedHoles = holeCountForRange(holeRangeForGame(game));
   const owned = ownedScoresByPlayer({
@@ -155,6 +161,8 @@ export function deliveryReminderGroups(input: {
     return ownerSide(ownerId);
   };
 
+  const newestInMatch = decided ? Math.max(...scores.map((s) => Date.parse(s.updated_at))) : -Infinity;
+
   const byRecipient = new Map<string, { cards: string[]; newestMs: number }>();
   for (const p of players) {
     if (p.submitted_at != null || p.withdrawn_at != null) continue;
@@ -162,19 +170,24 @@ export function deliveryReminderGroups(input: {
     if (undeliveredSiblingUserIds?.has(p.user_id)) continue;
 
     const rows = owned.get(p.user_id) ?? [];
-    if (rows.length < expectedHoles) continue;
+    if (!decided && rows.length < expectedHoles) continue;
 
     // Siste hull: nyeste `updated_at`; ved likt tidspunkt vinner høyest hull.
-    let last = rows[0];
-    for (const row of rows) {
-      const diff = Date.parse(row.updated_at) - Date.parse(last.updated_at);
-      if (diff > 0 || (diff === 0 && row.hole_number > last.hole_number)) last = row;
-    }
+    // En makker uten slag i en avgjort match har ingen rad.
+    const last = rows.reduce<SweepScore | undefined>((newest, row) => {
+      if (!newest) return row;
+      const diff = Date.parse(row.updated_at) - Date.parse(newest.updated_at);
+      return diff > 0 || (diff === 0 && row.hole_number > newest.hole_number) ? row : newest;
+    }, undefined);
     const frontNine = frontNineCards?.get(p.user_id);
-    const newestMs = Math.max(Date.parse(last.updated_at), frontNine?.newestAt ?? -Infinity);
+    const newestMs = Math.max(
+      last ? Date.parse(last.updated_at) : -Infinity,
+      newestInMatch,
+      frontNine?.newestAt ?? -Infinity,
+    );
     if (now - newestMs <= FRONT_NINE_WAIT_MS && awaitsFrontNine(frontNine, enteredHoles(rows))) continue;
 
-    const recipient = recipientFor(p.user_id, last.entered_by);
+    const recipient = recipientFor(p.user_id, last?.entered_by ?? null);
     if (recipient == null) continue;
     const entry = byRecipient.get(recipient) ?? { cards: [], newestMs: -Infinity };
     entry.cards.push(p.user_id);

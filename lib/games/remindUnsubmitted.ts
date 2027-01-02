@@ -12,10 +12,10 @@ import { holeCountForRange, isHoleInRange } from '@/lib/games/holeScope';
 import type { HoleCounts } from '@/lib/games/finishGaps';
 import { undeliveredBack9SiblingUserIds } from '@/lib/games/segmentSibling';
 import { guestsNobodyDelivers } from '@/lib/games/flightDelivery';
+import { isDecidedMatch } from '@/lib/games/decidedMatch';
 import { filledHolesByPlayer } from '@/lib/games/filledHoles';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
-import { buildModeResultForGame } from '@/lib/scoring/buildModeResultForGame';
-import { cardModeOf, isMatchplayFamily, type GameMode, type GameModeConfig } from '@/lib/scoring/modes/types';
+import { cardModeOf, type GameMode, type GameModeConfig } from '@/lib/scoring/modes/types';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
 
 // Purre-kjernen (#376 → #1891): ett hjem for «hvem er ferdig uten å ha levert,
@@ -143,21 +143,6 @@ function latestReminder(players: readonly PlayerRow[]): string | null {
     latestMs = ms;
   }
   return latest;
-}
-
-/**
- * Is this a match with a winner (or halved), however many holes are left? «No»
- * when the result cannot be read: the reminder and the holes still work without it.
- */
-async function isDecidedMatch(admin: ReturnType<typeof getAdminClient>, game: GameRow): Promise<boolean> {
-  if (!isMatchplayFamily(game.game_mode)) return false;
-  try {
-    const result = await buildModeResultForGame(admin, game);
-    return result !== null && 'result' in result && result.result !== null;
-  } catch (error) {
-    console.error(`[${LOG_PREFIX}] could not read the result of the match`, error);
-    return false;
-  }
 }
 
 /**
