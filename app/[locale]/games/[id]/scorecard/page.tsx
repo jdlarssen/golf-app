@@ -58,6 +58,7 @@ import { nextUnfilledHole } from '@/lib/games/nextHole';
 import { holesLockedByTeam } from '@/lib/games/teamDelivered';
 import type { StartType } from '@/lib/games/startType';
 import { formatNumber } from '@/lib/i18n/format';
+import { formatSignedPoints } from '@/lib/leaderboard/vsPar';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { playerFirstName, playerName } from '@/lib/names/playerName';
 
@@ -799,7 +800,7 @@ function LayoutBTable({
                           }
                         >
                           {isStableford
-                            ? (cell.stablefordPoints ?? 0)
+                            ? formatSignedPoints(cell.stablefordPoints ?? 0)
                             : (cell.netto ?? '—')}
                         </span>
                       )}
@@ -835,7 +836,7 @@ function LayoutBTable({
                                   : `scorecard-b-total-netto-${c.userId}`
                               }
                             >
-                              {isStableford ? pt.points : pt.netto}
+                              {isStableford ? formatSignedPoints(pt.points) : pt.netto}
                             </span>
                             <span className="text-muted ml-0.5 text-[10.5px]">
                               {secondaryLabel}
@@ -850,7 +851,7 @@ function LayoutBTable({
                   <div className="text-text">
                     {isStableford ? t('footerTeamPoints') : t('footerTeamBestNetto')}:{' '}
                     <span className="score-num" data-testid="scorecard-b-team-total">
-                      {isStableford ? teamTotalPoints : teamTotalNetto}
+                      {isStableford ? formatSignedPoints(teamTotalPoints) : teamTotalNetto}
                     </span>
                     <span className="text-muted ml-2">
                       {t('teamHolesPlayed', { played: playedTeamHoles, total: holes.length })}

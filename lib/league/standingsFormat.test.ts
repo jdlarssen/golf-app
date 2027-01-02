@@ -41,6 +41,10 @@ describe('standingsFormat — the league table numbers (#2638)', () => {
     expect([formatPoints(114, comma), formatPoints(36.5, comma)]).toEqual(['114', '36,5']);
   });
 
+  it('points below zero have a minus sign, whatever the locale writes', () => {
+    expect([formatPoints(-3, comma), formatPoints(-1.5, comma), formatPoints(0, comma)]).toEqual(['−3', '−1,5', '0']);
+  });
+
   it.each([
     ['best_n', true, 114, '114'],
     ['total', false, -4, '−4'],

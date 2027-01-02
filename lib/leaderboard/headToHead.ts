@@ -41,7 +41,8 @@ function formatScore(n: number): string {
   return n < 0 ? `−${Math.abs(n)}` : String(n);
 }
 
-function scoreText(side: HeadToHeadInputSide): string {
+/** The score as the card, the bar and the verdict write it. */
+export function scoreText(side: HeadToHeadInputSide): string {
   return side.scoreLabel ?? formatScore(side.score);
 }
 

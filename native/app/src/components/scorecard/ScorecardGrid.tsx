@@ -26,6 +26,7 @@
 // ser ut som før.
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { formatSignedPoints } from '../../../../../lib/leaderboard/vsPar';
 import type { ScorecardCell, ScorecardGrid as Grid, ScorecardHalf } from '../../../../../lib/scorecard/scorecardGrid';
 import { FONTS, fraunces, useTheme } from '../../theme';
 import { strokesOnHoleText } from '../../lib/strokeTermText';
@@ -140,13 +141,18 @@ function holeLabel(
   } else {
     parts.push(`${cell.strokes} slag`);
     if (rows.includes('net') && cell.net != null) parts.push(`netto ${cell.net}`);
-    if (rows.includes('points') && cell.points != null) parts.push(`${cell.points} poeng`);
+    if (rows.includes('points') && cell.points != null) parts.push(`${formatSignedPoints(cell.points)} poeng`);
   }
   const teeShot = rows.includes('teeShots') ? teeShots?.get(cell.holeNumber) : undefined;
   if (teeShot) parts.push(`utslaget til ${teeShot.fullName}`);
   const who = rows.includes('enteredBy') ? enteredBy?.get(cell.holeNumber) : undefined;
   if (who) parts.push(`ført av ${who.fullName}`);
   return parts.join(', ');
+}
+
+/** Poengene som tall, «−2» under null (#3209). `null` når hullet ikke er spilt. */
+function pointsFigure(points: number | null): string | null {
+  return points === null ? null : formatSignedPoints(points);
 }
 
 function sumLabel(half: ScorecardHalf, rows: readonly ScorecardRowKind[]): string {
@@ -157,7 +163,7 @@ function sumLabel(half: ScorecardHalf, rows: readonly ScorecardRowKind[]): strin
   } else {
     parts.push(`${half.sum.strokes} slag`);
     if (rows.includes('net') && half.sum.net != null) parts.push(`netto ${half.sum.net}`);
-    if (rows.includes('points') && half.sum.points != null) parts.push(`${half.sum.points} poeng`);
+    if (rows.includes('points') && half.sum.points != null) parts.push(`${formatSignedPoints(half.sum.points)} poeng`);
   }
   return parts.join(', ');
 }
@@ -272,7 +278,7 @@ function Half({
           style={[styles.num, ui.num, styles.strong, { color: colors.scoreUnderFg }]}
           testID={`scorecard-points-good-${cell.holeNumber}`}
         >
-          {cell.points}
+          {pointsFigure(cell.points)}
         </Text>
       );
     }
@@ -297,14 +303,14 @@ function Half({
         </Text>
       );
     }
-    const value = kind === 'net' ? cell.net : cell.points;
+    const value = kind === 'net' ? cell.net : pointsFigure(cell.points);
     return <Text maxFontSizeMultiplier={CARD_NUMBER_TEXT_CAP} style={value != null ? numStyle : mutedNum}>{value ?? '—'}</Text>;
   };
 
   const sumValue = (kind: ScorecardRowKind) => {
     if (kind === 'enteredBy' || kind === 'teeShots') return null;
     const value =
-      kind === 'strokes' ? (played ? half.sum.strokes : null) : kind === 'net' ? half.sum.net : half.sum.points;
+      kind === 'strokes' ? (played ? half.sum.strokes : null) : kind === 'net' ? half.sum.net : pointsFigure(half.sum.points);
     if (kind === 'strokes' && value != null) return <Text maxFontSizeMultiplier={CARD_NUMBER_TEXT_CAP} style={strokeNum}>{value}</Text>;
     return <Text maxFontSizeMultiplier={CARD_NUMBER_TEXT_CAP} style={[...(value != null ? numStyle : mutedNum), styles.sum]}>{value ?? '—'}</Text>;
   };

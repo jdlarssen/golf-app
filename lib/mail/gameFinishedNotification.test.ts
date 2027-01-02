@@ -207,6 +207,15 @@ describe('sendGameFinishedNotification', () => {
     expect(bodyLineHtml(payload.html)).toMatchInlineSnapshot(`"Runden i <strong>Sommerturnering</strong> er ferdig. Du endte på <strong>7. plass av 12</strong> med <strong>18 poeng</strong>."`);
   });
 
+  it.each([
+    ['solo', { kind: 'stableford', variant: 'solo', rank: 7, totalPoints: -3, totalPlayers: 12 }],
+    ['team', { kind: 'stableford', variant: 'team', teamRank: 4, teamTotalPoints: -3, totalTeams: 5, teamPartnerName: null }],
+  ] as const)('points below zero have a minus sign, %s (#3209)', async (_name, mode) => {
+    const payload = await send({ to: 'spiller@example.com', playerFirstName: 'Eva', gameName: 'Sommerturnering', gameId: 'game-2', mode });
+    expect(payload.text).toContain('med −3 poeng.');
+    expect(bodyLineHtml(payload.html)).toContain('<strong>−3 poeng</strong>');
+  });
+
   it('stableford solo: faller tilbake til «Hei!» uten fornavn', async () => {
     const payload = await send({
       to: 'spiller@example.com',

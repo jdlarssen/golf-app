@@ -47,6 +47,16 @@ const view: FollowViewData = {
 };
 
 describe('FollowView', () => {
+  it('points below zero have the minus sign the boards have, on the holes too (#3209)', () => {
+    const low: LiveBoardRow = { ...rows[1], total: -2, recentHoles: rows[1].recentHoles.map((h) => ({ ...h, points: -1 })) };
+    render(<FollowView token="tok" board={{ ...board, rows: [rows[0], low, rows[2]] }} view={{ ...view, row: low }} subtitle="x" cta={null} />);
+    const first = screen.getAllByTestId('follow-hole')[0];
+    expect(first).toHaveTextContent('−1 p');
+    expect(first).toHaveTextContent('−1 poeng');
+    expect(document.body.textContent).toContain('−2 p');
+    expect(document.body.textContent).not.toMatch(/-\d/);
+  });
+
   it('lays out the head, the last holes, the flight, «Se hele tavla» and the board as links to ?folg=', () => {
     render(
       <FollowView

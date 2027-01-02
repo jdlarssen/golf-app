@@ -83,3 +83,8 @@ it('viser seksjonene, åpner hullet som mangler, har knappene i linja og ingen p
   expect(screen.queryByTestId('round-done-place')).toBeNull();
   expect(screen.queryByTestId('round-done-flight')).toBeNull();
 });
+
+it('poeng under null har det lange minustegnet (#3209)', async () => {
+  await render(<RoundDoneCard model={{ ...MODEL, headline: { kind: 'points', value: -4 } }} onOpenHole={jest.fn()} />);
+  expect(within(screen.getByTestId('round-done-headline')).getByText('−4')).toBeTruthy();
+});

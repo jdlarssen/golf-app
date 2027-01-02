@@ -164,3 +164,20 @@ describe('ScorecardGrid — den største skriften', () => {
     expect(styleOf(1)).toMatchObject({ marginLeft: 'auto' });
   });
 });
+
+// #3209: modifisert stableford går under null. Hullet, summen og totalen har tavlas minustegn.
+it('poeng under null har det lange minustegnet, også for skjermleseren', async () => {
+  const grid = buildScorecardGrid({ rows: ROWS, pointsFn: () => -1 });
+  await render(
+    <>
+      <ScorecardGrid grid={grid} rows={['strokes', 'points']} />
+      <ScorecardTotals totals={grid.totals} showNet={false} showPoints />
+    </>,
+  );
+  expect(within(screen.getByTestId('scorecard-col-1')).getByText('−1')).toBeTruthy();
+  expect(screen.getByTestId('scorecard-col-1').props.accessibilityLabel).toMatch(/, −1 poeng$/);
+  expect(within(screen.getByTestId('scorecard-sum-out')).getByText('−8')).toBeTruthy();
+  expect(screen.getByTestId('scorecard-sum-out').props.accessibilityLabel).toMatch(/, −8 poeng$/);
+  expect(screen.getByTestId('total-poeng')).toHaveTextContent('−17');
+  expect(screen.getByLabelText('Poeng −17')).toBeTruthy();
+});

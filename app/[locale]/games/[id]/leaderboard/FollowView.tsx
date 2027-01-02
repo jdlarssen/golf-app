@@ -20,6 +20,7 @@ import type {
   LiveBoardRow,
   LiveBoardUnit,
 } from '@/lib/leaderboard/liveBoard';
+import { formatSignedPoints } from '@/lib/leaderboard/vsPar';
 import { strokeTerm } from '@/lib/scorecard/scoreRail';
 import { scoreShape } from '@/lib/scoring/scoreShape';
 import { scoreTone } from '@/lib/scoring/scoreTone';
@@ -346,10 +347,11 @@ function RecentHole({
   const termText = term === 'over' ? tterm('over', { n: hole.gross - hole.par }) : tterm(term);
   const inPoints = unit === 'points';
   const under = inPoints
-    ? tf('holePoints', { points: hole.points ?? 0 })
+    ? tf('holePoints', { points: formatSignedPoints(hole.points ?? 0) })
     : tf('holeNet', { net: hole.net ?? 0 });
   const sr = inPoints
-    ? tf('srHolePoints', { hole: hole.holeNumber, strokes: hole.gross, term: termText, points: hole.points ?? 0 })
+    ? // The catalogue inflects the number and writes a hyphen below zero; the boards show U+2212.
+      tf('srHolePoints', { hole: hole.holeNumber, strokes: hole.gross, term: termText, points: hole.points ?? 0 }).replace(/ -(?=\d)/, ' −')
     : tf('srHoleNet', { hole: hole.holeNumber, strokes: hole.gross, term: termText, net: hole.net ?? 0 });
 
   return (

@@ -12,6 +12,7 @@
 // string assembly. HTML and plain-text share one message per branch — the tag
 // callbacks either wrap in <strong> (HTML) or pass the chunk through (text).
 
+import { formatSignedPoints } from '@/lib/leaderboard/vsPar';
 import { gameMailUrl, getMailTranslator, resolveMailLocale, mailUrl } from './i18n';
 import { sendMail } from './send';
 import { mailWordmarkHtml } from './wordmark';
@@ -215,6 +216,7 @@ function buildBodyLine(
       rank: mode.rank,
       total: mode.totalPlayers,
       points: mode.totalPoints,
+      score: formatSignedPoints(mode.totalPoints),
       kind: celebrationKind(mode.rank),
     });
   }
@@ -226,6 +228,7 @@ function buildBodyLine(
       rank: mode.teamRank,
       total: mode.totalTeams,
       points: mode.teamTotalPoints,
+      score: formatSignedPoints(mode.teamTotalPoints),
       kind: celebrationKind(mode.teamRank),
       hasPartner: mode.teamPartnerName ? 'yes' : 'no',
       partnerName: esc(mode.teamPartnerName ?? ''),
