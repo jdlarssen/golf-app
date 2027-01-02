@@ -43,6 +43,7 @@ import { Tap } from '../Tap';
 import { Chips, Note } from './primitives';
 import { TeePerPlayer } from './PlayersStep';
 import { PlayerTeeSigns } from './TeeSign';
+import { useStackedText } from '../../lib/useStackedText';
 import { LineText, useWrappingRow } from '../LineText';
 
 export function TeamsStep({
@@ -97,6 +98,7 @@ export function TeamsStep({
 }) {
   const { colors } = useTheme();
   const wrap = useWrappingRow();
+  const stacked = useStackedText();
   const [pickedId, setPickedId] = useState<string | null>(null);
   const ids = players.map((p) => p.userId);
   // Valget slippes når spilleren går ut av lista, så en gammel stripe aldri står.
@@ -197,6 +199,7 @@ export function TeamsStep({
         testID={`create-team-card-${team}`}
         style={[
           styles.card,
+          stacked && styles.cardFullWidth,
           {
             borderColor: isTarget ? colors.primary : colors.border,
             backgroundColor: colors.surface,
@@ -252,14 +255,15 @@ export function TeamsStep({
               onPress={() => pressTeamPlayer(id, team)}
               style={[
                 styles.tile,
+                stacked && styles.tileWraps,
                 pressed
                   ? { backgroundColor: colors.primary, borderColor: colors.primary }
                   : { backgroundColor: colors.bg, borderColor: colors.border },
               ]}
             >
-              <Text numberOfLines={1} style={[styles.tileName, { color: pressed ? colors.onPrimary : colors.text }]}>
+              <LineText style={[styles.tileName, wrap.text, { color: pressed ? colors.onPrimary : colors.text }]}>
                 {nameOf(id)}
-              </Text>
+              </LineText>
               {withHcp ? (
                 <Text style={[styles.tileMeta, { color: pressed ? colors.onPrimary : colors.muted }]}>
                   {hcp === null ? '–' : formatHcpNb(hcp)}
@@ -288,7 +292,7 @@ export function TeamsStep({
           ),
         )}
         {withHcp && members.length > 0 ? (
-          <View style={[styles.hcpRow, { borderTopColor: colors.divider }]} testID={`create-team-hcp-${team}`}>
+          <View style={[styles.hcpRow, wrap.row, { borderTopColor: colors.divider }]} testID={`create-team-hcp-${team}`}>
             <Text style={[styles.hcpLabel, { color: colors.muted }]}>
               {model.teamHcp.mode === 'sum' ? TEAMS_TEXT.teamHcpSum : TEAMS_TEXT.teamHcpAverage}
             </Text>
@@ -673,6 +677,9 @@ const styles = StyleSheet.create({
   stripCancelText: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   card: { flexBasis: '48%', flexGrow: 1, borderWidth: 1, borderRadius: 16, padding: 10, gap: 6 },
+  // Med stor skrift ett kort i bredden, og handicapet under navnet når det ikke får plass (#3044).
+  cardFullWidth: { flexBasis: '100%' },
+  tileWraps: { flexWrap: 'wrap', paddingVertical: 8, rowGap: 2 },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
   cardTitle: { ...interLine(13, 17), fontFamily: FONTS.sansSemiBold },
   cardAside: { ...interLine(11, 14) },

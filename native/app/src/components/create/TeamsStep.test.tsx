@@ -5,7 +5,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import type { TeeOption } from '../../data/createGame';
 import type { AppGameMode } from '../../lib/appFormats';
 import { balancePlayersOf, startGroupsForDraft, teamScreenModel } from '../../lib/teamScreen';
@@ -78,6 +78,28 @@ function Harness({
     />
   );
 }
+
+// #3044: to kort i bredden ga navnet plass til «A.», og summen gikk ut av kortet.
+describe.each([
+  ['vanlig', 1, false],
+  ['1,2', 1.2, false],
+  ['stor', 1.3, true],
+  ['største', 3.1, true],
+] as const)('lagkortene med %s skrift', (_name, fontScale, stacked) => {
+  const before = Dimensions.get('window');
+  beforeEach(() => Dimensions.set({ window: { ...before, fontScale } }));
+  afterEach(() => Dimensions.set({ window: before }));
+  const styleOf = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style);
+
+  it(stacked ? 'ett kort i bredden, og hele navnet står' : 'to kort i bredden, og navnet på én linje', async () => {
+    const start = players('a', 'b', 'c', 'd').map((p, i) => ({ ...p, teamNumber: i < 2 ? 1 : 2 }));
+    await render(<Harness mode="best_ball" start={start} />);
+    expect(styleOf('create-team-card-1').flexBasis).toBe(stacked ? '100%' : '48%');
+    expect(styleOf('create-team-tile-a').flexWrap).toBe(stacked ? 'wrap' : undefined);
+    expect(within(screen.getByTestId('create-team-tile-a')).getByText('Spiller a').props.numberOfLines).toBe(stacked ? undefined : 1);
+    expect(styleOf('create-team-hcp-1').flexWrap).toBe(stacked ? 'wrap' : undefined);
+  });
+});
 
 describe('lagkortene følger antallet (#2148)', () => {
   it('best ball med 6: lag 1–3, ingen lag 4', async () => {
