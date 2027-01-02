@@ -54,6 +54,19 @@ export function TeamLink({
   // De som er med på laget nå: ikke de som har takket nei, og ingen ledige plasser.
   const people = teamLineup(team).flatMap((entry) => (entry.kind === 'person' && !entry.declined ? [entry] : []));
   const line = teamLinkLine(team);
+  const discs = (
+    <View style={styles.mini}>
+      {people.map((entry) => (
+        <TeamDisc
+          key={entry.key}
+          kind={entry.isYou ? 'me' : 'other'}
+          label={nameInitials(entry.name)}
+          size="sm"
+          ground={colors.surface}
+        />
+      ))}
+    </View>
+  );
   const chev = <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.chev, { color: colors.primary }]}>›</Text>;
 
   return (
@@ -61,22 +74,18 @@ export function TeamLink({
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${line}`}
       onPress={onOpen}
-      style={[styles.link, stacked && styles.linkWraps, { backgroundColor: colors.surface }, style]}
+      style={[styles.link, stacked && styles.linkStacked, { backgroundColor: colors.surface }, style]}
       testID="team-link"
     >
-      <View style={styles.mini}>
-        {people.map((entry) => (
-          <TeamDisc
-            key={entry.key}
-            kind={entry.isYou ? 'me' : 'other'}
-            label={nameInitials(entry.name)}
-            size="sm"
-            ground={colors.surface}
-          />
-        ))}
-      </View>
-      {stacked ? <View style={styles.chevRight}>{chev}</View> : null}
-      <View style={[styles.text, stacked ? styles.textLine : styles.textBeside]}>
+      {stacked ? (
+        <View style={styles.discsAndChev}>
+          {discs}
+          {chev}
+        </View>
+      ) : (
+        discs
+      )}
+      <View style={[styles.text, stacked ? null : styles.textBeside]}>
         <LineText style={[styles.title, { color: colors.text }]} testID="team-link-title">
           {title}
         </LineText>
@@ -105,10 +114,9 @@ const styles = StyleSheet.create({
   // `.mini`: 6 mellom skivene.
   mini: { flexDirection: 'row', gap: 6 },
   // Med stor skrift står skivene og pila øverst, og teksten får hele bredden under (#3044).
-  linkWraps: { flexWrap: 'wrap', rowGap: 4 },
-  chevRight: { flexGrow: 1, alignItems: 'flex-end' },
+  linkStacked: { flexDirection: 'column', alignItems: 'stretch', gap: 4 },
+  discsAndChev: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   textBeside: { flex: 1 },
-  textLine: { flexGrow: 1, flexShrink: 0, flexBasis: '100%' },
   text: { minWidth: 0 },
   title: { ...interLine(15, 19), fontFamily: FONTS.sansSemiBold },
   line: { ...interLine(13, 16), fontFamily: FONTS.sans, fontVariant: ['tabular-nums'] },

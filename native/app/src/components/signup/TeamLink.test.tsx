@@ -70,8 +70,10 @@ it.each([
     mockLoad = { ok: true, view: TEAM };
     await render(<TeamLink shortId="abcd2345" onOpen={jest.fn()} />);
     const text = StyleSheet.flatten(screen.getByTestId('team-link-title').parent!.props.style);
-    expect(text).toMatchObject(stacked ? { flexBasis: '100%', flexShrink: 0 } : { flex: 1 });
-    expect(StyleSheet.flatten(screen.getByTestId('team-link').props.style).flexWrap).toBe(stacked ? 'wrap' : undefined);
+    expect([text.flex, text.flexBasis]).toEqual([stacked ? undefined : 1, undefined]);
+    expect(StyleSheet.flatten(screen.getByTestId('team-link').props.style)).toMatchObject(
+      stacked ? { flexDirection: 'column', alignItems: 'stretch' } : { flexDirection: 'row' },
+    );
   } finally {
     Dimensions.set({ window: before });
   }
