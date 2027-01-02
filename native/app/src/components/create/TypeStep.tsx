@@ -50,6 +50,7 @@ export function TypeStep({
         {intents.map((intent, index) => {
           const active = intent === selected;
           const Icon = ICONS[intent];
+          const icon = <Icon color={colors.primary} size={24} strokeWidth={1.6} />;
           const mark = active ? (
             <HakeIcon color={colors.primary} size={18} strokeWidth={2.2} testID={`create-type-${intent}-mark`} />
           ) : (
@@ -66,14 +67,20 @@ export function TypeStep({
                 onPress={() => onSelect(intent)}
                 style={[
                   styles.row,
-                  stacked && styles.rowWraps,
+                  stacked && styles.rowStacked,
                   index > 0 && { borderTopWidth: 1, borderTopColor: colors.divider },
                   active && { backgroundColor: colors.primarySoft },
                 ]}
               >
-                <Icon color={colors.primary} size={24} strokeWidth={1.6} />
-                {stacked ? <View style={styles.markRight}>{mark}</View> : null}
-                <View style={[styles.text, stacked ? styles.textLine : styles.textBeside]} testID={`create-type-${intent}-text`}>
+                {stacked ? (
+                  <View style={styles.iconAndMark}>
+                    {icon}
+                    {mark}
+                  </View>
+                ) : (
+                  icon
+                )}
+                <View style={[styles.text, stacked ? null : styles.textBeside]} testID={`create-type-${intent}-text`}>
                   <Text style={[styles.label, { color: colors.text }]}>{tile.label}</Text>
                   <Text style={[styles.description, { color: colors.muted }]}>{tile.description}</Text>
                 </View>
@@ -107,10 +114,9 @@ const styles = StyleSheet.create({
   failedText: { ...interLine(15, 21, { multiline: true }), fontFamily: FONTS.sans, flexGrow: 1, flexShrink: 1 },
   retry: { minHeight: 44, justifyContent: 'center' },
   // Med stor skrift står ikonet og merket øverst, og teksten får hele bredden under (#3044).
-  rowWraps: { flexWrap: 'wrap' },
-  markRight: { flexGrow: 1, alignItems: 'flex-end' },
+  rowStacked: { flexDirection: 'column', alignItems: 'stretch', gap: 6 },
+  iconAndMark: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   textBeside: { flex: 1 },
-  textLine: { flexGrow: 1, flexShrink: 0, flexBasis: '100%' },
   text: { gap: 2 },
   label: fraunces(600, 17),
   description: { ...interLine(12, 16, { multiline: true }), fontFamily: FONTS.sans },

@@ -70,8 +70,10 @@ describe('steg 1 «Hva slags arrangement?»', () => {
       await render(<TypeStep intents={INTENTS} selected="kompis" onSelect={jest.fn()} />);
       for (const intent of INTENTS) {
         const text = within(screen.getByTestId(`create-type-${intent}`)).getByTestId(`create-type-${intent}-text`);
-        expect(StyleSheet.flatten(text.props.style)).toMatchObject(stacked ? { flexBasis: '100%', flexShrink: 0 } : { flex: 1 });
-        expect(styleOf(`create-type-${intent}`).flexWrap).toBe(stacked ? 'wrap' : undefined);
+        // En kolonne, ikke en prosentbredde: den regner med luften i raden og går ut av kortet.
+        expect(StyleSheet.flatten(text.props.style).flex).toBe(stacked ? undefined : 1);
+        expect(StyleSheet.flatten(text.props.style).flexBasis).toBeUndefined();
+        expect(styleOf(`create-type-${intent}`)).toMatchObject(stacked ? { flexDirection: 'column', alignItems: 'stretch' } : { flexDirection: 'row' });
       }
     } finally {
       await act(async () => Dimensions.set({ window: before }));
