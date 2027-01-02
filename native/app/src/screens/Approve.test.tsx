@@ -16,6 +16,7 @@ import { bottomPadding, setBottomInset } from '../test/safeAreaMock';
 import type { BundleGame, BundlePlayer, GameBundle } from '../data/gameBundle';
 import type { ScreenProps } from '../navigation';
 import { stackNavigation } from '../test/stackNavigation';
+import { CTA_TEXT_CAP } from '../theme';
 import { Approve } from './Approve';
 import { expectBarFollowsTheRule } from '../test/fixedBar';
 import { fireForeground, isDeviceOnline } from '../test/syncTriggersMock';
@@ -656,6 +657,8 @@ describe('Approve', () => {
         const style = StyleSheet.flatten(button.props.style);
         expect(style.flex).toBe(flex);
         expect(style.minHeight).toBe(48);
+        // På 320 er «Godkjenn» ellers bredere enn hele knappen.
+        expect(within(button).getByText(/./).props.maxFontSizeMultiplier).toBe(CTA_TEXT_CAP);
       }
     } finally {
       await act(async () => Dimensions.set({ window: before }));
