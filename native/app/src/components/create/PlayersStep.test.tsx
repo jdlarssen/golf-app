@@ -137,6 +137,21 @@ describe('kortene', () => {
   beforeEach(() => setFontScale(1));
   afterEach(() => act(async () => Dimensions.set({ window: before })));
 
+  // #3044: side om side gikk «E-post» ut av knappen.
+  it.each([
+    ['vanlig', 1, false],
+    ['1,2', 1.2, false],
+    ['stor', 1.3, true],
+    ['største', 3.1, true],
+  ] as const)('med %s skrift: «+ Gjest» og «E-post»', async (_name, fontScale, stacked) => {
+    setFontScale(fontScale);
+    await renderStep({});
+    expect(StyleSheet.flatten(screen.getByTestId('create-add-row').props.style).flexDirection).toBe(stacked ? 'column' : 'row');
+    for (const id of ['create-guest-card', 'create-email-card']) {
+      expect(StyleSheet.flatten(screen.getByTestId(id).props.style).flex).toBe(stacked ? undefined : 1);
+    }
+  });
+
   it('du først, så sist spilt først, så resten etter navn', async () => {
     await renderStep({
       candidates: [candidate('a', 'Åse'), candidate('b', 'Bjørn'), candidate('c', 'Carl')],
@@ -236,10 +251,8 @@ describe('«Gjest» og «E-post» (#3097 tillegg 5)', () => {
     expect(guest.parent?.props.testID).toBe('create-add-row');
     expect(within(screen.getByTestId('create-player-grid')).queryByTestId('create-guest-card')).toBeNull();
     expect(within(screen.getByTestId('create-player-grid')).queryByTestId('create-email-card')).toBeNull();
-    // Like brede og like høye.
+    // Like høye. Bredden følger skriften og låses under «kortene».
     const flat = (el: typeof guest) => StyleSheet.flatten(el.props.style);
-    expect(flat(guest).flex).toBe(1);
-    expect(flat(email).flex).toBe(1);
     expect(flat(guest).minHeight).toBe(flat(email).minHeight);
     expect(flat(guest).minHeight).toBeGreaterThanOrEqual(44);
   });
