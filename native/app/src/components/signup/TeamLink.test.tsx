@@ -3,6 +3,7 @@
 // lag, og at et trykk åpner lagsiden.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikkene heises over importene */
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import type { AppTeamPageResponse } from '../../../../../lib/games/appRoundInviteView';
 import type { TeamPageLoadResult } from '../../data/teamPage';
 import { TeamLink } from './TeamLink';
@@ -54,6 +55,26 @@ it('med et lag: lagnavnet og linja, og et trykk åpner lagsiden', async () => {
   expect(onOpen).toHaveBeenCalledTimes(1);
   // #2840: raden er en titt. Varslene merkes lest først når lagsiden åpnes.
   expect(require('../../data/teamPage').fetchTeamPage).toHaveBeenCalledWith('abcd2345', { visit: false });
+});
+
+// #3044: mellom skivene og pila ble «svart» delt midt i ordet.
+it.each([
+  ['vanlig', 1, false],
+  ['1,2', 1.2, false],
+  ['stor', 1.3, true],
+  ['største', 3.1, true],
+] as const)('med %s skrift får lagnavnet og linja plass til hele ord', async (_name, fontScale, stacked) => {
+  const before = Dimensions.get('window');
+  try {
+    Dimensions.set({ window: { ...before, fontScale } });
+    mockLoad = { ok: true, view: TEAM };
+    await render(<TeamLink shortId="abcd2345" onOpen={jest.fn()} />);
+    const text = StyleSheet.flatten(screen.getByTestId('team-link-title').parent!.props.style);
+    expect(text).toMatchObject(stacked ? { flexBasis: '100%', flexShrink: 0 } : { flex: 1 });
+    expect(StyleSheet.flatten(screen.getByTestId('team-link').props.style).flexWrap).toBe(stacked ? 'wrap' : undefined);
+  } finally {
+    Dimensions.set({ window: before });
+  }
 });
 
 it.each([
