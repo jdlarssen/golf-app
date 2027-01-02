@@ -151,7 +151,7 @@ export default async function StartlistaPage({
   const players = startlistaPlayers(roster, tDetail('unknownPlayer'));
   const startlist = buildStartlist(players);
 
-  const guestFlightsNote = await guestFlightsBanner(game.game_mode, roster, locale);
+  const guestFlightsNote = await guestFlightsBanner(game, roster, locale);
 
   const statusCode = first(sp.status);
   const errorCode = first(sp.error);
@@ -253,9 +253,12 @@ function startlistaPlayers(roster: RosterRow[], unknownPlayer: string): Startlis
 /**
  * #3174: the same rule and sentence as on «Klar?». It stays until someone with an
  * account is moved there. Null when no flight has only guests.
+ *
+ * A player who withdrew during the round may still enter strokes for the flight, but
+ * not deliver (0286). Such a flight gets a sentence about the delivery alone.
  */
 async function guestFlightsBanner(
-  gameMode: GameMode,
+  { game_mode: gameMode, status }: Pick<GameRow, 'game_mode' | 'status'>,
   roster: readonly RosterRow[],
   locale: AppLocale,
 ): Promise<ReactNode> {
@@ -268,12 +271,20 @@ async function guestFlightsBanner(
     unit: 'flight',
   });
   if (!flights) return null;
-  const t = await getTranslations('wizard.ready.checklist');
+  const stillEntered = new Set(
+    roster
+      .filter((p) => status === 'active' && p.withdrawn_at !== null && !p.users?.is_guest)
+      .map((p) => p.flight_number),
+  );
+  const values = (numbers: number[]) => ({ count: numbers.length, numbers: joinNames(numbers.map(String), locale) });
+  const nobodyEnters = flights.numbers.filter((n) => !stillEntered.has(n));
+  const nobodyDelivers = flights.numbers.filter((n) => stillEntered.has(n));
+  const tReady = await getTranslations('wizard.ready.checklist');
+  const t = await getTranslations('admin.game.flights');
   return (
-    <div className="mt-4">
-      <Banner tone="warning">
-        {t('guestFlights', { count: flights.numbers.length, numbers: joinNames(flights.numbers.map(String), locale) })}
-      </Banner>
+    <div className="mt-4 space-y-2">
+      {nobodyEnters.length > 0 && <Banner tone="warning">{tReady('guestFlights', values(nobodyEnters))}</Banner>}
+      {nobodyDelivers.length > 0 && <Banner tone="warning">{t('guestsLeft', values(nobodyDelivers))}</Banner>}
     </div>
   );
 }
