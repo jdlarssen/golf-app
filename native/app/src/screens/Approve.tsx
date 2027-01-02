@@ -88,6 +88,12 @@ const NEW_CARDS_REFRESH_MS = 20_000;
 /** Hvor lenge knappene er låst når siden selv har byttet kort. */
 const SWAP_LOCK_MS = 1_000;
 
+/**
+ * Så lenge åpner siden. Kortet telefonen husket, kan være godkjent siden sist, og byttes
+ * da med en gang: ingen har rukket å lese det, så siden sier ingenting om det.
+ */
+const OPENING_MS = 2_000;
+
 type Busy = { userId: string; action: 'approve' | 'reject' };
 
 export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
@@ -135,6 +141,14 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
 
   const awaitsCards = bundle?.game.status === 'active' && bundle.game.requirePeerApproval;
   useRepeatWhileFocused(() => (busy || !awaitsCards ? undefined : refresh()), NEW_CARDS_REFRESH_MS);
+
+  const [opening, setOpening] = useState(true);
+  const opened = bundle != null;
+  useEffect(() => {
+    if (!opened) return;
+    const timer = setTimeout(() => setOpening(false), OPENING_MS);
+    return () => clearTimeout(timer);
+  }, [opened]);
 
   useEffect(() => {
     if (!swapped?.locked) return;
@@ -225,7 +239,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
   if (state.kind === 'pending' && !state.pending.some((e) => e.user_id === selectedUserId)) {
     const next = state.pending[0]!;
     setSelectedUserId(next.user_id);
-    if (selectedUserId != null && selectedUserId !== answeredUserId) {
+    if (!opening && selectedUserId != null && selectedUserId !== answeredUserId) {
       setSwapped({ userId: next.user_id, name: displayName(next.player), locked: true });
     }
   }
