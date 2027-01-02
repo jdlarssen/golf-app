@@ -5,14 +5,15 @@
 // navnet og runden, «Godkjenn» går til scorekort-ruta, og etterpå står det
 // serveren sier om kortet. Varselet om kortet er lest når skjermen er åpnet.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { AccessibilityInfo, Dimensions, StyleSheet } from 'react-native';
 import type { MarkerCardResponse } from '../../../../lib/league/appLeagueView';
 import type { ScreenProps } from '../navigation';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { approveScorecard, rejectScorecard } from '../data/playerActions';
 import { noticeMovesPage } from '../test/noticeMovesPage';
 import { fireForeground } from '../test/syncTriggersMock';
+import { CTA_TEXT_CAP } from '../theme';
 import { MarkerApprove } from './MarkerApprove';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
@@ -99,6 +100,31 @@ it('godkjent, men kortet kunne ikke leses på nytt: kortet står med kvitteringe
   expect(screen.queryByTestId('marker-error')).toBeNull();
   expect(screen.queryByTestId('marker-approve')).toBeNull();
   expect(screen.getByText('Kortet er godkjent.')).toBeTruthy();
+});
+
+// Som på «Godkjenn»: side om side deles ordet på knappen midt i.
+it.each([
+  ['vanlig', 1, 'row', 1],
+  ['stor', 3, 'column', undefined],
+])('med %s skrift står knappene slik ordene får plass', async (_name, fontScale, flexDirection, flex) => {
+  const before = Dimensions.get('window');
+  mockCards = [card('pending')];
+  const props = {
+    navigation: { setOptions: jest.fn() },
+    route: { key: 'marker', name: 'MarkerApprove', params: { leagueId: 'liga-vinter', gameId: 'g1', userId: 'anders' } },
+  };
+  try {
+    await render(<MarkerApprove {...(props as unknown as ScreenProps<'MarkerApprove'>)} />);
+    await act(async () => Dimensions.set({ window: { ...before, fontScale } }));
+    expect(StyleSheet.flatten(screen.getByTestId('marker-actions').props.style)).toMatchObject({ flexDirection });
+    for (const id of ['marker-approve', 'marker-reject']) {
+      const style = StyleSheet.flatten(screen.getByTestId(id).props.style);
+      expect([style.flex, style.minHeight]).toEqual([flex, 48]);
+      expect(within(screen.getByTestId(id)).getByText(/./).props.maxFontSizeMultiplier).toBe(CTA_TEXT_CAP);
+    }
+  } finally {
+    await act(async () => Dimensions.set({ window: before }));
+  }
 });
 
 describe('markøren kommer tilbake til kortet', () => {
