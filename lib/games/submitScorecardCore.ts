@@ -427,10 +427,15 @@ export async function submitScorecardCore(
   const peersQuery = askPeers
     ? supabase
         .from('game_players')
-        .select('user_id, flight_number, withdrawn_at')
+        .select('user_id, flight_number, withdrawn_at, users!game_players_user_id_fkey(is_guest)')
         .eq('game_id', gameId)
         .returns<
-          { user_id: string; flight_number: number | null; withdrawn_at: string | null }[]
+          {
+            user_id: string;
+            flight_number: number | null;
+            withdrawn_at: string | null;
+            users?: { is_guest: boolean } | null;
+          }[]
         >()
     : Promise.resolve({ data: null });
 
@@ -455,7 +460,13 @@ export async function submitScorecardCore(
     // #543: peersForApproval() håndterer én-flight-regelen: alle andre aktive
     // spillere i ≤4-spill (eller wolf) er attestanter, ellers kun samme flight.
     const peerIds = requirePeerApproval
-      ? peersForApproval(peersRes.data ?? [], mode, cardUserId, userId)
+      ? peersForApproval(
+          // #3174: a guest never approves, so nobody asks one.
+          (peersRes.data ?? []).map(({ users, ...p }) => ({ ...p, is_guest: users?.is_guest ?? false })),
+          mode,
+          cardUserId,
+          userId,
+        )
       : [];
     if (peerIds.length > 0) {
       const peerResults = await Promise.allSettled(
