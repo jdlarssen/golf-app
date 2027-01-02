@@ -223,6 +223,7 @@ jest.mock('../data/seedScores', () => ({
   seedGameScores: jest.fn(async () => 0),
   seedGameTeeShots: jest.fn(async () => 0),
 }));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 // Slag-innhentingen (#2228) drar inn realtime-modulen.
 jest.mock('../data/realtime', () => ({
   subscribeGameScores: jest.fn(() => () => undefined),
