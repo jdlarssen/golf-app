@@ -36,7 +36,7 @@ jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => true,
 }));
 
-type Header = (props: object) => ReactElement<{ kicker?: string; pill?: { text: string } }>;
+type Header = (props: object) => ReactElement<{ children: ReactElement<{ kicker?: string; pill?: { text: string } }> }>;
 
 async function show(bundle: ReturnType<typeof mixedBundle>, scores: ReturnType<typeof cupScores>) {
   mockScreen.bundle = bundle;
