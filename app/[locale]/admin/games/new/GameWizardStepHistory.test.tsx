@@ -6,6 +6,7 @@ import type { CreateGameResult } from './actions';
 import type { FormatForIntent } from '@/lib/formats/getFormatsForIntent';
 import { AddressMessage, AddressMessageScope } from '@/components/ui/AddressMessage';
 import { chooseCourse } from '@/tests/courseAndTimeDriver';
+import { listWizardDrafts } from './wizardStatePersistence';
 
 // #1380: URL-en skrives av to ulike grunner, og det er nettopp skillet som må
 // testes:
@@ -1136,5 +1137,85 @@ describe('GameWizard — #2459 «Fortsett» gjenoppretter, og sletter ikke, med 
     const stored = listWizardDrafts('user-1');
     expect(stored).toHaveLength(1);
     expect(stored[0].resume.href).toBe('/admin/games/new?intent=kompis&step=2');
+  });
+});
+
+describe('GameWizard: only what the organiser does makes a draft', () => {
+  const ID = '33333333-3333-4333-8333-333333333333';
+  const SATURDAY = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 11) + '09:00';
+  const COURSES_2: CourseOption[] = [...COURSES, { ...COURSES[0], id: 'course-2', name: 'Byneset GK', tee_boxes: [{ ...COURSES[0].tee_boxes[0], id: 'tee-2' }] }];
+  // A round the wizard named itself is sent on without a name.
+  const ROUND = {
+    game_mode: 'stableford', team_size: 1, course_id: 'course-1', tee_box_id: 'tee-1', scheduled_tee_off_at: SATURDAY,
+    players: [{ user_id: 'u0', team_number: null, flight_number: null }],
+  } as NonNullable<WizardProps['initialValues']>;
+  const REMATCH: Partial<WizardProps> = { initialIntent: 'kompis', initialValues: { ...ROUND, scheduled_tee_off_at: '' }, draftId: ID };
+  const AS_LAST: Partial<WizardProps> = { initialIntent: 'kompis', initialValues: ROUND, draftId: ID };
+
+  const open = async (address: string, props: Partial<WizardProps>) => {
+    searchString = address;
+    const all = { courses: COURSES_2, ...props };
+    const view = renderWizard(all);
+    // The router's answer to an address the wizard put right itself.
+    await act(async () => { view.rerender(wizardElement(all)); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 600)); });
+    return view;
+  };
+  const leave = () => { fireEvent(window, new Event('pagehide')); return listWizardDrafts('user-1'); };
+  const stored = () => JSON.parse(window.localStorage.getItem(listWizardDrafts('user-1')[0].key)!).draft;
+  const nameField = () => screen.getByLabelText(/^navn på runden$/i);
+
+  it.each<[string, string, Partial<WizardProps>]>([
+    ['«Opprett spill»', '', {}],
+    ['«Revansje»', `fra=g1&utkast=${ID}`, REMATCH],
+    ['«Endre»', `sist=g1&utkast=${ID}`, AS_LAST],
+    ['«Bruk samme oppsett»', `sist=g1&utkast=${ID}&step=5`, AS_LAST],
+    ['an old link to a step', 'step=3', {}],
+    ['an old link to the teams screen', `sist=g1&utkast=${ID}&step=4&skjerm=lag`, AS_LAST],
+  ])('%s opened and left again: no draft', async (_name, address, props) => {
+    const { unmount } = await open(address, props);
+    expect(screen.queryByTestId('wizard-draft-saved')).toBeNull();
+    expect(leave()).toEqual([]);
+    unmount();
+    expect(listWizardDrafts('user-1')).toEqual([]);
+  });
+
+  it('one step on: a draft, with the name the wizard gave', async () => {
+    await open(`fra=g1&utkast=${ID}`, REMATCH);
+    fireEvent.click(screen.getByRole('button', { name: /^neste$/i }));
+    expect(leave()).toHaveLength(1);
+    expect(stored()).toMatchObject({ nameTouched: false, values: { name: 'Stiklestad GK' } });
+  });
+
+  it.each([['the same as the one suggested', (now: string) => now], ['none', () => '']])('a name the organiser writes counts: %s', async (_name, next) => {
+    await open(`sist=g1&utkast=${ID}&step=5`, AS_LAST);
+    const now = (nameField() as HTMLInputElement).value;
+    expect(now).toMatch(/^Stiklestad GK/);
+    // Written over and back: the browser sends no change for a value that is there already.
+    fireEvent.change(nameField(), { target: { value: `${now}x` } });
+    fireEvent.change(nameField(), { target: { value: next(now) } });
+    expect(leave()).toHaveLength(1);
+    expect(stored()).toMatchObject({ nameTouched: true, values: { name: next(now) } });
+  });
+
+  it('a draft that is stored follows the course in the name, also after a reload', async () => {
+    const { unmount } = await open(`sist=g1&utkast=${ID}`, AS_LAST);
+    for (let i = 0; i < 2; i++) fireEvent.click(screen.getByRole('button', { name: /^neste$/i }));
+    leave();
+    expect(stored().values.name).toMatch(/^Stiklestad GK/);
+    unmount();
+    renderWizard({ courses: COURSES_2, ...AS_LAST });
+    chooseCourse('course-2');
+    await act(async () => { await new Promise((r) => setTimeout(r, 600)); });
+    expect(stored().values).toMatchObject({ course_id: 'course-2', name: expect.stringMatching(/^Byneset GK/) });
+  });
+
+  it('a course chosen in a link is kept: the address drops it, so a reload reads it from the draft', async () => {
+    const spy = vi.spyOn(window.history, 'replaceState').mockImplementation((_state, _title, url) => writeAddress(String(url)));
+    await open('bane=course-1', { initialValues: { course_id: 'course-1' } });
+    spy.mockRestore();
+    expect(searchString).toBe('banevalg=1');
+    expect(leave()).toHaveLength(1);
+    expect(stored().values.course_id).toBe('course-1');
   });
 });

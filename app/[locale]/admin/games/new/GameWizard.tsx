@@ -994,6 +994,22 @@ function WizardBody({
   // legge igjen et utkast — først når arrangøren faktisk endrer noe.
   const lastWrittenRef = useRef<string | null>(draftJson);
   const writeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Only what the organiser does makes a draft. Just after it opens the wizard changes things
+  // itself: it names the round, and puts a stale step in the address right. Until the first press
+  // or typed letter that is where the organiser starts from, not a change. A stored draft is kept
+  // up to date, and a course chosen in a link is stored at once: the address drops it.
+  const organiserActedRef = useRef(draft !== null || searchParams.has(COURSE_PARAM));
+  useEffect(() => {
+    const acted = () => {
+      organiserActedRef.current = true;
+    };
+    const events = ['click', 'input', 'change'] as const;
+    // On the window, before React's own handlers: the sheets are drawn outside the wizard.
+    for (const event of events) window.addEventListener(event, acted, true);
+    return () => {
+      for (const event of events) window.removeEventListener(event, acted, true);
+    };
+  }, []);
   // #1999: satt av `handleSubmitStart`. Uten det ville flushen under kunne
   // skrive utkastet TILBAKE etter at en publisering nettopp ryddet det bort —
   // `lastWrittenRef` er da null, så innholdet ser ut som en usendt endring.
@@ -1010,6 +1026,7 @@ function WizardBody({
       lastWrittenRef.current = null;
       return;
     }
+    if (!organiserActedRef.current) lastWrittenRef.current = draftJson;
     if (draftJson === lastWrittenRef.current) return;
     // Arrangøren har endret noe igjen. Etter en MISLYKKET publisering (#1379)
     // står veiviseren fortsatt montert, og utkastet er relevant på nytt — så
