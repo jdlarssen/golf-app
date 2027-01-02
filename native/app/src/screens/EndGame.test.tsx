@@ -1363,6 +1363,10 @@ describe('EndGame', () => {
       expect(screen.getByTestId('end-game-stale')).toHaveTextContent(
         'Viser lagret informasjon — fikk ikke kontakt med serveren.',
       );
+      // Samme marg som tittelen over.
+      expect(StyleSheet.flatten(screen.getByTestId('end-game-stale').parent?.props.style)).toMatchObject({
+        paddingHorizontal: 20,
+      });
       await wait(20_000);
       expect(screen.queryByTestId('end-game-stale')).toBeNull();
     });
