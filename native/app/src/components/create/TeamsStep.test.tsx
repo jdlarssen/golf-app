@@ -94,7 +94,9 @@ describe.each([
   it(stacked ? 'ett kort i bredden, og hele navnet står' : 'to kort i bredden, og navnet på én linje', async () => {
     const start = players('a', 'b', 'c', 'd').map((p, i) => ({ ...p, teamNumber: i < 2 ? 1 : 2 }));
     await render(<Harness mode="best_ball" start={start} />);
-    expect(styleOf('create-team-card-1').flexBasis).toBe(stacked ? '100%' : '48%');
+    expect(styleOf('create-team-card-1').flexBasis).toBe(stacked ? undefined : '48%');
+    const grid = StyleSheet.flatten(screen.getByTestId('create-team-card-1').parent!.props.style);
+    expect(grid.flexDirection).toBe(stacked ? 'column' : 'row');
     expect(styleOf('create-team-tile-a').flexWrap).toBe(stacked ? 'wrap' : undefined);
     expect(within(screen.getByTestId('create-team-tile-a')).getByText('Spiller a').props.numberOfLines).toBe(stacked ? undefined : 1);
     expect(styleOf('create-team-hcp-1').flexWrap).toBe(stacked ? 'wrap' : undefined);
