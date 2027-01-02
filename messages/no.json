@@ -3220,7 +3220,7 @@
       "withdrawButton": "Trekk",
       "undoWithdrawButton": "Angre",
       "approvalSection": "Venter på godkjenning",
-      "approvalHint": "Får ikke en medspiller godkjent et scorekort, kan du godkjenne på vegne av flighten her. Da kan du avslutte spillet.",
+      "approvalHint": "Får ikke en medspiller godkjent et scorekort, kan du godkjenne på vegne av gruppa her. Da kan du avslutte spillet.",
       "ownCard": {
         "needsPeer": "Ditt eget kort må en medspiller godkjenne. Det kan du ikke gjøre selv.",
         "noPeer": "Ingen medspiller kan godkjenne kortet ditt nå. Åpne det igjen med «Åpne for redigering» i spillerlista. Da kan du avslutte spillet selv om kortet ikke er levert. Slagene dine teller."
@@ -5001,7 +5001,7 @@
         "updated": "Endringene er lagret.",
         "started": "Runden er i gang. Spillerne kan taste slag.",
         "match_started": "Matchen er i gang.",
-        "admin_approved": "Scorekort godkjent på vegne av flighten.",
+        "admin_approved": "Scorekort godkjent på vegne av gruppa.",
         "finished": "{result, select, cup {Runden er avsluttet. Resultatet kommer når cupen avsluttes.} none {Runden er avsluttet.} other {Spillet er avsluttet. Alle kan se resultatene.}}",
         "scorecard_reopened": "Scorekortet er åpnet for redigering.",
         "game_reopened": "Spillet er aktivt igjen. Åpne kortene som skal rettes under «Leverte scorekort».",
@@ -5102,7 +5102,7 @@
         "reopeningScorecardBusy": "Gjenåpner …",
         "reopenScorecardConfirm": "Åpne scorekortet til {name} for redigering? Eventuell godkjenning fjernes, og spilleren må levere på nytt.",
         "reopenGuestScorecardConfirm": "Åpne scorekortet til {name} for redigering? Eventuell godkjenning fjernes. En i gruppa må rette det og levere på nytt.{matesLocked, select, true { Har alle i gruppa levert, må du også åpne kortet til den som skal rette.} other {}}",
-        "approveOnBehalf": "Godkjenn på vegne av flight",
+        "approveOnBehalf": "Godkjenn på vegne av gruppa",
         "approvingBusy": "Godkjenner …"
       },
       "invite": {

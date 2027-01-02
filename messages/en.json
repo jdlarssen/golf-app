@@ -3220,7 +3220,7 @@
       "withdrawButton": "Withdraw",
       "undoWithdrawButton": "Undo",
       "approvalSection": "Awaiting approval",
-      "approvalHint": "If a co-player can't approve a scorecard, you can approve on behalf of the flight here. Then you can finish the game.",
+      "approvalHint": "If a co-player can't approve a scorecard, you can approve on behalf of the group here. Then you can finish the game.",
       "ownCard": {
         "needsPeer": "A co-player has to approve your own card. You can't do that yourself.",
         "noPeer": "No co-player can approve your card right now. Reopen it with “Open for editing” in the player list. Then you can finish the game even though your card isn't submitted. Your strokes count."
@@ -5001,7 +5001,7 @@
         "updated": "Changes saved.",
         "started": "Round is underway. Players can enter strokes.",
         "match_started": "The match is underway.",
-        "admin_approved": "Scorecard approved on behalf of the flight.",
+        "admin_approved": "Scorecard approved on behalf of the group.",
         "finished": "{result, select, cup {Round ended. The result comes when the cup is finished.} none {Round ended.} other {Game ended. Leaderboard is open to all.}}",
         "scorecard_reopened": "Scorecard reopened for editing.",
         "game_reopened": "Game is active again. Open the cards that need fixing under “Submitted scorecards”.",
@@ -5102,7 +5102,7 @@
         "reopeningScorecardBusy": "Reopening…",
         "reopenScorecardConfirm": "Open {name}''s scorecard for editing? Any approval will be removed and the player must resubmit.",
         "reopenGuestScorecardConfirm": "Open {name}''s scorecard for editing? Any approval will be removed. Someone in the group has to correct it and submit it again.{matesLocked, select, true { If everyone in the group has submitted, also open the card of the one who will correct it.} other {}}",
-        "approveOnBehalf": "Approve on behalf of flight",
+        "approveOnBehalf": "Approve on behalf of the group",
         "approvingBusy": "Approving…"
       },
       "invite": {

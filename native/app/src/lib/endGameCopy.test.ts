@@ -94,6 +94,14 @@ describe('describeEndRoundFailure', () => {
     expect(isFinishedSentence(describeEndRoundFailure(reason))).toBe(true);
   });
 
+  // #3174: knappen heter det samme på «Avslutt», på «Styr spillere» og i appen.
+  it('«Godkjenn på vegne av gruppa» er det samme overalt', () => {
+    expect([source.game.finish.approveOverrideCta, source.admin.game.buttons.approveOnBehalf]).toEqual([
+      END_GAME_TEXT.approveOnBehalf,
+      END_GAME_TEXT.approveOnBehalf,
+    ]);
+  });
+
   it('K7-18: når ingen medspiller kan godkjenne, peker teksten til «Godkjenn på vegne av gruppa»', () => {
     const text = describeEndRoundFailure('not-all-approved', ['Kari'], 'on_behalf');
     expect(text).toContain('Kortet til Kari mangler godkjenning');
