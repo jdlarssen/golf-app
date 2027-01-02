@@ -36,6 +36,9 @@ import { NoticeText } from '../NoticeText';
 
 type Notice = { tone: 'ok' | 'error'; text: string };
 
+/** «Banehandicap» er 94,3 bredt i 14 pt, og kortet har 254 inni på den smaleste telefonen (320). Større deles ordet. */
+const WHO_TEXT_CAP = 2.6;
+
 export function GuestResultSection({ bundle, scores }: { bundle: GameBundle; scores: readonly LocalScore[] }) {
   const { ui } = useTheme();
   const gameId = bundle.game.id;
@@ -149,7 +152,7 @@ function GuestResultRow({
         <MiniChip testID={`${testID}-guest`}>{GUEST_BADGE}</MiniChip>
       </View>
       {who ? (
-        <Text style={ui.muted} testID={`${testID}-who`}>
+        <Text maxFontSizeMultiplier={WHO_TEXT_CAP} style={ui.muted} testID={`${testID}-who`}>
           {who}
         </Text>
       ) : null}

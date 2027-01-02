@@ -119,6 +119,8 @@ describe('GuestResultSection', () => {
     expect(await screen.findByTestId('guest-result-a-who')).toHaveTextContent('Banehandicap 18');
     expect(screen.getByTestId('guest-result-b-who')).toHaveTextContent('Banehandicap 24');
     expect(screen.queryByTestId('guest-result-gjest-who')).toBeNull();
+    // «Banehandicap» er 94,3 bredt i 14 pt, og kortet har 254 på en skjerm som er 320 bred.
+    expect(94.3 * screen.getByTestId('guest-result-a-who').props.maxFontSizeMultiplier).toBeLessThanOrEqual(254);
   });
 
   it('en runde uten gjest gjør ikke kallet', async () => {
