@@ -83,6 +83,7 @@ describe('loadSignupFacts', () => {
       isClubMember: false,
       viewerIsFriend: false,
       ownRequestCancellable: false,
+      refusal: null,
       isFull: false,
       seats: null,
     });
@@ -159,6 +160,21 @@ describe('loadSignupFacts', () => {
         ? { data: { status: 'pending' } }
         : { data: { status: 'approved', team_request_id: 'c' } };
     expect((await loadSignupFacts(GAME, ME)).requestView).toBe('team_awaiting_approval');
+  });
+
+  // #3192: the rule is `oldRequestAnswer`. Here: which rows are asked, and that a failed read throws.
+  const CLOSED = { game_id: GAME_ID, user_id: ME, team_request_id: null, is_team_captain: false, brought_by_user_id: null, decided_by_user_id: null };
+  it.each([
+    ['the organiser said no', { status: 'rejected', decided_by_user_id: ORGANISER }, null, 'request_rejected'],
+    ['a captain who withdrew the team', { status: 'withdrawn', is_team_captain: true }, null, 'organiser_must_add'],
+    ['the player took it back', { status: 'withdrawn' }, null, null],
+    ['the player said no to a captain', { status: 'rejected', decided_by_user_id: ME, team_request_id: 'c' }, null, null],
+    ['it waits', { status: 'pending' }, null, null],
+    ['the organiser said no, and added the player later', { status: 'rejected', decided_by_user_id: ORGANISER }, { game_id: GAME_ID }, null],
+  ])('a new request is refused when %s', async (_what, row, seat, refusal) => {
+    answers.game_registration_requests = { data: { ...CLOSED, ...row } };
+    answers.game_players = { data: seat };
+    expect((await loadSignupFacts(GAME, ME)).refusal).toBe(refusal);
   });
 
   it('asks about the club only for a club round, and about friends only behind the gate', async () => {

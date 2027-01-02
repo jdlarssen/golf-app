@@ -34,11 +34,13 @@ vi.mock('@/lib/games/getGameByShortId', () => ({
   }),
 }));
 vi.mock('@/lib/games/loadSignupFacts', () => ({ readSeatFacts: async () => ({ isFull: false, seats: null }) }));
-vi.mock('@/lib/games/teamFriendPicker', () => ({ loadTeamFriendPicker: async () => null }));
+vi.mock('@/lib/games/teamFriendPicker', () => ({ loadTeamFriendPicker: async () => ({ friends: [], friendLinkPath: null }) }));
 vi.mock('@/lib/games/getGameSocialProof', () => ({ getGameSocialProof: async () => null }));
 
 import SignupPage from './page';
+import { RegistrationForm } from './RegistrationForm';
 import { RequestSentView } from './RegisteredViews';
+import { TeamRegistrationForm } from './TeamRegistrationForm';
 
 function elements(node: ReactNode): ReactElement<Record<string, unknown>>[] {
   if (Array.isArray(node)) return node.flatMap(elements);
@@ -117,4 +119,22 @@ it.each([
 it.each(['group_members', 'invitations', 'game_players', 'game_registration_requests'])('%s does not answer: the page throws', async (failing) => {
   Object.assign(state, { game: { group_id: 'klubb' }, failing });
   await expect(open()).rejects.toMatchObject({ message: `${failing} did not answer` });
+});
+
+// #3192: only the organiser can let the player in, so the page says that and shows no form.
+const TURNED_DOWN = { ...PENDING, game_id: 'g1', user_id: 'kari', status: 'rejected', decided_by_user_id: 'per' };
+const WITHDREW_TEAM = { ...TURNED_DOWN, status: 'withdrawn', is_team_captain: true, decided_by_user_id: null };
+it.each([
+  ['the organiser said no, on a round that asks', { registration_mode: 'manual_approval' }, TURNED_DOWN, TEXT.errors.request_rejected],
+  ['the organiser said no, on a round for invited players', {}, TURNED_DOWN, TEXT.errors.request_rejected],
+  ['the organiser said no, on a round with teams', TEAM_ROUND, TURNED_DOWN, TEXT.errors.request_rejected],
+  ['the captain withdrew the team', TEAM_ROUND, WITHDREW_TEAM, TEXT.errors.organiser_must_add],
+  ['the player took the request back', { registration_mode: 'manual_approval' }, { ...TURNED_DOWN, status: 'withdrawn', decided_by_user_id: null }, null],
+  ['the round is open', { registration_mode: 'open' }, TURNED_DOWN, null],
+])('%s', async (_what, game, request, text) => {
+  Object.assign(state, { game, request });
+  const page = await open();
+  const shown = [TEXT.errors.request_rejected, TEXT.errors.organiser_must_add].filter((t) => says(page, t));
+  expect(shown).toEqual(text ? [text] : []);
+  expect(page.some((el) => el.type === RegistrationForm || el.type === TeamRegistrationForm)).toBe(text === null);
 });

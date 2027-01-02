@@ -62,6 +62,17 @@ describe('buildAppRoundInviteView', () => {
     expect(view).toMatchObject({ offer: 'web', teamSignup, hasTeamPage: true });
   });
 
+  // #3192: the offer stays, for an older build. The newer one reads `refusal` and shows no form.
+  it('says that the organiser must let the player in, where the player would ask', () => {
+    const refused = { ...NO_EXTRAS, refusal: 'request_rejected' as const };
+    const teamSignup = { kind: 'form' } as AppTeamSignupForm;
+    expect(buildAppRoundInviteView(GAME, 'request', 3, refused)).toMatchObject({ offer: 'request', refusal: 'request_rejected' });
+    expect(buildAppRoundInviteView(GAME, 'web', 3, refused, { teamSignup, hasTeamPage: false }).refusal).toBe('request_rejected');
+    expect(buildAppRoundInviteView(GAME, 'join', 3, refused)).not.toHaveProperty('refusal');
+    expect(buildAppRoundInviteView(GAME, 'closed', 3, refused)).not.toHaveProperty('refusal');
+    expect(buildAppRoundInviteView(GAME, 'request', 3, NO_EXTRAS)).not.toHaveProperty('refusal');
+  });
+
   it('carries the seats as numbers (#2837)', () => {
     const seats = { kind: 'capped', cap: 12, held: 12 } as const;
     expect(buildAppRoundInviteView(GAME, 'request', 12, { ...NO_EXTRAS, seats }).seats).toEqual(seats);

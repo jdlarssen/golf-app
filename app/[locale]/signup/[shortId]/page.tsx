@@ -7,6 +7,8 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { inBundle } from '@/lib/games/roundBundle';
 import { getGameByShortId } from '@/lib/games/getGameByShortId';
 import { readSeatFacts } from '@/lib/games/loadSignupFacts';
+import type { SignupRefusal } from '@/lib/games/appRoundInviteView';
+import { signupRefusal, type OldRequest } from '@/lib/games/oldRequestAnswer';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { getFriendIds } from '@/lib/friends/getFriendIds';
 import { AppShell } from '@/components/ui/AppShell';
@@ -15,7 +17,7 @@ import { Card } from '@/components/ui/Card';
 import { Banner } from '@/components/ui/Banner';
 import { LinkButton } from '@/components/ui/Button';
 import { gameModeSupportsTeams } from '@/lib/games/registration';
-import { signupView, type SignupView } from '@/lib/games/signupOffer';
+import { asksOrganiser, signupView, type SignupView } from '@/lib/games/signupOffer';
 import { isCupRound, signupClosure } from '@/lib/games/signupClosed';
 import { formatOsloDateTimeLocal } from '@/lib/games/gamePayload';
 import { formatTeeOffLongDate } from '@/lib/format/teeOff';
@@ -239,10 +241,10 @@ export default async function PåmeldingPage({
   // selv-sendt forespørsel — to helt ulike situasjoner i samme `pending`-status.
   const { data: existingRequest, error: requestError } = await admin
     .from('game_registration_requests')
-    .select('id, status, team_request_id, is_team_captain, team_name')
+    .select('id, game_id, user_id, status, decided_by_user_id, team_request_id, is_team_captain, team_name')
     .eq('game_id', game.id)
     .eq('user_id', user.id)
-    .maybeSingle<PendingRequestRow & { id: string; is_team_captain: boolean; team_name: string | null }>();
+    .maybeSingle<PendingRequestRow & OldRequest & { id: string; team_name: string | null }>();
   if (requestError) throw requestError;
 
   if (existingPlayer == null && existingRequest) {
@@ -329,6 +331,11 @@ export default async function PåmeldingPage({
   // receipt, so it carries the way to the team page itself.
   const ownTeam = existingRequest && hasTeamPage(existingRequest) ? { name: existingRequest.team_name } : null;
   const requestView = pendingRequestView(existingRequest);
+  // #3192: only the organiser can let the player in, so the page shows no form.
+  const refusal =
+    existingPlayer == null && existingRequest && requestView === 'none'
+      ? await signupRefusal(existingRequest, 'signup')
+      : null;
   // #2837: a full round asks instead, on the count the seat claim uses.
   const { isFull, seats } = await readSeatFacts(game);
 
@@ -480,6 +487,7 @@ export default async function PåmeldingPage({
               isFull,
             }),
             hasCertainTeamInvitation,
+            refusal,
             setInCup,
             ownTeam,
             teamForm,
@@ -550,6 +558,7 @@ function renderBody({
   game,
   view,
   hasCertainTeamInvitation,
+  refusal,
   setInCup,
   ownTeam,
   teamForm,
@@ -564,6 +573,8 @@ function renderBody({
   /** Which branch: the rule's one home is `lib/games/signupOffer.ts` (#2748). */
   view: SignupView;
   hasCertainTeamInvitation: boolean;
+  /** #3192: why a request or a team from this player is refused; null when it is not. */
+  refusal: SignupRefusal | null;
   /** #3174: the players are set in the cup, so the organiser can only decline a request. */
   setInCup: boolean;
   /** Your team in the round when you have a team page (`hasTeamPage`), else null. */
@@ -583,6 +594,13 @@ function renderBody({
   const testLinks = readTestLinks();
   const cupBanner = <Banner tone="info" testId="signups-closed-cup">{t('signupsClosedCupBanner')}</Banner>;
   if (setInCup && (view === 'captain_invited' || view === 'self_request' || view === 'team_awaiting_approval')) return cupBanner;
+  if (refusal && asksOrganiser(view)) {
+    return (
+      <Banner tone="info" testId="signup-refused">
+        {t(`errors.${refusal}`)}
+      </Banner>
+    );
+  }
   const lockedBanner = (
     <Banner tone="warning" testId="signup-locked">
       {t('gameLockedBanner', {

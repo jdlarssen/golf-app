@@ -1,4 +1,5 @@
 import type { Database } from '@/lib/database.types';
+import type { SignupRefusal } from '@/lib/games/appRoundInviteView';
 import { organiserSaidNo } from '@/lib/games/turnedDown';
 import { getAdminClient } from '@/lib/supabase/admin';
 
@@ -23,8 +24,7 @@ export type OldRequest = Pick<
  * - `stands`: every other row, and one that is gone.
  */
 export type OldRequestAnswer =
-  | 'request_rejected'
-  | 'organiser_must_add'
+  | SignupRefusal
   | 'waits'
   | 'invited'
   | 'stands'
@@ -62,6 +62,16 @@ export async function oldRequestAnswer(row: OldRequest, logPrefix: string): Prom
     return 'db_error';
   }
   return captain?.status === 'pending' ? 'waits' : 'organiser_must_add';
+}
+
+/**
+ * The same answer for the page that would show the form: the reason the player
+ * cannot ask, or null. Throws when a read fails.
+ */
+export async function signupRefusal(row: OldRequest, logPrefix: string): Promise<SignupRefusal | null> {
+  const answer = await oldRequestAnswer(row, logPrefix);
+  if (answer === 'db_error') throw new Error(`[${logPrefix}] the old request could not be read`);
+  return answer === 'request_rejected' || answer === 'organiser_must_add' ? answer : null;
 }
 
 /** The same answer, for a caller that has only met the unique key. */
