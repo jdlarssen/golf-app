@@ -293,6 +293,27 @@ describe('submitScorecardCore — levering', () => {
     expect(notified('scorecard_submitted')).toEqual([]);
   });
 
+  it('#3174: en gjest i flighten blir ikke bedt om å godkjenne', async () => {
+    const supabase = buildSupabaseMock([
+      { data: activeGame({ require_peer_approval: true }), error: null },
+      { data: membership(), error: null },
+      { data: [{ user_id: USER_ID }], error: null },
+      {
+        data: [
+          { user_id: USER_ID, flight_number: 1, withdrawn_at: null, users: { is_guest: false } },
+          { user_id: ORG_ID, flight_number: 1, withdrawn_at: null, users: { is_guest: false } },
+          { user_id: 'gjest', flight_number: 1, withdrawn_at: null, users: { is_guest: true } },
+        ],
+        error: null,
+      },
+      { data: { name: 'Ola Nordmann' }, error: null },
+    ]);
+
+    await submitScorecardCore(asClient(supabase), GAME_ID, USER_ID);
+
+    expect(notified('peer_approval_request').map((c) => c.userId)).toEqual([ORG_ID]);
+  });
+
   it('lag (#1453): greensome markerer hele lagets aktive, uleverte rader via admin-klienten', async () => {
     const supabase = buildSupabaseMock([
       { data: activeGame({ game_mode: 'greensome_matchplay' }), error: null },
