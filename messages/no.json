@@ -3032,6 +3032,7 @@
       "none": "Ingen av dem kan purres nå.",
       "unfinished": "{count} av dem har ikke ført alle hullene ennå. Purring hjelper først da.",
       "guests": "{count, plural, one {# av dem er gjest. Den som fører kortet, leverer det.} other {# av dem er gjester. Den som fører kortene, leverer dem.}}",
+      "guestsAlone": "{count, plural, one {# av dem er gjest, og ingen kan levere kortet. Avslutt uten det, så teller slagene likevel.} other {# av dem er gjester, og ingen kan levere kortene. Avslutt uten dem, så teller slagene likevel.}}",
       "splitDay": "{count} av dem leverer hele runden på Bak 9 og blir purret der.",
       "sent": "Purret. De får et varsel nå."
     },

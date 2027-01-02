@@ -273,6 +273,7 @@ describe('GET — hva purringen ville truffet', () => {
       // #1933: who the reminder leaves out, per reason — the app's sentence.
       unfinished: 1,
       guests: 0,
+      guestsAlone: 0,
       splitDay: 0,
       holes: { total: 18, byUser: { ferdig: 18, 'midt-i': 11 }, shortCards: [] },
     });

@@ -11,6 +11,7 @@ import {
 import { holeCountForRange, isHoleInRange } from '@/lib/games/holeScope';
 import type { HoleCounts } from '@/lib/games/finishGaps';
 import { undeliveredBack9SiblingUserIds } from '@/lib/games/segmentSibling';
+import { guestsNobodyDelivers } from '@/lib/games/flightDelivery';
 import { filledHolesByPlayer } from '@/lib/games/filledHoles';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
@@ -53,12 +54,14 @@ type GameRow = {
   scheduled_tee_off_at: string | null;
   created_at: string | null;
   source_game_id: string | null;
+  is_round_card: boolean;
 };
 
 type PlayerRow = {
   user_id: string;
   // #2017: groups the roster into teams so a teammate counts the captain's card.
   team_number: number | null;
+  flight_number: number | null;
   submitted_at: string | null;
   withdrawn_at: string | null;
   deliver_reminder_sent_at: string | null;
@@ -152,7 +155,7 @@ async function loadReminderContext(
   const { data: game, error: gameError } = await admin
     .from('games')
     .select(
-      'id, name, status, game_mode, mode_config, hole_from, hole_to, tournament_id, scheduled_tee_off_at, created_at, source_game_id',
+      'id, name, status, game_mode, mode_config, hole_from, hole_to, tournament_id, scheduled_tee_off_at, created_at, source_game_id, is_round_card',
     )
     .eq('id', gameId)
     .maybeSingle<GameRow>();
@@ -178,7 +181,7 @@ async function loadReminderContext(
     admin
       .from('game_players')
       .select(
-        'user_id, team_number, submitted_at, withdrawn_at, deliver_reminder_sent_at, users!game_players_user_id_fkey(email, name, locale, is_guest)',
+        'user_id, team_number, flight_number, submitted_at, withdrawn_at, deliver_reminder_sent_at, users!game_players_user_id_fkey(email, name, locale, is_guest)',
       )
       .eq('game_id', gameId)
       .returns<PlayerRow[]>(),
@@ -228,6 +231,10 @@ async function loadReminderContext(
     filledByUser,
     expectedHoles,
     undeliveredSiblingUserIds,
+    guestsAlone: guestsNobodyDelivers(
+      players.map((p) => ({ ...p, is_guest: p.users?.is_guest === true })),
+      game,
+    ),
   };
 
   return {

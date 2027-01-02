@@ -47,6 +47,7 @@ export async function RemindMissing({
   const notes = reasons
     ? [
         reasons.guests > 0 && t('guests', { count: reasons.guests }),
+        reasons.guestsAlone > 0 && t('guestsAlone', { count: reasons.guestsAlone }),
         reasons.splitDay > 0 && t('splitDay', { count: reasons.splitDay }),
       ].filter((note): note is string => Boolean(note))
     : [];
