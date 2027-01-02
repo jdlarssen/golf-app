@@ -44,6 +44,9 @@ export const GENERIC_DB = 'Noe gikk galt mot serveren.';
  */
 export const OFFLINE_NOTE = 'Du er uten nett. Prøv igjen når nettet er tilbake.';
 
+/** Når hentingen feilet, og siden viser den forrige runden. */
+export const STALE_NOTE = 'Viser lagret informasjon — fikk ikke kontakt med serveren.';
+
 /**
  * Bekreftelsen før «Start runden nå» (#1980). Flippen er enveis, så appen spør
  * som webben gjør. `message` er webbens `admin.game.buttons.startRoundConfirm`

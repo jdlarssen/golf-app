@@ -146,6 +146,7 @@ import {
 import {
   describeSelfWithdrawFailure,
   WITHDRAW_SELF,
+  STALE_NOTE,
 } from '../lib/rosterCopy';
 import { teeShotMinimum } from '../lib/teeShotTeams';
 import { useBallKnockout } from '../lib/useBallKnockout';
@@ -193,7 +194,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   // er avsluttet, så besøket merker ingenting.
   useMarkVisitRead('gameFinish', gameId);
   const { userId } = useSession();
-  const { bundle, loading, answered, refresh, notFound } = useGameBundle(gameId);
+  const { bundle, loading, answered, refresh, notFound, errorText } = useGameBundle(gameId);
   // Teller hver gang siden henter på nytt, så purretallet følger med (`useReminderPreview`).
   const [lookedAgain, setLookedAgain] = useState(0);
   const lookAgain = useCallback(async () => {
@@ -755,6 +756,11 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
           title={END_GAME_TEXT.heading}
           subtitle={titleSubtitle(bundle.courseName, plan.active.length)}
         />
+        {errorText ? (
+          <Text style={ui.muted} testID="end-game-stale">
+            {STALE_NOTE}
+          </Text>
+        ) : null}
 
         {minTeeShots != null ? (
           <View style={styles.teeShotNotice}>

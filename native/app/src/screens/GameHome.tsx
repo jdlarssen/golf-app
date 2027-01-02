@@ -96,6 +96,7 @@ import { isHandicapAgeStale } from '../lib/profileCopy';
 import { flightPickerVisible } from '../lib/flightPicker';
 import { paymentView } from '../lib/paymentView';
 import { roundStartIso } from '../lib/roundStart';
+import { STALE_NOTE } from '../lib/rosterCopy';
 import { readyToFinish } from '../lib/endGamePlan';
 import { gateReason } from '../lib/formatGate';
 import { playerWithdrawKind } from '../lib/playerWithdraw';
@@ -897,7 +898,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
 
       {errorText ? (
         <Text style={ui.muted} testID="game-stale">
-          Viser lagret informasjon — fikk ikke kontakt med serveren.
+          {STALE_NOTE}
         </Text>
       ) : null}
     </SearchScrollView>
