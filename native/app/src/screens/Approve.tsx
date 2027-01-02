@@ -225,15 +225,11 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
   const gameMode = bundle.game.gameMode as GameMode;
   const cardMode = cardModeFor(bundle.game);
   const state = approveScreenState({ roster, game: bundle.game, userId });
+  const waits = (id: string) => state.kind === 'pending' && state.pending.some((e) => e.user_id === id);
   // Forsvinner kortet i arket fra lista mens arket er åpent (en annen godkjente
   // det, eller det ble åpnet igjen), lukkes arket, så det ikke dukker opp av seg
   // selv hvis kortet kommer tilbake. Justert under render, som React anbefaler.
-  if (
-    rejectUserId != null &&
-    (state.kind !== 'pending' || !state.pending.some((e) => e.user_id === rejectUserId))
-  ) {
-    setRejectUserId(null);
-  }
+  if (rejectUserId != null && !waits(rejectUserId)) setRejectUserId(null);
   // #3199: kortet på skjermen er valgt, også når siden valgte det. Da blir det stående når
   // et nytt kort kommer inn foran det. Er det ikke til vurdering lenger, åpnes det første.
   if (state.kind === 'pending' && !state.pending.some((e) => e.user_id === selectedUserId)) {
@@ -243,6 +239,9 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
       setSwapped({ userId: next.user_id, name: displayName(next.player), locked: true });
     }
   }
+  // Svaret ditt er brukt opp når kortet har gått ut av lista. Leveres det på nytt, er det
+  // et nytt kort. Står etter blokken over, som leser svaret først.
+  if (answeredUserId != null && !waits(answeredUserId)) setAnsweredUserId(null);
   // Ingen kort venter: det neste som kommer, er ikke byttet med noe.
   if (state.kind !== 'pending' && selectedUserId != null) {
     setSelectedUserId(null);

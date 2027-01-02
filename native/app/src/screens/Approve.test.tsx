@@ -469,6 +469,25 @@ describe('Approve', () => {
       expect(button('approve-anna')).toBe(false);
     });
 
+    it('siden sier fra hver gang kortet byttes uten at du svarte på det, også for et kort du har sendt tilbake før', async () => {
+      await wait(2_000);
+      await fireEvent.press(screen.getByTestId('reject-siri'));
+      setCards({ ...siri, submittedAt: null }, anna);
+      await fireEvent.press(screen.getByTestId('reject-submit'));
+      await wait(0);
+      expect(openCard()).toBe('approve-card-anna');
+      expect(screen.queryByTestId('approve-swapped')).toBeNull();
+
+      setCards(siri, anna);
+      await wait(20_000);
+      await fireEvent.press(screen.getByTestId('approve-row-siri'));
+      setCards(approved(siri), anna);
+      await wait(20_000);
+      expect(openCard()).toBe('approve-card-anna');
+      expect(screen.getByTestId('approve-swapped')).toBeTruthy();
+      expect(button('approve-anna')).toBe(true);
+    });
+
     it('avvisningsarket lukkes når kortet forsvinner, og linja står', async () => {
       setCards(siri, anna);
       await wait(20_000);
