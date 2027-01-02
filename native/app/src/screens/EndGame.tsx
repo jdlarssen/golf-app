@@ -763,9 +763,11 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
           subtitle={titleSubtitle(bundle.courseName, plan.active.length)}
         />
         {errorText ? (
-          <Text style={ui.muted} testID="end-game-stale">
-            {STALE_NOTE}
-          </Text>
+          <View style={styles.noteBox}>
+            <Text style={ui.muted} testID="end-game-stale">
+              {STALE_NOTE}
+            </Text>
+          </View>
         ) : null}
 
         {minTeeShots != null ? (
