@@ -13,8 +13,9 @@ Changeloggen er et tynt, lesbart **hva-er-nytt-feed** for deg som eier og for ap
 ## Veien inn: notatfil → ukesslipp
 
 Commiten din legger igjen `.changes/<issue>-<slug>.md`. Mandag tidlig morgen (cron `0 3 * * 1` UTC) leser
-ukerutinen alle notatene, velger ÉN versjon for hele uka (minst ett `feat`-notat
-→ minor, ellers patch) og skriver oppføringene inn i fila:
+ukerutinen alle notatene, velger ÉN versjon for hele uka (et notat med `major`
+→ den hovedversjonen, ellers minst ett `feat`-notat → minor, ellers patch) og
+skriver oppføringene inn i fila:
 
 | Notat-`type` | Blir til |
 |---|---|

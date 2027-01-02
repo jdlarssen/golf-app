@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -10,6 +11,7 @@ import {
   extractWeekBlock,
   nextVersion,
   parseNote,
+  planRelease,
   readNotes,
   renderFeatureBlock,
   renderFixLine,
@@ -511,5 +513,107 @@ describe('extractWeekBlock', () => {
 
   it('throws in Norwegian for a version without a week block', () => {
     expect(() => extractWeekBlock(TWO_WEEKS, '9.9.9')).toThrow(/fant 0 blokker for 9\.9\.9/);
+  });
+});
+
+// #3189: a note can ask for a named major version.
+describe('major', () => {
+  const FILE = '3189-torny-2.md';
+  const feat = (major, file = FILE) => note(file, { type: 'feat', issue: '3189', major, title: 'Prøve' }, 'Noe nytt.');
+
+  it('reads the version a feat note asks for', () => {
+    const n = feat('2.0.0');
+    expect(n.errors).toEqual([]);
+    expect(n.major).toBe('2.0.0');
+  });
+
+  it.each(['', 'true', '2', '2.0', '2.1.0', '2.0.1', 'v2.0.0', '0.0.0'])('rejects «major: %s»', (value) => {
+    const { errors } = feat(value);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(/^3189-torny-2\.md: «major» må være en hel hovedversjon/);
+  });
+
+  it.each(['fix', 'perf'])('rejects major on a %s note', (type) => {
+    const { errors } = note(FILE, { type, issue: '3189', major: '2.0.0' }, 'En retting.');
+    expect(errors).toEqual([`${FILE}: «major» hører kun til feat-notater`]);
+  });
+
+  it('decides the bump over feat and fix', () => {
+    expect(chooseBump([fixA(), featA(), feat('2.0.0')])).toBe('major');
+  });
+
+  it.each([
+    ['1.250.0', 'major', '2.0.0'],
+    ['1.251.3', 'major', '2.0.0'],
+    ['2.0.0', 'minor', '2.1.0'],
+    ['2.0.0', 'patch', '2.0.1'],
+  ])('%s + %s → %s', (current, bump, expected) => {
+    expect(nextVersion(current, bump)).toBe(expected);
+  });
+
+  describe('planRelease', () => {
+    /** Plans a release in a throwaway root, and hands back the three files as they stand afterwards. */
+    function plan(version, files) {
+      const root = mkdtempSync(path.join(tmpdir(), 'weekly-release-'));
+      const tracked = {
+        'package.json': `{ "version": "${version}" }\n`,
+        'CHANGELOG.md': FIXTURE_CHANGELOG,
+        ...Object.fromEntries(Object.entries(files).map(([name, raw]) => [path.join('.changes', name), raw])),
+      };
+      try {
+        mkdirSync(path.join(root, '.changes'));
+        for (const [name, raw] of Object.entries(tracked)) writeFileSync(path.join(root, name), raw);
+        let result;
+        let error;
+        try {
+          result = planRelease({ root, now: MONDAY });
+        } catch (err) {
+          error = err;
+        }
+        const untouched = Object.entries(tracked).every(([name, raw]) => readFileSync(path.join(root, name), 'utf8') === raw);
+        return { result, error, untouched };
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    }
+    const asks = (major) => noteFile({ type: 'feat', issue: '3189', major, title: 'Prøve' }, 'Noe nytt.');
+    const fix = noteFile({ type: 'fix', issue: '12' }, 'En retting.');
+
+    it('lifts 1.250.0 to 2.0.0, with the note as an ordinary feature row', () => {
+      const { result } = plan('1.250.0', { [FILE]: asks('2.0.0'), '12-fix.md': fix });
+      expect(result).toMatchObject({ bump: 'major', version: '2.0.0' });
+      expect(result.changelogAfter).toContain('### 2.0.0 · mandag 17. august 2026');
+      expect(result.changelogAfter).toContain('<summary><strong>Prøve</strong></summary>');
+      expect(result.changelogAfter).not.toContain('major');
+    });
+
+    it('stops when the note skips a major version', () => {
+      const { error, untouched } = plan('1.250.0', { [FILE]: asks('3.0.0') });
+      expect(error?.errors).toEqual([
+        `${FILE}: «major: 3.0.0» stemmer ikke — neste hovedversjon etter 1.250.0 er 2.0.0`,
+      ]);
+      expect(untouched).toBe(true);
+    });
+
+    it.each(['2.0.0', '2.1.0', '3.4.5'])('stops a note left behind at %s, without naming a next version', (version) => {
+      const { error, untouched } = plan(version, { [FILE]: asks('2.0.0') });
+      expect(error?.errors).toEqual([
+        `${FILE}: «major: 2.0.0» er alt nådd (versjonen er ${version}) — ta bort linja «major» fra notatet`,
+      ]);
+      expect(untouched).toBe(true);
+    });
+
+    it('stops when two notes ask, and names them both', () => {
+      const { error, untouched } = plan('1.250.0', { [FILE]: asks('2.0.0'), '3190-to.md': asks('2.0.0') });
+      expect(error?.errors).toEqual([`${FILE}, 3190-to.md: bare ett notat kan ha «major»`]);
+      expect(untouched).toBe(true);
+    });
+
+    it.each([
+      ['minor', '1.251.0', noteFile({ type: 'feat', issue: '13', title: 'Nytt' }, 'Noe nytt.')],
+      ['patch', '1.250.1', fix],
+    ])('a week without major is still a %s', (bump, version, raw) => {
+      expect(plan('1.250.0', { '12-a.md': raw }).result).toMatchObject({ bump, version });
+    });
   });
 });
