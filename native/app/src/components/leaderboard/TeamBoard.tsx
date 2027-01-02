@@ -13,7 +13,7 @@
 //
 // #3113: på en avsluttet runde åpner kortet til laget scorekortet
 // (`onOpenCard`), med pila ytterst som tegn.
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Tap } from '../Tap';
 import type { TeamHoleTone } from '../../../../../lib/leaderboard/teamLiveBoard';
 import { BOARD_TEAM_TEXT } from '../../lib/boardCopy';
@@ -48,6 +48,7 @@ import { useStripText } from './useStripText';
 
 /** Plass-kolonnen i tegningen. */
 const PLACE_W = 34;
+const NARROW = 360;
 const NBSP = '\u00A0';
 
 /**
@@ -134,7 +135,11 @@ function TeamCard({
   const smallText = { color: small };
   const avatars = row.leader && !finished;
   const membersBeside = avatars && variant === 'first-half';
-  const stacked = useStackedText();
+  const largeText = useStackedText();
+  // På den smaleste telefonen tar delene under summen plassen fra lagnavnet, også med vanlig skrift.
+  const stacked = useWindowDimensions().width < NARROW || largeText;
+  // Lederen i best ball har medlemmene på samme linje, og de kortes av i stedet.
+  const nameWraps = stacked || !membersBeside;
   const cardUserId = onOpenCard ? row.cardUserId : null;
 
   return (
@@ -182,16 +187,16 @@ function TeamCard({
         {winner ? (
           <View style={styles.winnerName}>
             <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.winnerWord, { color: colors.accentText }]}>{BOARD_TEAM_TEXT.winnerTeam}</Text>
-            <View style={[styles.nameLine, stacked && styles.nameLineStacked]} testID="team-name-line">
-              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.winnerTeam, stacked && styles.nameStacked, { color: colors.text }]}>{row.name}</Text>
+            <View style={[styles.nameLine, nameWraps && styles.nameLineStacked]} testID="team-name-line">
+              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.winnerTeam, nameWraps && styles.nameStacked, { color: colors.text }]}>{row.name}</Text>
               {row.you ? <YouTag colors={colors} /> : null}
             </View>
             <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.members, styles.flush, smallText]}>{row.members}</Text>
           </View>
         ) : (
           <>
-            <View style={[styles.nameLine, stacked && styles.nameLineStacked]} testID="team-name-line">
-              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.name, stacked && styles.nameStacked, { color: colors.text }]}>{row.name}</Text>
+            <View style={[styles.nameLine, nameWraps && styles.nameLineStacked]} testID="team-name-line">
+              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.name, nameWraps && styles.nameStacked, { color: colors.text }]}>{row.name}</Text>
               {avatars ? <Avatars initials={row.initials} fill={fill} colors={colors} /> : null}
               {/* Best ball: lederen har navnelinja på samme linje som avatarene, og under med stor skrift. */}
               {membersBeside && !stacked ? (
@@ -508,7 +513,7 @@ const styles = StyleSheet.create({
   discWinnerText: { ...fraunces(600, 16) },
   nameLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { ...interLine(15, 19), fontFamily: FONTS.sansSemiBold },
-  // Med stor skrift går «Ditt lag» ned når lagnavnet tar linja, og delene under summen står på hver sin.
+  // «Ditt lag» går ned når lagnavnet tar linja. Med stor skrift står delene under summen på hver sin.
   nameLineStacked: { flexWrap: 'wrap', rowGap: 2 },
   nameStacked: { flexShrink: 1 },
   underStacked: { textAlign: 'right' },

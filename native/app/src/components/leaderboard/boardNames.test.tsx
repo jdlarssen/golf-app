@@ -21,6 +21,7 @@ import { textsAbove } from '../../test/textCaps';
 
 const before = Dimensions.get('window');
 const setFontScale = (fontScale: number) => act(async () => Dimensions.set({ window: { ...before, fontScale } }));
+const setWindow = (fontScale: number, width = 402) => act(async () => Dimensions.set({ window: { ...before, width, fontScale } }));
 afterEach(() => act(async () => Dimensions.set({ window: before })));
 
 const NAME = 'Alexandra Testperson';
@@ -127,8 +128,8 @@ it('best ball: navnene på lederlaget står på egen linje under med stor skrift
   expect(screen.getByTestId('team-members').props.numberOfLines).toBeUndefined();
 });
 
-it.each(['live', 'finished'] as const)('lagtavla (%s): «Ditt lag» går ned, og delene under summen står på hver sin linje', async (variant) => {
-  await setFontScale(1);
+it.each(['live', 'finished'] as const)('lagtavla (%s): «Ditt lag» går ned når det ikke får plass, og delene under summen står på hver sin linje med stor skrift og på 320', async (variant) => {
+  await setWindow(1);
   await render(
     <TeamBoard
       model={{
@@ -146,9 +147,11 @@ it.each(['live', 'finished'] as const)('lagtavla (%s): «Ditt lag» går ned, og
   );
   const name = () => StyleSheet.flatten(screen.getByText('Birdiejegerne').props.style);
   const under = () => screen.getByTestId('team-row-1-under').props.children;
-  expect([wraps('team-name-line'), name().flexShrink ?? 0, under()]).toEqual([false, 0, 'mot par · lag-hcp 7 · hull 17']);
-  await setFontScale(1.35);
-  expect([wraps('team-name-line'), name().flexShrink, under()]).toEqual([true, 1, 'mot par\nlag-hcp 7\nhull 17']);
+  expect([wraps('team-name-line'), name().flexShrink ?? 0, under()]).toEqual([true, 1, 'mot par · lag-hcp 7 · hull 17']);
+  for (const [fontScale, width] of [[1.35, 402], [1, 320]] as const) {
+    await setWindow(fontScale, width);
+    expect([wraps('team-name-line'), name().flexShrink, under()]).toEqual([true, 1, 'mot par\nlag-hcp 7\nhull 17']);
+  }
 });
 
 it('tallet i plassmedaljen og hullnummeret i skins vokser bare til taket', async () => {
@@ -163,7 +166,6 @@ it('tallet i plassmedaljen og hullnummeret i skins vokser bare til taket', async
 const NBSP = '\u00A0';
 const action = { kind: 'scorecard' as const, label: 'Hull 17' };
 
-const setWindow = (fontScale: number, width = 402) => act(async () => Dimensions.set({ window: { ...before, width, fontScale } }));
 const soloStrip = (textCap?: number) => (
   <BoardStrip strip={{ kicker: 'Din runde', text: `2. plass · 2 poeng bak ${NAME}`, action }} finished={false} bottom={0} textCap={textCap} onAction={() => {}} />
 );
