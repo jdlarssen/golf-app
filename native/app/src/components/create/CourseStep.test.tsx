@@ -7,7 +7,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikken heises over importene og må bruke require */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { useState } from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { Dimensions, Platform, StyleSheet } from 'react-native';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import type { CourseChangeResult } from '../../data/courseChange';
 import type { CourseOption } from '../../data/createGame';
@@ -541,6 +541,27 @@ describe('«Legg til tee» (kontrakt-tillegg 18.12)', () => {
   it('uten «Legg til tee» (cupen) står knappen ikke', async () => {
     await render(<CourseStep {...props({ courseId: 'losby' })} />);
     expect(screen.queryByTestId('create-tee-add')).toBeNull();
+  });
+});
+
+// #3044: på én rad ble klokka «09:0/0».
+describe.each([
+  ['vanlig', 1, false],
+  ['1,2', 1.2, false],
+  ['stor', 1.3, true],
+  ['største', 3.1, true],
+] as const)('tee-off med %s skrift', (_name, fontScale, stacked) => {
+  const before = Dimensions.get('window');
+  beforeEach(() => Dimensions.set({ window: { ...before, fontScale } }));
+  afterEach(() => Dimensions.set({ window: before }));
+  const styleOf = (node: { props: Record<string, unknown> }) => StyleSheet.flatten(node.props.style as object) as Record<string, unknown>;
+
+  it(`datoen og klokka står ${stacked ? 'under hverandre' : 'på én rad'}`, async () => {
+    await render(<CourseStep {...props({ courseId: 'losby', teeBoxId: 'gul' })} />);
+    await openLine('teeoff');
+    const cell = screen.getByTestId('create-teeoff-time').parent!;
+    expect(styleOf(cell).flex).toBe(stacked ? undefined : 1);
+    expect(styleOf(cell.parent!).flexDirection).toBe(stacked ? 'column' : 'row');
   });
 });
 
