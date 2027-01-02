@@ -199,7 +199,7 @@ export function TeamsStep({
         testID={`create-team-card-${team}`}
         style={[
           styles.card,
-          stacked && styles.cardFullWidth,
+          stacked ? null : styles.cardBeside,
           {
             borderColor: isTarget ? colors.primary : colors.border,
             backgroundColor: colors.surface,
@@ -367,7 +367,7 @@ export function TeamsStep({
         <Part heading={TEAMS_TEXT.sidesHeading} aside={firstPart === 'sides' ? countText : null}>
           <Text style={[styles.description, { color: colors.muted }]}>{TEAMS_TEXT.sidesDescription}</Text>
           {strip}
-          <View style={styles.grid}>{[1, 2].map((side) => card(side, 1, false))}</View>
+          <View style={[styles.grid, stacked && styles.gridStacked]}>{[1, 2].map((side) => card(side, 1, false))}</View>
           {unassigned}
         </Part>
       ) : null}
@@ -419,7 +419,7 @@ export function TeamsStep({
             </Text>
           ) : null}
           {strip}
-          <View style={styles.grid}>{model.teams.map((team) => card(team, model.slotsPerTeam, true))}</View>
+          <View style={[styles.grid, stacked && styles.gridStacked]}>{model.teams.map((team) => card(team, model.slotsPerTeam, true))}</View>
           {unassigned}
         </Part>
       ) : null}
@@ -676,9 +676,10 @@ const styles = StyleSheet.create({
   stripCancel: { minHeight: TAP, paddingHorizontal: 12, borderRadius: PILL, borderWidth: 1, justifyContent: 'center' },
   stripCancelText: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  card: { flexBasis: '48%', flexGrow: 1, borderWidth: 1, borderRadius: 16, padding: 10, gap: 6 },
+  card: { borderWidth: 1, borderRadius: 16, padding: 10, gap: 6 },
   // Med stor skrift ett kort i bredden, og handicapet under navnet når det ikke får plass (#3044).
-  cardFullWidth: { flexBasis: '100%' },
+  gridStacked: { flexDirection: 'column', flexWrap: 'nowrap' },
+  cardBeside: { flexBasis: '48%', flexGrow: 1 },
   tileWraps: { flexWrap: 'wrap', paddingVertical: 8, rowGap: 2 },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
   cardTitle: { ...interLine(13, 17), fontFamily: FONTS.sansSemiBold },
