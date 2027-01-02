@@ -52,7 +52,10 @@ jest.mock('../data/db', () => ({
   getDb: jest.fn(async () => ({})),
   listScoresForGame: jest.fn(async (_db: unknown, gameId: string) =>
     gameId === 'front9-game'
-      ? mockState.front.map((holeNumber) => ({ gameId: 'front9-game', userId: 'me', holeNumber, strokes: 4 }))
+      ? [
+          ...mockState.front.map((holeNumber) => ({ gameId: 'front9-game', userId: 'me', holeNumber, strokes: 4 })),
+          ...(mockState.frontGuest ?? []).map((holeNumber) => ({ gameId: 'front9-game', userId: 'ola', holeNumber, strokes: 4 })),
+        ]
       : gameId === 'back9-game' && mockState.back
         ? mockState.back.map((holeNumber) => ({ gameId: 'back9-game', userId: 'me', holeNumber, strokes: 4 }))
         : mockState.scores,
@@ -123,7 +126,7 @@ jest.mock('../components/signup/TeamLink', () => ({
 }));
 
 // Navnet må starte med `mock`: jest.mock-factoryene heises over importene.
-const mockState: { bundle: GameBundle | null; scores: unknown[]; front: number[]; back?: number[] } = {
+const mockState: { bundle: GameBundle | null; scores: unknown[]; front: number[]; frontGuest?: number[]; back?: number[] } = {
   bundle: null,
   scores: [],
   // #3174: hullene jeg har ført i spillet med hull 1–9 på en delt cup-dag.
@@ -843,6 +846,34 @@ describe('GameHome — startbilletten (#2255)', () => {
       };
       mockState.scores = scoresOn(10, 18);
     };
+
+    // #3174: samme knapp som på nettets spill-hjem. Regelen er `flightCardsFor` (roster.ts).
+    it.each<[string, number[], string | null]>([
+      ['alle 18 hullene til gjesten er ført', [1, 2, 3, 4, 5, 6, 7, 8, 9], 'Lever kortet du har ført'],
+      ['gjesten mangler hull 9', [1, 2, 3, 4, 5, 6, 7, 8], null],
+    ])('kortet mitt er levert, %s: knappen', async (_what, frontGuest, label) => {
+      const at = '2026-09-01T12:00:00.000Z';
+      mockState.front = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+      mockState.frontGuest = frontGuest;
+      mockState.bundle = {
+        ...homeBundle({
+          game: { id: 'game-1', gameMode: 'best_ball', holeRange: { from: 10, to: 18 }, tournamentId: 'cup-1' },
+          players: [homePlayer({ userId: 'me', teamNumber: 1, submittedAt: at }), homePlayer({ userId: 'ola', teamNumber: 2, isGuest: true })],
+        }),
+        segmentSibling: { gameId: 'front9-game', gameMode: 'best_ball', holeSegment: 'front9', mySubmittedAt: at, myTeamNumber: 1 },
+      };
+      mockState.scores = [...scoresOn(10, 18), ...scoresOn(10, 18).map((s) => ({ ...s, userId: 'ola' }))];
+      const navigate = jest.fn();
+      await open({ navigate });
+      if (label === null) {
+        await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+        expect(screen.queryByTestId('deliver-flight-cta')).toBeNull();
+      } else {
+        await fireEvent.press(await screen.findByText(label));
+        expect(navigate).toHaveBeenCalledWith('Scorecard', { gameId: 'game-1' });
+      }
+      mockState.frontGuest = undefined;
+    });
 
     it('andre halvdel ført ferdig, første halvdel ikke begynt: hull 1, med leveringen under', async () => {
       back9Full([]);

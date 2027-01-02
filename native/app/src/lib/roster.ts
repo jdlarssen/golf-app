@@ -206,9 +206,13 @@ export function flightDeliveryFor(
   bundle: DeliveryBundle,
   scores: readonly LocalScore[],
   actorId: string,
+  frontNine: FrontNineCards = null,
 ): BundlePlayer[] {
-  return flightCardsFor(bundle, scores, actorId).map((card) => card.player);
+  return flightCardsFor(bundle, scores, actorId, frontNine).map((card) => card.player);
 }
+
+/** #3174: kortene i spillet med hull 1–9 på en delt cup-dag (`useSegmentSibling`). `null` ellers, og til de er hentet. */
+type FrontNineCards = ReadonlyMap<string, readonly number[] | null> | null;
 
 type DeliveryBundle = {
   game: Pick<
@@ -236,7 +240,7 @@ export function flightCardsFor(
   bundle: DeliveryBundle,
   scores: readonly LocalScore[],
   actorId: string,
-  frontNine: ReadonlyMap<string, readonly number[] | null> | null = null,
+  frontNine: FrontNineCards = null,
 ): FlightCard[] {
   const players: DeliveryPlayer[] = bundle.players.map((player) => ({
     user_id: player.userId,

@@ -286,6 +286,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   // fokus (`drainedSince`): da har det som regel fått ett forsøk til. Låser leveringen et
   // helt lagkort, her eller i første halvdel av en delt cup-dag, teller alt som
   // før (`null`). Regelen er `queueGateCards`, den samme som nettets.
+  const frontNine = useSegmentSibling(bundle, userId);
   const myTeam = bundle?.players.find((player) => player.userId === userId)?.teamNumber ?? null;
   const deliveredKey =
     bundle == null
@@ -297,7 +298,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
           holeRange: bundle.game.holeRange,
           teamIds: bundle.players.filter((p) => myTeam != null && p.teamNumber === myTeam).map((p) => p.userId),
           sibling: bundle.segmentSibling ?? null,
-          mateIds: flightDeliveryFor(bundle, localScores, userId).map((player) => player.userId),
+          mateIds: flightDeliveryFor(bundle, localScores, userId, frontNine.cards).map((player) => player.userId),
         })?.join(',') ?? null);
   const deliveredIds = useRef<readonly string[] | null>(null);
   useLayoutEffect(() => {
@@ -375,7 +376,6 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   const { scoresState, retry: retryScores } = useScoreCatchUp(gameId, reload, {
     reloadTeeShots: minTeeShots != null ? reloadTeeShots : undefined,
   });
-  const frontNine = useSegmentSibling(bundle, userId);
 
   useEffect(() => {
     const interval = setInterval(() => {
