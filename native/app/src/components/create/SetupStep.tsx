@@ -55,6 +55,7 @@ import { averagePctToSumPct, sumPctToAveragePct } from '../../../../../lib/games
 import { SETTLEMENT_TEXT } from '../../lib/settlementCopy';
 import { alwaysShowsStandings, effectiveTeamSize, isScrambleFamily, withSlotHole, type ModeSetup } from '../../lib/wizardPayload';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
+import { useStackedText } from '../../lib/useStackedText';
 import { FeeAndPrizes, type FeeDraft } from './FeeAndPrizes';
 import { FORMAT_LINE_TEXT } from '../../lib/formatStepCopy';
 import { FoldLine } from './FoldLine';
@@ -170,6 +171,7 @@ export function SetupStep({
   onFee: (patch: Partial<FeeDraft>) => void;
 }) {
   const { colors, ui } = useTheme();
+  const stacked = useStackedText();
   // Hvilken linje i «Spilleregler» som står åpen: bare én om gangen (#3097 tillegg 5).
   const [openLine, setOpenLine] = useState<string | null>(null);
   const toggleLine = (id: string) => setOpenLine((current) => (current === id ? null : id));
@@ -499,7 +501,7 @@ export function SetupStep({
                 {/* De tre delene av runden i en egen boks, som `Nyttspill-2-patsome`. */}
                 <View style={[styles.segments, { backgroundColor: colors.surface2 }]}>
                   {PATSOME_TEXT.segments.map((segment) => (
-                    <View key={segment.holes} style={styles.segment} testID={`create-patsome-${segment.holes}`}>
+                    <View key={segment.holes} style={[styles.segment, stacked && styles.segmentBelow]} testID={`create-patsome-${segment.holes}`}>
                       <Text style={[styles.segmentHoles, { color: colors.text }]}>{segment.holes}</Text>
                       <Text style={[styles.segmentBody, { color: colors.text }]}>
                         <Text style={styles.segmentFormat}>{segment.format}</Text>
@@ -860,6 +862,7 @@ const styles = StyleSheet.create({
   // `Nyttspill-2-patsome`: boksen med de tre delene av runden.
   segments: { borderRadius: 12, padding: 12, gap: 10 },
   segment: { flexDirection: 'row', gap: 10 },
+  segmentBelow: { flexDirection: 'column', gap: 2 },
   segmentHoles: { ...fraunces(600, 13), minWidth: 74 },
   segmentBody: { ...interLine(13, 18.85, { multiline: true }), fontFamily: FONTS.sans, flexShrink: 1 },
   segmentFormat: { fontFamily: FONTS.sansSemiBold },

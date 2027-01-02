@@ -3,7 +3,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikken heises over importene og må bruke require */
 import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { AccessibilityInfo, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Dimensions, StyleSheet } from 'react-native';
 import { emptyPrizeDraft } from '../../../../../lib/games/prizes';
 import type { AppGameMode } from '../../lib/appFormats';
 import { START_HOLE_NOTE } from '../../lib/formatSetupCopy';
@@ -46,6 +46,36 @@ it.each([
   expect(screen.getByTestId('create-peer-approval')).toBeTruthy();
   expect(screen.queryByTestId('create-visibility-live') !== null).toBe(shown);
   expect(screen.queryByTestId('create-visibility-reveal') !== null).toBe(shown);
+});
+
+// #3044: ved siden av «Hull 1–6» fikk forklaringen plass til én bokstav per linje.
+it.each([
+  ['vanlig', 1, 'row'],
+  ['1,2', 1.2, 'row'],
+  ['stor', 1.3, 'column'],
+  ['største', 3.1, 'column'],
+] as const)('Patsome med %s skrift: forklaringen har plass', async (_name, fontScale, flexDirection) => {
+  const before = Dimensions.get('window');
+  try {
+    Dimensions.set({ window: { ...before, fontScale } });
+    await render(
+      <SetupStep
+        sections={['format']}
+        mode="patsome"
+        common={COMMON}
+        onCommon={() => {}}
+        setup={{}}
+        onSetup={() => {}}
+        text={{ allowance: '', krPerUnit: '' }}
+        onText={() => {}}
+        fee={{ entryFee: '', paymentLink: '', prizes: emptyPrizeDraft(), prizesOpen: false }}
+        onFee={() => {}}
+      />,
+    );
+    expect(StyleSheet.flatten(screen.getByTestId('create-patsome-Hull 1–6').props.style).flexDirection).toBe(flexDirection);
+  } finally {
+    Dimensions.set({ window: before });
+  }
 });
 
 // #3174: når setningen vises, er Type A i `lib/games/startHoleNote.test.ts`.
