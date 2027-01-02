@@ -94,7 +94,7 @@ vi.mock('@/lib/mail/deliverReminderNotification', () => ({
 }));
 
 const decidedMock = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/games/decidedMatch', () => ({ isDecidedMatch: decidedMock }));
+vi.mock('@/lib/games/decidedMatch', () => ({ isDecidedGame: decidedMock }));
 
 const frontMock = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/games/segmentCards', () => ({ undeliveredFrontNineCards: frontMock }));
@@ -106,11 +106,13 @@ import { runDeliveryReminderSweepForGame, sendDeliveryReminder } from './deliver
 const notifyMock = vi.mocked(notify);
 const mailMock = vi.mocked(sendDeliverReminderNotification);
 
-const run = (game = GAME) =>
+type Matches = Parameters<typeof runDeliveryReminderSweepForGame>[3];
+const run = (game = GAME, matches: Matches = []) =>
   runDeliveryReminderSweepForGame(
     fake.client as unknown as Parameters<typeof runDeliveryReminderSweepForGame>[0],
     game,
     NOW,
+    matches,
   );
 const claims = () => fake.ops.filter((op) => op.kind === 'update');
 
@@ -238,9 +240,23 @@ describe('runDeliveryReminderSweepForGame', () => {
     ])('%s', async (_what, decided, cards) => {
       decidedMock.mockResolvedValueOnce(decided);
       await expect(run(match)).resolves.toEqual({ reminded: cards.length });
-      expect(decidedMock).toHaveBeenCalledWith(fake.client, match);
+      expect(decidedMock).toHaveBeenCalledWith(fake.client, match, ['kari', 'ola'], []);
       expect(claims().map((op) => op.filters.find((f) => f.op === 'in')?.value)).toEqual(cards);
     });
+  });
+
+  it('#3174: et rundekort spør med dem som fortsatt er på kortet, og med matchene som leser det', async () => {
+    const roundCard = { ...GAME, game_mode: 'solo_strokeplay' as const, is_round_card: true };
+    const matches = [{ id: 'match-1' }] as unknown as Matches;
+    db.roster = [member('kari'), member('ola'), member('per', { withdrawn_at: OLD })];
+    db.scores = db.scores.filter((row) => row.user_id !== 'gjest' && (row.hole_number as number) <= 14);
+    decidedMock.mockResolvedValueOnce(true);
+
+    // Kari kept both cards, but only the owner can deliver one with empty holes.
+    await expect(run(roundCard, matches)).resolves.toEqual({ reminded: 2 });
+
+    expect(decidedMock).toHaveBeenCalledWith(fake.client, roundCard, ['kari', 'ola'], matches);
+    expect(claims().map((op) => op.filters.find((f) => f.op === 'in')?.value)).toEqual([['kari'], ['ola']]);
   });
 
   it('et fullt kort i en avgjort match venter ikke på et kort med hull igjen', async () => {

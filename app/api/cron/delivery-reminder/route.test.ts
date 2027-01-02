@@ -17,9 +17,11 @@ import {
  */
 
 let pending: { data?: unknown; error?: { message: string } | null };
+/** #3174: the matches that read the pending round cards. */
+let reading: { data?: unknown; error?: { message: string } | null };
 
 function respond(op: QueryOp): QueryResponse {
-  if (op.table === 'games') return pending;
+  if (op.table === 'games') return op.filters.some((f) => f.column === 'source_game_id' && f.op === 'in') ? reading : pending;
   throw new Error(`uventet spørring: ${op.kind} ${op.table}`);
 }
 
@@ -53,6 +55,7 @@ function game(id: string) {
     hole_from: 1,
     hole_to: 18,
     source_game_id: null,
+    is_round_card: false,
     tournament_id: null,
     scheduled_tee_off_at: null,
     created_at: null,
@@ -65,6 +68,7 @@ beforeEach(() => {
   fake.reset();
   process.env.CRON_SECRET = 'test-secret';
   pending = { data: [] };
+  reading = { data: [] };
   runMock.mockResolvedValue({ reminded: 1 });
 });
 
@@ -127,6 +131,30 @@ describe('POST /api/cron/delivery-reminder — kandidatene', () => {
 
     expect(runMock.mock.calls.map((c) => (c[1] as { id: string }).id)).toEqual(['a', 'b']);
     await expect(res.json()).resolves.toEqual({ ok: true, checked: 2, reminded: 2, failed: [] });
+  });
+
+  it('#3174: matchene som leser slagene, hentes i ett oppslag for alle rundekortene, og hvert kort får sine', async () => {
+    const match = (id: string, source_game_id: string) => ({ id, source_game_id, game_players: [] });
+    pending = { data: [{ ...game('a'), is_round_card: true }, { ...game('b'), tournament_id: 'cup' }, { ...game('c'), is_round_card: true }] };
+    reading = { data: [match('m1', 'a'), match('m2', 'c'), match('m3', 'a')] };
+
+    await POST(cronRequest());
+
+    const lookups = fake.ops.slice(1);
+    expect(lookups.map((op) => op.filters)).toEqual([[{ op: 'in', column: 'source_game_id', value: ['a', 'c'] }]]);
+    expect(runMock.mock.calls.map((c) => c[3]?.map((m) => m.id))).toEqual([['m1', 'm3'], [], ['m2']]);
+  });
+
+  it('#3174: feiler det oppslaget, kjøres spillene likevel, uten svar om matchene', async () => {
+    pending = { data: [{ ...game('a'), is_round_card: true }] };
+    reading = { error: { message: 'boom' } };
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const res = await POST(cronRequest());
+
+    expect(res.status).toBe(200);
+    expect(runMock.mock.calls.map((c) => c[3])).toEqual([null]);
+    errorSpy.mockRestore();
   });
 
   it('ett spill som kaster, stopper ikke de andre', async () => {

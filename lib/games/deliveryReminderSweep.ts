@@ -82,9 +82,10 @@ export type ReminderGroup = {
  * appbygg lar ikke føreren levere andres kort der. Kortet purres bare én gang,
  * så påminnelsen må gå til en som kan levere. Et gjestekort går til føreren.
  *
- * #3174: i en match som er avgjort (`decided`), er også kortene med hull igjen
- * ferdige. De venter `DECIDED_QUIET_MS` fra det nyeste slaget i hele matchen. Et fullt
- * kort venter aldri på dem: det følger kvarteret, også når mottakeren er den samme.
+ * #3174: i en match som er avgjort (`decided`), og på et rundekort der alle matchene
+ * er det, er også kortene med hull igjen ferdige. De venter `DECIDED_QUIET_MS` fra det
+ * nyeste slaget i hele spillet. Et fullt kort venter aldri på dem: det følger kvarteret,
+ * også når mottakeren er den samme.
  *
  * Kortene samles per mottaker, og gruppen går når det nyeste siste hullet i
  * hele gruppen er minst et kvarter gammelt. Da får en fører ÉN påminnelse for
@@ -101,7 +102,7 @@ export function deliveryReminderGroups(input: {
   undeliveredSiblingUserIds?: ReadonlySet<string>;
   /** #3174: de uleverte kortene for hull 1–9, når spillet er hull 10–18 (`undeliveredFrontNineCards`). */
   frontNineCards?: ReadonlyMap<string, SegmentCard>;
-  /** #3174: matchen er avgjort (`isDecidedMatch`), så hullene som er igjen, blir ikke spilt. */
+  /** #3174: `isDecidedGame` sier at hullene som er igjen, ikke blir spilt. */
   decided?: boolean;
 }): ReminderGroup[] {
   const { players, scores, game, now, undeliveredSiblingUserIds, frontNineCards, decided = false } = input;

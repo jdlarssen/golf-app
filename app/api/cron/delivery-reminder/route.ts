@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { requireCronAuth } from '@/lib/cron/auth';
+import { matchesReading } from '@/lib/games/decidedMatch';
 import {
   runDeliveryReminderSweepForGame,
   type SweepGame,
@@ -82,6 +83,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // #3174: matchene som leser slagene fra rundekortene, i ett oppslag for alle. De
+  // avgjør om et rundekort er ferdig spilt. `null` når oppslaget feilet: da gjelder fullt kort.
+  const matches = await matchesReading(admin, pending ?? []);
+
   let reminded = 0;
   const failed: Array<{ id: string; error: string }> = [];
 
@@ -89,7 +94,7 @@ export async function POST(request: NextRequest) {
   // koste de andre påminnelsen.
   for (const game of pending ?? []) {
     try {
-      const result = await runDeliveryReminderSweepForGame(admin, game, now);
+      const result = await runDeliveryReminderSweepForGame(admin, game, now, matches && (matches.get(game.id) ?? []));
       reminded += result.reminded;
     } catch (err) {
       console.error(`[${LOG_PREFIX}] game ${game.id} failed`, err);
