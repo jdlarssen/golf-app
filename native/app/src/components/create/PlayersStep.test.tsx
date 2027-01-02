@@ -59,10 +59,12 @@ async function renderStep({
   teeAvailability = { M: true, D: true, J: false },
   guests = [],
   typedGuest = EMPTY_TYPED_GUEST,
+  typedEmail = EMPTY_TYPED_EMAIL,
 }: Partial<{
   players: DraftPlayer[];
   candidates: RosterCandidate[];
-  mode: 'stableford' | 'best_ball' | 'singles_matchplay';
+  mode: 'stableford' | 'best_ball' | 'singles_matchplay' | 'mixed_round';
+  typedEmail: typeof EMPTY_TYPED_EMAIL;
   lastPlayed: Map<string, string | null>;
   teePerPlayer: boolean;
   onToggle: jest.Mock;
@@ -96,7 +98,7 @@ async function renderStep({
       guests={guests}
       inviteEmails={[]}
       onAddGuest={jest.fn()}
-      typedEmail={EMPTY_TYPED_EMAIL}
+      typedEmail={typedEmail}
       typedGuest={typedGuest}
       onRemoveEmail={jest.fn()}
     />,
@@ -108,6 +110,25 @@ const cardOrder = () =>
   within(screen.getByTestId('create-player-grid'))
     .getAllByTestId(/^create-player-[^-]+$/)
     .map((el) => String(el.props.testID).replace('create-player-', ''));
+
+// #3209: Byttelag tar ikke e-post. En halv adresse fra et annet format står ikke i veien for en gjest.
+describe('en halvskrevet adresse', () => {
+  const half = { ...EMPTY_TYPED_EMAIL, value: 'ola@', settle: () => false };
+
+  it('i Byttelag: feltet vises ikke, og «+ Gjest» åpner', async () => {
+    await renderStep({ mode: 'mixed_round', typedEmail: half });
+    expect(screen.queryByTestId('create-email-form')).toBeNull();
+    await fireEvent.press(screen.getByTestId('create-guest-card'));
+    expect(screen.getByTestId('create-guest-form')).toBeTruthy();
+  });
+
+  it('i andre formater: feltet står åpent til adressen er rettet', async () => {
+    await renderStep({ typedEmail: half });
+    await fireEvent.press(screen.getByTestId('create-guest-card'));
+    expect(screen.getByTestId('create-email-form')).toBeTruthy();
+    expect(screen.queryByTestId('create-guest-form')).toBeNull();
+  });
+});
 
 describe('kortene', () => {
   // Testmiljøet har skrift 2; kortene her gjelder vanlig skrift når ikke noe annet er sagt.
