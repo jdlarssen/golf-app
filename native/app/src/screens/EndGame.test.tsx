@@ -1271,6 +1271,87 @@ describe('EndGame', () => {
       expect(screen.queryByTestId('end-game-notice')).toBeNull();
       expect(screen.getByTestId('end-game-submit').props.accessibilityState.disabled).toBe(false);
     });
+
+    // Avslaget er fra et øyeblikk, og lista under oppdaterer seg selv.
+    describe('setningen følger den ferske lista', () => {
+      const game = { gameMode: 'singles_matchplay', requirePeerApproval: true } as const;
+      const mine = player({ userId: mockMe, submittedAt: AT, approvedAt: AT });
+      const kari = (over: Partial<BundlePlayer> = {}) =>
+        player({ userId: 'kari', name: 'Kari Berg', submittedAt: AT, approvedAt: AT, ...over });
+      const per = (over: Partial<BundlePlayer> = {}) =>
+        player({ userId: 'per', name: 'Per Dal', submittedAt: AT, approvedAt: AT, ...over });
+      const open = { submittedAt: null, approvedAt: null };
+
+      /** Alt er klart, og så svarer serveren nei mens runden er blitt `after`. */
+      async function refused(answer: object, after: BundlePlayer[], over: Partial<BundleGame> = {}) {
+        setBundle([mine, kari(), per()], { ...game, ...over });
+        const call = over.tournamentId ? finishCupRound : finishRound;
+        (call as jest.Mock).mockImplementationOnce(async () => {
+          setBundle(after, { ...game, ...over });
+          return { ok: false, ...answer };
+        });
+        await renderScreen();
+        await submitAndConfirm();
+      }
+      const notice = () => screen.getByTestId('end-game-notice');
+
+      it('den som leverer, er ute av setningen selv om kortet venter på godkjenning', async () => {
+        await refused({ reason: 'not-all-submitted', blockedUserIds: ['kari'] }, [mine, kari(open), per()]);
+        expect(notice()).toHaveTextContent('Kari Berg har fortsatt ikke levert. Kryss av, så avslutter du likevel.');
+
+        setBundle([mine, kari({ approvedAt: null }), per()], game);
+        await wait(20_000);
+        expect(screen.getByTestId('end-game-approve-kari')).toBeTruthy();
+        expect(screen.queryByTestId('end-game-notice')).toBeNull();
+      });
+
+      it('den som blir godkjent, er ute av setningen, og den andre står', async () => {
+        const waiting = { approvedAt: null };
+        await refused(
+          { reason: 'not-all-approved', blockedUserIds: ['kari', 'per'] },
+          [mine, kari(waiting), per(waiting)],
+        );
+        expect(notice()).toHaveTextContent(/^Kortene til Kari Berg og Per Dal mangler/);
+
+        setBundle([mine, kari(waiting), per()], game);
+        await wait(20_000);
+        expect(notice()).toHaveTextContent(/^Kortet til Kari Berg mangler/);
+      });
+
+      it('rådet i setningen er det samme som på kortet', async () => {
+        // Arrangøren leverte kortet til Kari, så ingen medspiller kan godkjenne det.
+        await refused(
+          { reason: 'not-all-approved', blockedUserIds: ['kari'] },
+          [mine, kari({ approvedAt: null, submittedByUserId: mockMe }), per({ withdrawnAt: AT })],
+        );
+        expect(notice()).toHaveTextContent(/Godkjenn på vegne av gruppa/);
+        expect(notice()).not.toHaveTextContent(/En medspiller må godkjenne/);
+      });
+
+      it('cup-ruta gir ingen navn: de kommer fra lista', async () => {
+        await refused({ reason: 'not-all-submitted' }, [mine, kari(open), per(open)], { tournamentId: 'cup-1' });
+        expect(notice()).toHaveTextContent(
+          'Kari Berg og Per Dal har fortsatt ikke levert. Kryss av, så avslutter du likevel.',
+        );
+      });
+
+      it('feiler hentingen etter avslaget, står setningen til den neste svarer', async () => {
+        setBundle([mine, kari(), per()], game);
+        await renderScreen();
+        (finishRound as jest.Mock).mockResolvedValueOnce({
+          ok: false,
+          reason: 'not-all-submitted',
+          blockedUserIds: ['kari'],
+        });
+        (refreshGameBundle as jest.Mock).mockRejectedValueOnce(new Error('uten nett'));
+        await submitAndConfirm();
+        expect(notice()).toHaveTextContent(/^Kari Berg har fortsatt ikke levert/);
+
+        setBundle([mine, kari(), per()], game);
+        await wait(20_000);
+        expect(screen.queryByTestId('end-game-notice')).toBeNull();
+      });
+    });
   });
 
   it('en ny henting visker ikke ut at purringen feilet', async () => {

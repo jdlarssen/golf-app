@@ -175,6 +175,16 @@ const WAITING_REFRESH_MS = 20_000;
  */
 type NoticeAt = `approve:${string}` | 'withdraw-self' | 'confirm' | 'list';
 
+/** Avslaget gjelder bestemte kort. Cup-ruta gir ingen id-er; da er det alle som mangler. */
+type RefusedCards = {
+  reason: 'not-all-submitted' | 'not-all-approved';
+  userIds: readonly string[] | undefined;
+  /** Runden på skjermen da avslaget kom. Er den ikke byttet ut, står `text`. */
+  from: GameBundle | null;
+};
+
+type Notice = { text: string; at: NoticeAt; blocked?: boolean; cards?: RefusedCards };
+
 export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   const { colors, scheme, ui } = useTheme();
   const { gameId } = route.params;
@@ -200,9 +210,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   );
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<{ text: string; at: NoticeAt; blocked?: boolean } | null>(null);
-  // Her, ikke i linja nederst: den tegnes på nytt når arrangøren sendes tilbake til lista.
-  useReadAloud(notice?.text ?? null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [confirming, setConfirming] = useState(false);
   // Førte hull, og leverte kort som mangler hull, fra purrerutas svar. Null = vi vet det ikke.
   const [holes, setHoles] = useState<HoleCounts | null>(null);
@@ -238,15 +246,16 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   const queueBlocked = isQueueBlocked(queueCounts);
   const queueSyncing = queueCounts != null && queueBlocked;
 
+  const freshPlan = bundle && gameActive ? buildFinishPlan(bundle, userId) : null;
+
   // Kan runden fortsatt avsluttes? Regnet her, før de tidlige returene, så
   // bekreft-steget kan sjekke det på nytt når bundelen hentes på nytt mens
   // siden står åpen (fokus, en app som kommer tilbake). Samme `canFinish` som
   // knappen på lista.
   const confirmable = (() => {
-    if (!bundle || !gameActive) return false;
-    const current = buildFinishPlan(bundle, userId);
-    const live = activeChoices(choices, winnerCandidates(current, acknowledged));
-    return canFinish(current, acknowledged, live);
+    if (!freshPlan) return false;
+    const live = activeChoices(choices, winnerCandidates(freshPlan, acknowledged));
+    return canFinish(freshPlan, acknowledged, live);
   })();
 
   // Bekreft-steget viser det som skal lagres. Har noe endret seg siden
@@ -258,10 +267,21 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   if (confirming && !confirmable && !busy) setConfirming(false);
 
   // Et avslag over knappen gjelder til det som manglet, er på plass. Siden henter på
-  // nytt av seg selv, så det kan skje uten et trykk. Var knappen aldri sperret
-  // (hentingen feilet, eller resten var i orden), står setningen.
-  if (notice?.at === 'list' && !busy && Boolean(notice.blocked) === confirmable) {
-    setNotice(confirmable ? null : { ...notice, blocked: true });
+  // nytt av seg selv, så det kan skje uten et trykk. Gjelder avslaget bestemte kort,
+  // lages setningen av den ferske lista, og den går bort når ingen av dem står der.
+  // For de andre: var knappen aldri sperret, står setningen.
+  const cards = notice?.cards;
+  const noticeText =
+    cards && freshPlan && bundle && bundle !== cards.from
+      ? cardsText(cards, freshPlan, acknowledged, bundle, userId)
+      : (notice?.text ?? null);
+  // Her, ikke i linja nederst: den tegnes på nytt når arrangøren sendes tilbake til lista.
+  useReadAloud(noticeText);
+  if (notice?.at === 'list' && !busy) {
+    if (noticeText === null) setNotice(null);
+    else if (!cards && Boolean(notice.blocked) === confirmable) {
+      setNotice(confirmable ? null : { ...notice, blocked: true });
+    }
   }
 
   useRepeatWhileFocused(() => (busy || !gameActive ? undefined : lookAgain()), WAITING_REFRESH_MS);
@@ -293,6 +313,11 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   // tilbake ingenting, så svaret (og en feilmelding) lander på bekreft-siden.
   // Er runden ikke i gang lenger, står ingen sperre.
   const leavingRef = useRef(false);
+  // Runden på skjermen da avslaget kom: er den byttet ut etterpå, har hentingen svart.
+  const shownBundle = useRef(bundle);
+  useEffect(() => {
+    shownBundle.current = bundle;
+  }, [bundle]);
   const finishing = useRef(false);
   const leaveWhenFocused = useLeaveWhenFocused(navigation);
   usePreventRemove(confirming && gameActive, ({ data }) => {
@@ -376,23 +401,32 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
           });
           return;
         }
+        const { reason, blockedUserIds } = result;
         const text = describeEndRoundFailure(
-          result.reason,
-          namesFor(players, result.blockedUserIds),
+          reason,
+          namesFor(players, blockedUserIds),
           // K7-18: bare «ikke godkjent» trenger svaret, og bare mot ei liste.
-          result.reason === 'not-all-approved' && userId
+          reason === 'not-all-approved' && userId
             ? approvalHelpFor(
                 toRoster(players),
                 (bundle?.game.gameMode ?? 'stableford') as GameMode,
                 userId,
-                result.blockedUserIds ?? [],
+                blockedUserIds ?? [],
               )
             : 'peer',
         );
-        if (returnsToList(result.reason)) {
+        if (returnsToList(reason)) {
+          const from = shownBundle.current;
           await refresh();
           setConfirming(false);
-          setNotice({ text, at: 'list' });
+          setNotice({
+            text,
+            at: 'list',
+            cards:
+              reason === 'not-all-submitted' || reason === 'not-all-approved'
+                ? { reason, userIds: blockedUserIds, from }
+                : undefined,
+          });
           return;
         }
         setNotice({ text, at: 'confirm' });
@@ -604,7 +638,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
     const Line = at === 'list' ? Text : NoticeText;
     return (
       <Line style={[styles.notice, { color: colors.danger }]} testID="end-game-notice">
-        {notice.text}
+        {noticeText}
       </Line>
     );
   };
@@ -663,6 +697,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   return (
     <View style={[styles.fill, { backgroundColor: colors.bg }]}>
       <BottomBarLayout
+        // Avslaget slik det kom: siden skal ikke flytte seg når setningen blir kortere.
         notice={notice?.at === 'list' ? notice.text : null}
         onRefresh={lookAgain}
         bar={
@@ -1667,6 +1702,32 @@ function statusFor(
   return player.approvedAt === null
     ? `${submitted} · ${END_GAME_TEXT.awaitingApproval}`
     : `${submitted} · ${END_GAME_TEXT.approved}`;
+}
+
+/**
+ * Setningen for et avslag som gjelder bestemte kort, regnet av lista slik den er nå.
+ * `null` når ingen av kortene står der lenger.
+ */
+function cardsText(
+  { reason, userIds }: RefusedCards,
+  plan: FinishPlan,
+  acknowledged: ReadonlySet<string>,
+  bundle: GameBundle,
+  userId: string | null,
+): string | null {
+  const open =
+    reason === 'not-all-submitted'
+      ? plan.missing.map((entry) => entry.player.userId).filter((id) => !acknowledged.has(id))
+      : plan.unapproved.map((player) => player.userId);
+  const left = userIds?.length ? open.filter((id) => userIds.includes(id)) : open;
+  if (left.length === 0) return null;
+  return describeEndRoundFailure(
+    reason,
+    namesFor(bundle.players, left),
+    reason === 'not-all-approved' && userId
+      ? approvalHelpFor(toRoster(bundle.players), bundle.game.gameMode as GameMode, userId, left)
+      : 'peer',
+  );
 }
 
 /**

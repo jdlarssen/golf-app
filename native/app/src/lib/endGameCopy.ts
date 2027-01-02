@@ -72,7 +72,7 @@ export function describeEndRoundFailure(
     case 'not-all-submitted':
       return who
         ? `${who} har fortsatt ikke levert. Kryss av, så avslutter du likevel.`
-        : 'Noen har fortsatt ikke levert. Hent listen på nytt og prøv igjen.';
+        : 'Noen har fortsatt ikke levert. Kryss av i lista, så avslutter du likevel.';
     case 'not-all-approved': {
       // K9-3: flere navn gir flertall, som i `withdraw-after-submit` under.
       const plural = names.length > 1;
