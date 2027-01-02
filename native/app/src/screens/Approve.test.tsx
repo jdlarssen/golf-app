@@ -480,6 +480,20 @@ describe('Approve', () => {
       expect(screen.getByTestId('approve-swapped')).toBeTruthy();
     });
 
+    it('er kortet telefonen husket, godkjent siden sist, åpner siden på det neste uten linje', async () => {
+      await screen.unmount();
+      const { refreshGameBundle } = jest.requireMock('../data/gameBundle') as { refreshGameBundle: jest.Mock };
+      const fresh = { ...(mockState.bundle as GameBundle), players: [approved(siri), anna, player({ userId: 'rival-a', teamNumber: 2 })] };
+      refreshGameBundle.mockReturnValueOnce(new Promise((resolve) => setTimeout(() => resolve(fresh), 800)));
+      await renderApprove();
+      await wait(0);
+      expect(openCard()).toBe('approve-card-siri');
+      await wait(800);
+      expect(openCard()).toBe('approve-card-anna');
+      expect(screen.queryByTestId('approve-swapped')).toBeNull();
+      expect(button('approve-anna')).toBe(false);
+    });
+
     it('har lista vært tom imellom, er det nye kortet ikke «det neste»', async () => {
       setCards(approved(siri), { ...anna, submittedAt: null });
       await wait(20_000);
