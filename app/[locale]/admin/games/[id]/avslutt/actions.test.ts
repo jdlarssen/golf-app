@@ -19,11 +19,12 @@ vi.mock('@/lib/admin/auth', () => ({
 }));
 const endGameCoreMock = vi.fn(async (..._args: unknown[]) => ({ ok: true }));
 vi.mock('@/lib/games/endGameCore', () => ({ endGameCore: (...args: unknown[]) => endGameCoreMock(...args) }));
-vi.mock('@/lib/games/remindUnsubmitted', () => ({ sendReminders: vi.fn() }));
+const remindMock = vi.fn();
+vi.mock('@/lib/games/remindUnsubmitted', () => ({ sendReminders: (...args: unknown[]) => remindMock(...args) }));
 let supabaseMock: ReturnType<typeof buildSupabaseMock>;
 vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => supabaseMock }));
 
-import { endGameWithSideWinners } from './actions';
+import { endGameWithSideWinners, remindMissingPlayers } from './actions';
 
 async function finish(game: { data: unknown; error: unknown }): Promise<string> {
   supabaseMock = buildSupabaseMock([game as never], {}, { strictSingle: true });
@@ -53,5 +54,19 @@ describe.each([
   ])('%s', async (_what, game, answer, finished) => {
     expect(await finish(game)).toBe(`${page}?${answer}`);
     expect(endGameCoreMock).toHaveBeenCalledTimes(finished);
+  });
+});
+
+describe('a reminder from the admin finish pages', () => {
+  it.each([
+    ['avslutt', 1, '?status=reminded'],
+    // Everybody delivered while the page was open: it does not say «Purret».
+    ['avslutt', 0, ''],
+    ['avslutt-likevel', 1, '?status=reminded'],
+    ['avslutt-likevel', 0, ''],
+  ] as const)('%s with %i reminded', async (surface, reminded, query) => {
+    remindMock.mockResolvedValue({ ok: true, reminded });
+    const err = await remindMissingPlayers('game-1', surface).catch((e: unknown) => e);
+    expect((err as RedirectError).url).toBe(`/admin/games/game-1/${surface}${query}`);
   });
 });

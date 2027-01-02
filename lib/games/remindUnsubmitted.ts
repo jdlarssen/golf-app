@@ -294,6 +294,9 @@ export const previewReminder = cache(async (gameId: string): Promise<ReminderPre
  * Bevisst uten idempotens-sperre (eiervalg #1891): arrangøren skal kunne purre
  * på nytt. Påminnelses-sveipen (#2200) har sin egen guard og bryr seg ikke om
  * denne.
+ *
+ * `reminded` is how many got it. Throws when there was someone to remind and
+ * nobody did: then nothing was sent, and the organiser can press again.
  */
 export async function sendReminders(gameId: string): Promise<ReminderResult> {
   const admin = getAdminClient();
@@ -325,6 +328,7 @@ export async function sendReminders(gameId: string): Promise<ReminderResult> {
   const landed = targets.filter(
     (_, i) => sends[i]!.status === 'fulfilled' && (sends[i] as PromiseFulfilledResult<boolean>).value !== false,
   );
+  if (targets.length > 0 && landed.length === 0) throw new Error(`[${LOG_PREFIX}] no reminder landed`);
   if (landed.length > 0) {
     // Stemplet er påminnelses-sveipens engangs-guard (#2200): uten det ville
     // sveipen purre de samme kortene en gang til et kvarter etter.
@@ -352,5 +356,5 @@ export async function sendReminders(gameId: string): Promise<ReminderResult> {
     }
   }
 
-  return { ok: true, reminded: targets.length };
+  return { ok: true, reminded: landed.length };
 }

@@ -36,7 +36,11 @@ export async function remindUnsubmittedPlayers(gameId: string) {
   }
 
   revalidatePath(statusPath);
-  redirect({ href: `${statusPath}?status=reminded&count=${result.reminded}`, locale });
+  // Nobody left to remind: the page shows the new list, without a receipt.
+  redirect({
+    href: result.reminded > 0 ? `${statusPath}?status=reminded&count=${result.reminded}` : statusPath,
+    locale,
+  });
 }
 
 /**

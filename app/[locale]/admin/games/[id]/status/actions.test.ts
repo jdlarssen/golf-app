@@ -17,17 +17,18 @@ vi.mock('@/lib/i18n/revalidateLocalePath', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => ({}) }));
 const requireAdminMock = vi.fn(async () => {});
 vi.mock('@/lib/admin/auth', () => ({ requireAdmin: () => requireAdminMock() }));
-vi.mock('@/lib/games/remindUnsubmitted', () => ({ sendReminders: vi.fn() }));
+const deliverMock = vi.fn();
+vi.mock('@/lib/games/remindUnsubmitted', () => ({ sendReminders: (...args: unknown[]) => deliverMock(...args) }));
 const sendMock = vi.fn();
 vi.mock('@/lib/games/remindUnconfirmed', () => ({
   sendUnconfirmedReminders: (...args: unknown[]) => sendMock(...args),
 }));
 
-import { remindUnconfirmedPlayers } from './actions';
+import { remindUnconfirmedPlayers, remindUnsubmittedPlayers } from './actions';
 
-async function landing(): Promise<string> {
+async function landing(action: (gameId: string) => Promise<void> = remindUnconfirmedPlayers): Promise<string> {
   try {
-    await remindUnconfirmedPlayers('spill-1');
+    await action('spill-1');
   } catch (e) {
     if (e instanceof RedirectError) return e.url;
     throw e;
@@ -57,5 +58,17 @@ describe('remindUnconfirmedPlayers', () => {
     sendMock.mockResolvedValue(result);
     expect(await landing()).toBe(url);
     expect(sendMock).toHaveBeenCalledWith('spill-1');
+  });
+});
+
+describe('remindUnsubmittedPlayers', () => {
+  it.each([
+    [{ ok: true, reminded: 2 }, '/admin/games/spill-1/status?status=reminded&count=2'],
+    // Everybody delivered while the page was open: no receipt for 0 reminders.
+    [{ ok: true, reminded: 0 }, '/admin/games/spill-1/status'],
+    [{ ok: false, reason: 'not_active' }, '/admin/games/spill-1/status?error=not_active'],
+  ])('core says %j → %s', async (result, url) => {
+    deliverMock.mockResolvedValue(result);
+    expect(await landing(remindUnsubmittedPlayers)).toBe(url);
   });
 });

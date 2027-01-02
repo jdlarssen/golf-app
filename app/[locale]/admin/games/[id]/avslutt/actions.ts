@@ -44,7 +44,8 @@ export async function remindMissingPlayers(
   // (ikke aktivt → videre til detaljsiden med `?error=not_active`, borte →
   // `notFound()`). Én melding, ett hjem — status-siden gjør det samme.
   redirect({
-    href: result.ok ? `${finishPath}?status=reminded` : finishPath,
+    // Nobody left to remind: the page shows the new list, not «Purret».
+    href: result.ok && result.reminded > 0 ? `${finishPath}?status=reminded` : finishPath,
     locale,
   });
 }
