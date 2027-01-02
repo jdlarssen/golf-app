@@ -9,7 +9,7 @@
 // ikke, som på nettet.
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { INVITE_EMAIL } from '../../lib/guestCopy';
-import { DISC_TEXT_CAP, TAP, useTheme } from '../../theme';
+import { CTA_TEXT_CAP, DISC_TEXT_CAP, TAP, useTheme } from '../../theme';
 import { useStackedText } from '../../lib/useStackedText';
 import { LineText, RowEnd, useWrappingRow } from '../LineText';
 import { Tap } from '../Tap';
@@ -107,6 +107,7 @@ export function InviteEmailList({
               ]}
             >
               <LineText
+                maxFontSizeMultiplier={CTA_TEXT_CAP}
                 style={[ui.body, wrap.text ?? styles.email, noRoom ? { color: colors.muted } : null]}
                 testID={`create-email-${i}`}
               >

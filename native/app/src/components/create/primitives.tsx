@@ -10,7 +10,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Tap } from '../Tap';
-import { FONTS, PILL, INTER_LINE, TAP, fraunces, interLine, useTheme } from '../../theme';
+import { CTA_TEXT_CAP, FONTS, PILL, INTER_LINE, TAP, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../../theme';
 import { useStackedText } from '../../lib/useStackedText';
 import { DesignSwitch, listSwitchOffColor } from '../DesignSwitch';
 
@@ -295,6 +295,7 @@ export function ChoiceCards<T extends string | number>({
                   Fraunces litt bredere enn nettleseren, så tittelen krymper
                   heller litt når den ellers ikke får plass. */}
               <Text
+                maxFontSizeMultiplier={TITLE_TEXT_CAP}
                 numberOfLines={wraps ? undefined : 1}
                 adjustsFontSizeToFit={!wraps}
                 minimumFontScale={wraps ? undefined : 0.85}
@@ -371,7 +372,7 @@ export function MiniChip({ children, testID }: { children: string; testID?: stri
   const { colors } = useTheme();
   return (
     <View style={[styles.miniChip, { backgroundColor: colors.surface2 }]} testID={testID}>
-      <Text style={[styles.miniChipText, { color: colors.muted }]}>{children}</Text>
+      <Text maxFontSizeMultiplier={CTA_TEXT_CAP} style={[styles.miniChipText, { color: colors.muted }]}>{children}</Text>
     </View>
   );
 }
