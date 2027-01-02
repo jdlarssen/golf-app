@@ -22,7 +22,7 @@
 // «Send tilbake» åpner et ark med valgfri grunn, likt på iOS og Android. Når
 // ingenting venter, sier skjermen om alt er godkjent eller om en makker ikke
 // har levert ennå. Hvilken tavle som står, avgjør `approveScreenState`.
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -66,6 +66,7 @@ import { displayName, formatClock, inNameOrder, shortDisplayName } from '../lib/
 import { findInRoster, toRoster, toStampPlayers, type RosterEntry } from '../lib/roster';
 import { gameHoles } from '../lib/segmentRound';
 import { useGameBundle, useLocalScores, useTeamScores } from '../lib/useGameData';
+import { useReadAloud } from '../lib/useReadAloud';
 import { useRepeatWhileFocused } from '../lib/useRepeatWhileFocused';
 import { useScoreCatchUp } from '../lib/useScoreCatchUp';
 import { useTeamTeeShots } from '../lib/useTeamTeeShots';
@@ -83,6 +84,9 @@ import { NoticeText } from '../components/NoticeText';
 
 /** Hvor ofte siden ser etter nye kort mens den står åpen, som på «Avslutt runden» (#3199). */
 const NEW_CARDS_REFRESH_MS = 20_000;
+
+/** Hvor lenge knappene er låst når siden selv har byttet kort. */
+const SWAP_LOCK_MS = 1_000;
 
 type Busy = { userId: string; action: 'approve' | 'reject' };
 
@@ -108,6 +112,11 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
   // fordi kortet forsvant fra lista ved en ny henting), står den ikke der.
   const [error, setError] = useState<{ userId: string; text: string | null } | null>(null);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  // Kortet siden selv åpnet da det forrige ikke ventet lenger. Linja om det står til
+  // brukeren åpner et annet kort eller svarer på dette.
+  const [swapped, setSwapped] = useState<{ userId: string; name: string; locked: boolean } | null>(null);
+  // Kortet brukeren selv svarte på. Når det går ut av lista, er det ingen overraskelse.
+  const [answeredUserId, setAnsweredUserId] = useState<string | null>(null);
   const [rejectUserId, setRejectUserId] = useState<string | null>(null);
   // Grunnen står igjen hvis kallet feilet og arket åpnes for samme kort på nytt.
   const [reasonDraft, setReasonDraft] = useState<{ userId: string; text: string } | null>(null);
@@ -126,6 +135,14 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
 
   const awaitsCards = bundle?.game.status === 'active' && bundle.game.requirePeerApproval;
   useRepeatWhileFocused(() => (busy || !awaitsCards ? undefined : refresh()), NEW_CARDS_REFRESH_MS);
+
+  useEffect(() => {
+    if (!swapped?.locked) return;
+    const timer = setTimeout(() => setSwapped({ ...swapped, locked: false }), SWAP_LOCK_MS);
+    return () => clearTimeout(timer);
+  }, [swapped]);
+  // Navnet er med, så linja leses på nytt når enda et kort er byttet.
+  useReadAloud(swapped ? `${APPROVE_TEXT.swapped} ${swapped.name}` : null);
 
   // Spillnavnet står i toppen når bundelen er lest (navigatoren har «Godkjenn»
   // uten ord til da).
@@ -153,10 +170,13 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
   ) => {
     setBusy(next);
     setError(null);
+    setSwapped(null);
+    setAnsweredUserId(next.userId);
     const result = await action();
     if (next.action === 'reject') setRejectUserId(null);
     if (!result.ok) {
       setBusy(null);
+      setAnsweredUserId(null);
       setError({ userId: next.userId, text: describeFailure(result) });
       return;
     }
@@ -203,7 +223,16 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
   // #3199: kortet på skjermen er valgt, også når siden valgte det. Da blir det stående når
   // et nytt kort kommer inn foran det. Er det ikke til vurdering lenger, åpnes det første.
   if (state.kind === 'pending' && !state.pending.some((e) => e.user_id === selectedUserId)) {
-    setSelectedUserId(state.pending[0]!.user_id);
+    const next = state.pending[0]!;
+    setSelectedUserId(next.user_id);
+    if (selectedUserId != null && selectedUserId !== answeredUserId) {
+      setSwapped({ userId: next.user_id, name: displayName(next.player), locked: true });
+    }
+  }
+  // Ingen kort venter: det neste som kommer, er ikke byttet med noe.
+  if (state.kind !== 'pending' && selectedUserId != null) {
+    setSelectedUserId(null);
+    setSwapped(null);
   }
   const stampFor = (ownerUserId: string) =>
     resolveScorecardStamp({
@@ -253,7 +282,8 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
     const stamp = stampFor(open.user_id);
     const rejectEntry =
       rejectUserId == null ? undefined : pending.find((entry) => entry.user_id === rejectUserId);
-    const locked = busy != null;
+    const justSwapped = swapped?.locked === true;
+    const locked = busy != null || justSwapped;
     const canRetryStrokes = scoresState === 'failed' && !locked;
 
     return (
@@ -270,6 +300,21 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
             <Text style={[styles.intro, { color: colors.muted }]}>{APPROVE_TEXT.intro}</Text>
           </View>
           {teeShotNotice}
+
+          {swapped?.userId === open.user_id ? (
+            // Siden ruller opp til linja: kortet du leste er borte, og knappen flytter
+            // seg fra fingeren mens den er låst.
+            <NoticeText
+              key={open.user_id}
+              style={[
+                styles.swapped,
+                { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+              testID="approve-swapped"
+            >
+              {APPROVE_TEXT.swapped}
+            </NoticeText>
+          ) : null}
 
           <View style={[styles.nameRow, wrap.row]}>
             <LineText style={[ui.value, styles.cardName, wrap.text]}>
@@ -306,6 +351,9 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
           </View>
 
           <View
+            // Hvert kort har sine egne knapper: en finger som alt ligger på den ene når
+            // kortet byttes, treffer ikke det neste.
+            key={`actions-${open.user_id}`}
             style={[
               styles.actions,
               // Stempelet henger under kortet; uten det står knappene tettere.
@@ -323,7 +371,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
               </Tap>
             ) : (
               <Tap
-                style={[ui.button, styles.action, strokesUnknown && styles.buttonDisabled]}
+                style={[ui.button, styles.action, (strokesUnknown || justSwapped) && styles.buttonDisabled]}
                 onPress={() =>
                   void run({ userId: open.user_id, action: 'approve' }, () =>
                     approveScorecard(gameId, open.user_id),
@@ -344,10 +392,11 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
               </Tap>
             )}
             <Tap
-              style={[ui.buttonSecondary, styles.action]}
+              style={[ui.buttonSecondary, styles.action, justSwapped && styles.buttonDisabled]}
               onPress={() => setRejectUserId(open.user_id)}
               disabled={locked}
               accessibilityRole="button"
+              accessibilityState={{ disabled: locked }}
               testID={`reject-${open.user_id}`}
             >
               <Text style={ui.buttonSecondaryText}>{APPROVE_TEXT.sendBack}</Text>
@@ -383,6 +432,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
                     onPress={() => {
                       setSelectedUserId(entry.user_id);
                       setError(null);
+                      setSwapped(null);
                     }}
                     disabled={locked}
                     accessibilityRole="button"
@@ -680,6 +730,18 @@ const styles = StyleSheet.create({
   headingBlock: { paddingTop: 4, paddingHorizontal: 20, paddingBottom: 14 },
   // #2580: arrangørens utslagslinjer, med skjermens 20 pt fra kanten.
   teeShotNotice: { paddingHorizontal: 20, paddingBottom: 14 },
+  // Som beskjeden på Hjem, med kortenes 16 pt fra kanten.
+  swapped: {
+    ...interLine(13, 18, { multiline: true }),
+    fontFamily: FONTS.sans,
+    borderWidth: 1,
+    borderRadius: 12,
+    overflow: 'hidden',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginHorizontal: 16,
+    marginBottom: 14,
+  },
   heading: { ...fraunces(500, 26, 31.2, { multiline: true }) },
   intro: { ...INTRO_LINE, fontFamily: FONTS.sans, marginTop: INTRO_LINE.marginTop + 4 },
   // Kortet har selv 4 pt over seg (`ScorecardGrid`), så raden tar 4 av designets 8.

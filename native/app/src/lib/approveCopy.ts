@@ -15,6 +15,8 @@ export const APPROVE_TEXT = {
   working: 'Jobber …',
   /** Samme ord som på «Lever scorekort» mens slagene hentes. */
   fetchingStrokes: 'Henter scorekortet …',
+  /** Kortet brukeren så på, gikk ut av lista uten at hen svarte på det. */
+  swapped: 'Kortet du så på, venter ikke lenger. Her er det neste.',
   /** Seksjonene, skrevet med `ui.kicker`. */
   waitingAlso: 'Venter også',
   approvedByYou: 'Du har godkjent',
