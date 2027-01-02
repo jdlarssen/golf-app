@@ -2,12 +2,10 @@ import 'server-only';
 import { buildModeResultForGame, type GameForScoring } from '@/lib/scoring/buildModeResultForGame';
 import { isMatchplayFamily } from '@/lib/scoring/modes/types';
 import type { getAdminClient } from '@/lib/supabase/admin';
+import { DECIDED_COLUMNS, decidedBeforeStart, type DecidedRow } from './roundBundle';
 
 /** A match that reads its strokes from another game (`source_game_id`), and who is in it. */
-export type ReadingMatch = GameForScoring & {
-  source_game_id: string;
-  game_players: { user_id: string; withdrawn_at: string | null }[];
-};
+export type ReadingMatch = GameForScoring & DecidedRow & { source_game_id: string };
 
 /** A game that may be over with holes left. */
 type MaybeDecidedGame = GameForScoring & { is_round_card: boolean };
@@ -26,9 +24,7 @@ export async function matchesReading(
   if (ids.length === 0) return byGame;
   const { data, error } = await admin
     .from('games')
-    .select(
-      'id, game_mode, mode_config, course_id, hole_from, hole_to, source_game_id, game_players(user_id, withdrawn_at)',
-    )
+    .select(`id, course_id, hole_from, hole_to, source_game_id, ${DECIDED_COLUMNS}`)
     .in('source_game_id', ids)
     .order('id')
     .returns<ReadingMatch[]>();
@@ -45,8 +41,10 @@ export async function matchesReading(
 /**
  * Is this game over, however many holes are left? A match is when it has a winner (or is
  * halved). A round card is when every match that reads it is, and every player on it is in
- * at least one. Everything else needs the full card. So does the best ball that hosts the
- * singles of a split cup day: it is a cup match itself, and its total counts all the holes.
+ * at least one. A match that a withdrawal decided before the start counts as decided too,
+ * though the engine has no result for it (`decidedBeforeStart`). Everything else needs the
+ * full card. So does the best ball that hosts the singles of a split cup day: it is a cup
+ * match itself, and its total counts all the holes.
  *
  * One home for the finish pages, the organiser's reminder (`remindUnsubmitted`) and the
  * one that goes by itself (`runDeliveryReminderSweepForGame`).
@@ -67,7 +65,7 @@ export async function isDecidedGame(
   );
   if (!playerIds.every((id) => inMatch.has(id))) return false;
   for (const match of matches) {
-    if (!(await isDecidedMatch(admin, match))) return false;
+    if (!decidedBeforeStart(match) && !(await isDecidedMatch(admin, match))) return false;
   }
   return true;
 }
