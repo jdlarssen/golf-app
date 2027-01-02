@@ -42,20 +42,23 @@ export type GuestOnlyGroups = { unit: 'team' | 'flight'; numbers: number[] };
  *
  * The organiser moves players between flights in best ball only. In every other
  * format with teams the teams are named, since those are what the organiser sets.
+ * On the start list the organiser moves players between flights in every format it has,
+ * so it passes `unit`.
  */
 export function guestOnlyGroups({
   gameMode,
   players,
   guestIds,
+  unit = gameMode === 'best_ball' ? 'flight' : 'team',
 }: {
   gameMode: GameMode;
   /** The rows the wizard sends, so the groups are the ones that are stored. */
   players: readonly { user_id: string; team_number: number | null; flight_number: number | null }[];
   guestIds: ReadonlySet<string>;
+  unit?: GuestOnlyGroups['unit'];
 }): GuestOnlyGroups | null {
   if (isSingleFlightGame(gameMode, players.map((p) => ({ ...p, withdrawn_at: null })))) return null;
   const withAccount = new Set(players.filter((p) => !guestIds.has(p.user_id)).map((p) => p.flight_number));
-  const unit = gameMode === 'best_ball' ? 'flight' : 'team';
   const numbers = players
     .filter((p) => p.flight_number !== null && !withAccount.has(p.flight_number))
     .map((p) => (unit === 'flight' ? p.flight_number : p.team_number))

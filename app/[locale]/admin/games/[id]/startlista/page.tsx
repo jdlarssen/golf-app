@@ -20,6 +20,8 @@ import { hasStartlista } from '@/lib/games/flightScope';
 import { bundleLock } from '@/lib/games/roundBundle';
 import { expectedTeamSize } from '@/lib/games/teamScope';
 import { buildStartlist } from '@/lib/games/startlist';
+import { guestOnlyGroups } from '@/lib/games/guestOnlyRoster';
+import { joinNames } from '@/lib/wizard/lastRoundOffer';
 import { startTimesAllowed } from '@/lib/games/flightTeeTimes';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { playerName } from '@/lib/names/playerName';
@@ -59,13 +61,13 @@ type RosterRow = {
   flight_number: number | null;
   withdrawn_at: string | null;
   accepted_at: string | null;
-  users: { name: string | null; nickname: string | null; hcp_index: number | string } | null;
+  users: { name: string | null; nickname: string | null; hcp_index: number | string; is_guest: boolean } | null;
 };
 
 // Names and the index only: never `email` or `friend_code` (#2207), also not
 // for an admin, and never `*`.
 const ROSTER_COLUMNS =
-  'user_id, flight_number, withdrawn_at, accepted_at, users!game_players_user_id_fkey(name, nickname, hcp_index)';
+  'user_id, flight_number, withdrawn_at, accepted_at, users!game_players_user_id_fkey(name, nickname, hcp_index, is_guest)';
 
 /** The banners the flight actions redirect here with (`flightActions.ts`). */
 const STATUS_CODES = ['flight_updated', 'flight_suggested', 'tee_interval_updated'] as const;
@@ -148,6 +150,21 @@ export default async function StartlistaPage({
   const players = startlistaPlayers(roster, tDetail('unknownPlayer'));
   const startlist = buildStartlist(players);
 
+  // #3174: the same rule and sentence as on «Klar?». It stays until someone with an
+  // account is moved there.
+  const guestFlights = guestOnlyGroups({
+    gameMode: game.game_mode,
+    players: players.map((p) => ({ ...p, team_number: null })),
+    guestIds: new Set(roster.filter((p) => p.users?.is_guest).map((p) => p.user_id)),
+    unit: 'flight',
+  });
+  const guestFlightsNote =
+    guestFlights &&
+    (await getTranslations('wizard.ready.checklist'))('guestFlights', {
+      count: guestFlights.numbers.length,
+      numbers: joinNames(guestFlights.numbers.map(String), locale),
+    });
+
   const statusCode = first(sp.status);
   const errorCode = first(sp.error);
   const statusBanner = (STATUS_CODES as readonly string[]).includes(statusCode ?? '')
@@ -165,7 +182,6 @@ export default async function StartlistaPage({
         ? { kind: 'heading' }
         : null;
 
-
   return (
     <AdminShell tone="app">
       <SignupsHeader
@@ -181,10 +197,11 @@ export default async function StartlistaPage({
         headingId={HEADING_ID}
       />
 
-      {(statusBanner || errorMessage) && (
+      {(statusBanner || errorMessage || guestFlightsNote) && (
         <div className="mt-4 space-y-2">
           {statusBanner && <Banner tone="success">{statusBanner}</Banner>}
           {errorMessage && <Banner tone="error">{errorMessage}</Banner>}
+          {guestFlightsNote && <Banner tone="warning">{guestFlightsNote}</Banner>}
         </div>
       )}
 

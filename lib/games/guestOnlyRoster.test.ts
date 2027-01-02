@@ -49,4 +49,9 @@ describe('guestOnlyGroups (#3174)', () => {
   ])('%s', (_label, gameMode, players, expected) => {
     expect(guestOnlyGroups({ gameMode, players, guestIds })).toEqual(expected);
   });
+
+  it('on the start list the flights are named, in a round where every player is for themselves', () => {
+    const players = rows([null, 1, ['a', 'g1']], [null, 2, ['g2', 'g3']], [null, null, ['g4']]);
+    expect(guestOnlyGroups({ gameMode: 'stableford', players, guestIds, unit: 'flight' })).toEqual({ unit: 'flight', numbers: [2] });
+  });
 });
