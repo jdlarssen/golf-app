@@ -2,8 +2,8 @@
 // Type B (#3097 tillegg 5): steg 1 er ett kort med ei kompakt rad per type.
 // Valgt og ikke valgt rad har samme høyde og skriftstørrelse; bare bakgrunnen og
 // merket til høyre skifter.
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { TypeStep } from './TypeStep';
 
 const INTENTS = ['kompis', 'klubb', 'cup'] as const;
@@ -55,5 +55,21 @@ describe('steg 1 «Hva slags arrangement?»', () => {
     await render(<TypeStep intents={['kompis', 'cup']} selected={null} onSelect={jest.fn()} />);
     expect(screen.queryByTestId('create-type-klubb')).toBeNull();
     expect(screen.getAllByRole('button')).toHaveLength(2);
+  });
+
+  // #3192: med stor skrift brytes teksten midt i ordene når «Prøv igjen» står ved siden av.
+  it.each([
+    ['vanlig', 1, 'row'],
+    ['stor', 1.3, 'column'],
+    ['største', 3.1, 'column'],
+  ])('med %s skrift får «Fikk ikke hentet klubbene» plass til hele ord', async (_name, fontScale, flexDirection) => {
+    const before = Dimensions.get('window');
+    try {
+      await render(<TypeStep intents={['kompis', 'cup']} selected={null} onSelect={jest.fn()} onRetryClubs={jest.fn()} />);
+      await act(async () => Dimensions.set({ window: { ...before, fontScale } }));
+      expect(StyleSheet.flatten(screen.getByTestId('create-clubs-failed').parent!.props.style)).toMatchObject({ flexDirection });
+    } finally {
+      await act(async () => Dimensions.set({ window: before }));
+    }
   });
 });

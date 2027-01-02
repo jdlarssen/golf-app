@@ -18,6 +18,7 @@ import { Fragment } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import { ARRANGEMENT_TILES, CLUB_TEXT, type AppIntent } from '../../lib/arrangementCopy';
+import { useStackedText } from '../../lib/useStackedText';
 import { fraunces, interLine, FONTS, useTheme } from '../../theme';
 import { ChevronIcon, CupIcon, HakeIcon, KlubbIcon, KompisIcon, type IconProps } from '../icons/Icons';
 
@@ -41,6 +42,7 @@ export function TypeStep({
   onRetryClubs?: (() => void) | null;
 }) {
   const { colors, ui } = useTheme();
+  const stacked = useStackedText();
 
   return (
     <View testID="create-step-type">
@@ -81,7 +83,7 @@ export function TypeStep({
                 )}
               </Tap>
               {onRetryClubs && intent === 'kompis' ? (
-                <View style={[styles.row, styles.failed, { borderTopColor: colors.divider }]}>
+                <View style={[styles.row, styles.failed, { borderTopColor: colors.divider }, stacked && styles.stacked]}>
                   <Text style={[styles.failedText, { color: colors.muted }]} testID="create-clubs-failed">
                     {CLUB_TEXT.failed}
                   </Text>
@@ -102,8 +104,9 @@ const styles = StyleSheet.create({
   // Skjermen har 20 i sidemarg, tegningen 16 (som kortene på steg 2–4).
   card: { marginTop: 16, marginHorizontal: -4, borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
   row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14 },
-  // Brytes til to linjer når skriften er stor, så begge delene står hele.
-  failed: { flexWrap: 'wrap', borderTopWidth: 1, columnGap: 12, rowGap: 0 },
+  failed: { borderTopWidth: 1 },
+  // Med stor skrift står «Prøv igjen» under, så ordene ikke brytes.
+  stacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
   failedText: { ...interLine(15, 21, { multiline: true }), fontFamily: FONTS.sans, flexGrow: 1, flexShrink: 1 },
   retry: { minHeight: 44, justifyContent: 'center' },
   text: { flex: 1, gap: 2 },
