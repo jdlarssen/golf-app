@@ -2,7 +2,8 @@ import 'server-only';
 import { buildModeResultForGame, type GameForScoring } from '@/lib/scoring/buildModeResultForGame';
 import { isMatchplayFamily } from '@/lib/scoring/modes/types';
 import type { getAdminClient } from '@/lib/supabase/admin';
-import { DECIDED_COLUMNS, decidedBeforeStart, type DecidedRow } from './roundBundle';
+import { withdrawalOfGameRow } from '@/lib/cup/cupWithdrawalOutcome';
+import { DECIDED_COLUMNS, type DecidedRow } from './roundBundle';
 
 /** A match that reads its strokes from another game (`source_game_id`), and who is in it. */
 export type ReadingMatch = GameForScoring & DecidedRow & { source_game_id: string };
@@ -42,9 +43,10 @@ export async function matchesReading(
  * Is this game over, however many holes are left? A match is when it has a winner (or is
  * halved). A round card is when every match that reads it is, and every player on it is in
  * at least one. A match that a withdrawal decided before the start counts as decided too,
- * though the engine has no result for it (`decidedBeforeStart`). Everything else needs the
- * full card. So does the best ball that hosts the singles of a split cup day: it is a cup
- * match itself, and its total counts all the holes.
+ * though the engine has no result for it, but not while the organiser can still let the
+ * partner play alone. Everything else needs the full card. So does the best ball that
+ * hosts the singles of a split cup day: it is a cup match itself, and its total counts
+ * all the holes.
  *
  * One home for the finish pages, the organiser's reminder (`remindUnsubmitted`) and the
  * one that goes by itself (`runDeliveryReminderSweepForGame`).
@@ -65,7 +67,8 @@ export async function isDecidedGame(
   );
   if (!playerIds.every((id) => inMatch.has(id))) return false;
   for (const match of matches) {
-    if (!decidedBeforeStart(match) && !(await isDecidedMatch(admin, match))) return false;
+    const withdrawal = withdrawalOfGameRow(match, match.game_players);
+    if (withdrawal ? withdrawal.playOnPending : !(await isDecidedMatch(admin, match))) return false;
   }
   return true;
 }
