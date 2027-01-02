@@ -77,12 +77,36 @@ describe('approvalHelpFor', () => {
     expect(help(players, [KARI])).toBe('peer');
   });
 
-  it('a mix, or nothing blocked: the old line stands', () => {
+  it('nothing blocked: the old line stands', () => {
+    expect(help([player(PER), player(KARI)], [])).toBe('peer');
+  });
+
+  // #3174: the own card and the others are in the same list, and nobody can approve any of them.
+  it('the own card and another, both without anyone to approve them: both ways out', () => {
     const players = [
       player(PER, { submittedByUserId: KARI }),
       player(KARI, { submittedByUserId: PER }),
     ];
-    expect(help(players, [PER, KARI])).toBe('peer');
-    expect(help(players, [])).toBe('peer');
+    expect(help(players, [PER, KARI])).toBe('on_behalf_and_own');
+  });
+
+  it('alone with guests: the own card, the guests, and all of them', () => {
+    const players = [
+      player(PER, { submittedByUserId: PER }),
+      player('g1', { submittedByUserId: PER, isGuest: true }),
+      player('g2', { submittedByUserId: PER, isGuest: true }),
+    ];
+    expect(help(players, [PER])).toBe('own_card');
+    expect(help(players, ['g1', 'g2'])).toBe('on_behalf');
+    expect(help(players, [PER, 'g1', 'g2'])).toBe('on_behalf_and_own');
+  });
+
+  it('a player with an account can approve the own card: the old line stands', () => {
+    const players = [
+      player(PER, { submittedByUserId: PER }),
+      player(KARI, { submittedByUserId: PER }),
+      player('g1', { submittedByUserId: PER, isGuest: true }),
+    ];
+    expect(help(players, [PER, 'g1'])).toBe('peer');
   });
 });

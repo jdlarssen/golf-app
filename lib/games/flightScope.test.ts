@@ -13,6 +13,7 @@ import {
   eligibleForFlightAssignment,
   flightIsFreeGrouping,
   hasStartlista,
+  noPeerApproves,
   organizerApprovalRow,
   resolveFlight,
   type FlightPlayer,
@@ -539,6 +540,43 @@ describe('isFlightMate (#2262)', () => {
 
 // ─── organizerApprovalRow ────────────────────────────────────────────────────
 
+describe('a guest never approves (#3174)', () => {
+  const guest = (id: string, flight: number | null = null) => ({ ...p(id, flight), is_guest: true, submitted_by_user_id: null });
+  const account = (id: string, flight: number | null = null) => ({ ...p(id, flight), is_guest: false, submitted_by_user_id: null });
+
+  it('only the players with an account are peers', () => {
+    const players = [account('kari'), account('ola'), guest('g1'), guest('g2')];
+    expect(peersForApproval(players, 'stableford', 'kari')).toEqual(['ola']);
+    expect(peersForApproval(players, 'stableford', 'g1').sort()).toEqual(['kari', 'ola']);
+    expect(canApproveScorecardFor(players, 'stableford', 'g1', 'kari')).toBe(false);
+  });
+
+  it('alone with guests: nobody can approve the own card, and the organiser approves the guests', () => {
+    const players = [account('kari'), guest('g1'), guest('g2')];
+    const viewer = { userId: 'kari', isAdmin: false };
+    expect(organizerApprovalRow(players, 'stableford', viewer, 'kari')).toBe('own_card_no_peer');
+    expect(organizerApprovalRow(players, 'stableford', viewer, 'g1')).toBe('can_approve');
+  });
+
+  it('is still a flightmate: the stamp on the card asks about the flight only', () => {
+    expect(isFlightMate([account('kari'), guest('g1')], 'stableford', 'kari', 'g1')).toBe(true);
+  });
+});
+
+describe('noPeerApproves (#3174)', () => {
+  const row = (id: string, is_guest: boolean, submitted_by_user_id: string | null, marker_user_id: string | null = null) =>
+    ({ ...p(id), is_guest, submitted_by_user_id, marker_user_id });
+
+  it.each([
+    ['a guest card the organiser delivered', [row('kari', false, 'kari'), row('g1', true, 'kari')], ['kari', 'g1'], true],
+    ['one of the cards has a peer', [row('kari', false, 'kari'), row('ola', false, 'kari'), row('g1', true, 'kari')], ['ola', 'g1'], false],
+    ['a card that waits for its marker', [row('kari', false, 'kari', 'mia'), row('g1', true, 'kari')], ['kari', 'g1'], false],
+    ['no cards', [row('kari', false, 'kari')], [], false],
+  ] as const)('%s', (_, players, cards, expected) => {
+    expect(noPeerApproves([...players], 'stableford', cards)).toBe(expected);
+  });
+});
+
 describe('organizerApprovalRow (#2213)', () => {
   const stableford: GameMode = 'stableford';
   const organizer = { userId: 'kari', isAdmin: false };
@@ -580,14 +618,14 @@ describe('organizerApprovalRow (#2213)', () => {
       'own_card_no_peer',
     ],
   ])('%s', (_, players, viewer, card, expected) => {
-    const rows = players.map((row) => ({ ...row, submitted_by_user_id: null }));
+    const rows = players.map((row) => ({ ...row, submitted_by_user_id: null, is_guest: false }));
     expect(organizerApprovalRow(rows, stableford, viewer, card)).toBe(expected);
   });
 
   it('#2661: a card that names a marker waits for the marker, own or not; admin still can', () => {
     const players = [
-      { ...p('kari'), submitted_by_user_id: null, marker_user_id: 'mia' },
-      { ...p('ola'), submitted_by_user_id: null, marker_user_id: 'mia' },
+      { ...p('kari'), is_guest: false, submitted_by_user_id: null, marker_user_id: 'mia' },
+      { ...p('ola'), is_guest: false, submitted_by_user_id: null, marker_user_id: 'mia' },
     ];
     expect([
       organizerApprovalRow(players, stableford, organizer, 'ola'),
@@ -606,8 +644,8 @@ describe('organizerApprovalRow (#2213)', () => {
 
   it('#2200: eget kort levert av eneste medspiller: ingen kan godkjenne', () => {
     const players = [
-      { ...p('kari'), submitted_by_user_id: 'ola' },
-      { ...p('ola'), submitted_by_user_id: null },
+      { ...p('kari'), is_guest: false, submitted_by_user_id: 'ola' },
+      { ...p('ola'), is_guest: false, submitted_by_user_id: null },
     ];
     expect(organizerApprovalRow(players, stableford, organizer, 'kari')).toBe(
       'own_card_no_peer',

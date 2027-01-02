@@ -1651,6 +1651,22 @@ describe('EndGame', () => {
     expect(screen.queryByTestId('end-game-own-card-needs-peer')).toBeNull();
   });
 
+  it('#3174: alene med gjester peker ingen linje på en medspiller', async () => {
+    const at = '2026-09-01T09:00:00.000Z';
+    setBundle(
+      [
+        player({ userId: mockMe, submittedAt: at, submittedByUserId: mockMe }),
+        player({ userId: MATE, submittedAt: at, submittedByUserId: mockMe, isGuest: true }),
+      ],
+      { requirePeerApproval: true },
+    );
+    await renderScreen();
+
+    expect(screen.getByTestId('end-game-own-card-no-peer')).toBeTruthy();
+    expect(screen.getByTestId(`end-game-approve-${MATE}`)).toBeTruthy();
+    expect(screen.getByTestId('end-game-unapproved-note')).toHaveTextContent(END_GAME_TEXT.unapprovedNoteOnBehalfAndOwn);
+  });
+
   it('#2661: i en simulatorliga venter kortene på markøren, uten knapp på vegne av gruppa', async () => {
     // Markøren står utenfor flighten og godkjenner gjennom serveren; den som
     // startet flighten kan ikke godkjenne (porten sier 403), så knappen ville
