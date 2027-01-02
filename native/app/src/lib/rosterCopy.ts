@@ -202,7 +202,7 @@ export const REOPEN_SCORECARD = {
   label: 'Åpne for redigering',
   confirmTitle: 'Åpne kortet igjen?',
   confirmCta: 'Åpne',
-  done: 'Scorekortet er åpnet igjen. Spilleren kan rette og levere på nytt.',
+  done: 'Scorekortet er åpnet igjen. Nå kan det rettes og leveres på nytt.',
   playerHint: 'Er noe feil, kan arrangøren åpne kortet igjen.',
   organiserHint: 'Er noe feil, åpner du kortet igjen under Arrangør på spillets side.',
 } as const;
