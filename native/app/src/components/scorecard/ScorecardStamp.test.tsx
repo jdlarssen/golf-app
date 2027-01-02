@@ -40,6 +40,8 @@ describe('stampCopy', () => {
     { approval: { kind: 'organizer' }, text: 'Godkjent av arrangøren' },
     { approval: { kind: 'approved' }, text: 'Godkjent' },
     { approval: { kind: 'pending' }, text: 'Venter på at noen i flighten godkjenner' },
+    // #3174: de andre i flighten er gjester, og en gjest godkjenner aldri.
+    { approval: { kind: 'pending_no_peer' }, text: 'Venter på godkjenning' },
     // #2712: simulatorligaens markør står utenfor flighten.
     { approval: { kind: 'league_marker' }, text: 'Godkjent av markøren' },
     { approval: { kind: 'league_marker_pending' }, text: 'Venter på at markøren godkjenner' },
@@ -89,6 +91,10 @@ describe('ScorecardStatusList', () => {
     expect(screen.getByTestId('scorecard-signed-by-done', HIDDEN)).toBeTruthy();
     expect(screen.getByTestId('scorecard-approval-pending', HIDDEN)).toBeTruthy();
     expect(screen.getByTestId('scorecard-lock-pending', HIDDEN)).toBeTruthy();
+    await rerender(
+      <ScorecardStatusList stamp={{ ...BASE, approval: { kind: 'pending_no_peer' } }} ownerFullName="Kari Nordmann" />,
+    );
+    expect(screen.getByTestId('scorecard-approval-pending', HIDDEN)).toBeTruthy();
 
     await rerender(<ScorecardStatusList stamp={BASE} ownerFullName="Kari Nordmann" />);
     expect(screen.queryByTestId('scorecard-approval')).toBeNull();

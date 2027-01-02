@@ -69,6 +69,7 @@ export function toStampPlayers(players: readonly BundlePlayer[]): StampPlayer[] 
     user_id: player.userId,
     flight_number: player.flightNumber,
     withdrawn_at: player.withdrawnAt,
+    is_guest: player.isGuest,
     submitted_at: player.submittedAt,
     submitted_by_user_id: player.submittedByUserId,
     approved_at: player.approvedAt,

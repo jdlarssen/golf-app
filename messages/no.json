@@ -2790,6 +2790,7 @@
       "ctaReviewAndSubmit": "Gjennomgå og lever",
       "ctaHolesFilled": "{count} av {total} hull tastet inn",
       "ctaSubmittedPendingApproval": "Scorekort levert — venter på godkjenning fra en medspiller.",
+      "ctaSubmittedPendingNoPeer": "Kortet er levert. Nå venter det på godkjenning.",
       "ctaSubmittedPendingMarker": "Kortet er levert. Nå venter det på markøren.",
       "ctaSubmittedApproved": "Scorekort levert og godkjent. Venter på at arrangøren avslutter spillet.",
       "ctaDeliverFlight": "{count, plural, one {Lever kortet du har ført} other {Lever kortene du har ført ({count})}}",

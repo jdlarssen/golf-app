@@ -97,6 +97,7 @@ async function callSection(opts: {
   submittedAt?: string | null;
   requirePeerApproval?: boolean;
   leagueFlight?: boolean;
+  noPeerApproves?: boolean;
   startType?: 'first_tee' | 'shotgun';
   back9OfCup?: boolean;
   front9OfCup?: boolean;
@@ -112,6 +113,7 @@ async function callSection(opts: {
     approvedAt: null,
     requirePeerApproval: opts.requirePeerApproval ?? false,
     leagueFlight: opts.leagueFlight ?? false,
+    noPeerApproves: opts.noPeerApproves ?? false,
     holeRange: { from: opts.back9OfCup ? 10 : 1, to: opts.front9OfCup ? 9 : 18 },
     startType: opts.startType ?? 'first_tee',
     tournamentId: opts.back9OfCup || opts.front9OfCup ? 'cup' : null,
@@ -320,9 +322,12 @@ describe('PrimaryCtaSection pending line in a league flight (#2712)', () => {
   });
 
   it.each([
-    { leagueFlight: true, message: 'ctaSubmittedPendingMarker' },
-    { leagueFlight: false, message: 'ctaSubmittedPendingApproval' },
-  ])('leagueFlight $leagueFlight → $message', async ({ leagueFlight, message }) => {
+    { leagueFlight: true, noPeerApproves: false, message: 'ctaSubmittedPendingMarker' },
+    { leagueFlight: true, noPeerApproves: true, message: 'ctaSubmittedPendingMarker' },
+    { leagueFlight: false, noPeerApproves: false, message: 'ctaSubmittedPendingApproval' },
+    // #3174: the others are guests, and a guest never approves.
+    { leagueFlight: false, noPeerApproves: true, message: 'ctaSubmittedPendingNoPeer' },
+  ])('leagueFlight $leagueFlight, noPeerApproves $noPeerApproves → $message', async ({ leagueFlight, noPeerApproves, message }) => {
     const { props } = await callSection({
       rows: rowsFor(VIEWER, range(1, 18)),
       gameMode: 'stableford',
@@ -330,6 +335,7 @@ describe('PrimaryCtaSection pending line in a league flight (#2712)', () => {
       submittedAt: '2026-10-31T11:22:31Z',
       requirePeerApproval: true,
       leagueFlight,
+      noPeerApproves,
     });
     expect(props.state).toBe('submitted_pending_approval');
     expect(props.pendingMessage).toBe(message);

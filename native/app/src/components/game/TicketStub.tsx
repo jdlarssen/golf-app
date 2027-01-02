@@ -66,6 +66,7 @@ export function TicketStub({
   onFinish,
   bundle,
   roundCard,
+  noPeerApproves = false,
 }: {
   stub: TicketStubModel;
   gameId: string;
@@ -102,6 +103,8 @@ export function TicketStub({
   roundCard?: { strokes: number; progress: boolean };
   /** #2204: venterommet sier hvorfor runden står fast etter tee-off. */
   bundle?: GameBundle;
+  /** #3174: ingen i gruppa kan godkjenne kortet mitt, for eksempel fordi de andre er gjester. */
+  noPeerApproves?: boolean;
 }) {
   const { colors, ui } = useTheme();
   // #3174: på billetten, så spilleren ser den uten å rulle.
@@ -234,7 +237,13 @@ export function TicketStub({
           onNavigate={onNavigate}
           onFinish={onFinish}
           holeHeader={bundle ? bundleHoleHeader(bundle) : undefined}
-          leagueFlight={bundle?.game.leagueRoundId != null}
+          pendingText={
+            bundle?.game.leagueRoundId != null
+              ? TICKET_TEXT.submittedPendingMarker
+              : noPeerApproves
+                ? TICKET_TEXT.submittedPendingNoPeer
+                : TICKET_TEXT.submittedPending
+          }
           roundCard={roundCard}
         />
       );
@@ -259,7 +268,7 @@ function ActiveStub({
   onNavigate,
   onFinish,
   holeHeader,
-  leagueFlight,
+  pendingText,
   roundCard,
 }: {
   stub: Extract<TicketStubModel, { kind: 'active' }>;
@@ -272,8 +281,8 @@ function ActiveStub({
   onFinish?: () => void;
   /** Toppen på hullsiden (#2228), sendt med så den står også om siden kaster. */
   holeHeader?: { gameName: string; topLine: string };
-  /** #2688: en ligaflight, der markøren (ikke en makker) svarer på kortet. */
-  leagueFlight: boolean;
+  /** Hvem det leverte kortet mitt venter på: en makker, markøren (#2688) eller bare godkjenningen (#3174). */
+  pendingText: string;
   roundCard?: { strokes: number; progress: boolean };
 }) {
   const { colors, ui } = useTheme();
@@ -312,9 +321,7 @@ function ActiveStub({
         <View testID="submitted-banner">
           <Text style={[styles.text, { color: colors.muted }]}>
             {stub.state === 'submitted_pending_approval'
-              ? leagueFlight
-                ? TICKET_TEXT.submittedPendingMarker
-                : TICKET_TEXT.submittedPending
+              ? pendingText
               : onFinish
                 ? TICKET_TEXT.allDelivered
                 : TICKET_TEXT.submittedApproved}
