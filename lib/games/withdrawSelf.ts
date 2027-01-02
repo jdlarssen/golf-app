@@ -8,7 +8,7 @@ import { softWithdrawOpen, undoWithdrawOpen } from '@/lib/games/softWithdrawRule
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { promoteWaitlist } from '@/lib/games/promoteWaitlist';
-import { readCaptainTeam, type TeamChild } from '@/lib/games/teamCaptaincy';
+import { leavesWithoutYes, readCaptainTeam, type TeamChild } from '@/lib/games/teamCaptaincy';
 import { notTurnedDownFilter } from '@/lib/games/turnedDown';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import { readSimulatorLeagueFlight } from '@/lib/league/leagueFlight';
@@ -117,11 +117,14 @@ type PlayerSnapshot = {
   team_number: number | null;
   withdrawn_at: string | null;
   submitted_at: string | null;
+  accepted_at: string | null;
 };
 
 type OwnRequest = {
   id: string;
+  user_id: string;
   status: 'pending' | 'approved' | 'rejected' | 'withdrawn';
+  decided_by_user_id: string | null;
   team_name: string | null;
   team_request_id: string | null;
   is_team_captain: boolean;
@@ -171,7 +174,7 @@ export async function withdrawSelf(
       .maybeSingle<GameSnapshot>(),
     admin
       .from('game_players')
-      .select('user_id, team_number, withdrawn_at, submitted_at')
+      .select('user_id, team_number, withdrawn_at, submitted_at, accepted_at')
       .eq('game_id', gameId)
       .eq('user_id', userId)
       .maybeSingle<PlayerSnapshot>(),
@@ -275,7 +278,7 @@ export async function withdrawSelf(
   // påmelding» — da ville en kaptein falt ned i slette-grenen under.
   const { data: myReq, error: myReqError } = await admin
     .from('game_registration_requests')
-    .select('id, status, team_name, team_request_id, is_team_captain')
+    .select('id, user_id, status, decided_by_user_id, team_name, team_request_id, is_team_captain')
     .eq('game_id', gameId)
     .eq('user_id', userId)
     .maybeSingle<OwnRequest>();
@@ -388,6 +391,7 @@ export async function withdrawSelf(
         game_name: game.name,
         withdrawn_player_name: withdrawnName,
         team_name: teamName,
+        ...(myReq && leavesWithoutYes(myReq, me.accepted_at) ? { said_no: true } : {}),
       },
     }).catch((err) => console.error('[withdrawSelf] notify failed', err));
   }

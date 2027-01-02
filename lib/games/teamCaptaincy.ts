@@ -52,6 +52,19 @@ export function hasAcceptedTeamInvite(
   return child.status === 'approved' && child.decided_by_user_id === child.user_id;
 }
 
+/**
+ * #3192: leaves the team without having said yes, so the captain hears a no and
+ * not that the player withdrew. A request that still waits was never a yes, also
+ * when the organiser gave the player the seat. Never a guest: they have no account.
+ */
+export function leavesWithoutYes(
+  child: TeamChild,
+  rosterAcceptedAt: string | null | undefined,
+): boolean {
+  if (child.status === 'pending') return true;
+  return child.status === 'approved' && !hasAcceptedTeamInvite(child, rosterAcceptedAt, false);
+}
+
 export type CaptainTeam =
   | { ok: true; accepted: TeamChild[]; unanswered: TeamChild[] }
   | { ok: false };
