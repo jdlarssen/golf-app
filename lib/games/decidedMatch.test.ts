@@ -66,6 +66,13 @@ const WON = match('kari', 'ola');
 const OPEN = match('per', 'liv');
 /** Liv withdrew before the start, so the cup has the result and the match never starts. */
 const NEVER_STARTED = match('per', 'liv', { withdrawn: 'liv', status: 'scheduled' });
+/** A fourball where Liv withdrew before the start, with what the organiser chose for Ola. */
+const fourball = (choice: { withdrawal_play_on?: boolean }) =>
+  ({
+    ...match('per', 'liv', { game_mode: 'fourball_matchplay', status: 'scheduled' }),
+    mode_config: { kind: 'fourball_matchplay', team_size: 2, teams_count: 2, allowance_pct: 100, ...choice },
+    game_players: [...WON.game_players, ...NEVER_STARTED.game_players],
+  }) as ReadingMatch;
 /** The game itself, as a match on its own strokes. */
 const OWN = { ...match('kari', 'ola'), id: ROUND, source_game_id: null, is_round_card: false };
 const CARD: Game = { ...OWN, game_mode: 'solo_strokeplay', mode_config: { kind: 'solo_strokeplay', team_size: 1 }, is_round_card: true };
@@ -90,6 +97,8 @@ describe('isDecidedGame', () => {
     ['a player in two matches, both won', CARD, ['kari', 'ola'], [WON, WON_AGAIN], true],
     ['a withdrawal decided one before the start, and the other is won', CARD, ['kari', 'ola', 'per'], [WON, NEVER_STARTED], true],
     ['a withdrawal decided one before the start, and the other is open', CARD, ['kari', 'ola', 'per'], [NEVER_STARTED, match('kari', 'per')], false],
+    ['the organiser has not said if the partner plays alone', CARD, ['kari', 'ola', 'per'], [WON, fourball({})], false],
+    ['the organiser said the partner does not play alone', CARD, ['kari', 'ola', 'per'], [WON, fourball({ withdrawal_play_on: false })], true],
     ['a player withdrew from a match under way', CARD, ['kari', 'ola', 'per'], [WON, match('per', 'liv', { withdrawn: 'liv' })], false],
     ['one match is open', CARD, ['kari', 'ola', 'per', 'liv'], [WON, OPEN], false],
     ['a player on the card is in no match', CARD, ['kari', 'ola', 'per'], [WON], false],
