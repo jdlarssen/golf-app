@@ -3,6 +3,7 @@ import {
   flightDeliveryCandidates,
   flightDeliveryCards,
   flightDeliveryPool,
+  guestsNobodyDelivers,
   splitDayGuests,
   type DeliveryGame,
   type DeliveryPlayer,
@@ -417,6 +418,46 @@ describe('flightDeliveryCandidates', () => {
         }),
       ).toEqual(['ola', 'per']);
     });
+  });
+});
+
+describe('guestsNobodyDelivers (#3174)', () => {
+  const guest = (id: string, opts: Partial<DeliveryPlayer> = {}) => player(id, { is_guest: true, ...opts });
+  const twoTeams = [
+    player('kari', { team_number: 1 }),
+    guest('g1', { team_number: 1 }),
+    guest('g2', { team_number: 2 }),
+    guest('g3', { team_number: 2 }),
+  ];
+
+  it.each<[string, DeliveryGame['game_mode'], DeliveryPlayer[], string[]]>([
+    ['one card per team: the team with only guests', 'texas_scramble', twoTeams, ['g2', 'g3']],
+    ['one card per team in matchplay', 'foursomes_matchplay', twoTeams, ['g2', 'g3']],
+    ['patsome: no guest, and not the one with a partner', 'patsome', twoTeams, ['g1', 'g2', 'g3']],
+    ['own balls in one flight: the one who keeps score delivers them all', 'best_ball', twoTeams, []],
+    [
+      'own balls in flights: the flight with only guests',
+      'best_ball',
+      [
+        player('kari', { flight_number: 1 }),
+        guest('g1', { flight_number: 1 }),
+        ...['g2', 'g3', 'g4', 'g5'].map((id) => guest(id, { flight_number: 2 })),
+      ],
+      ['g2', 'g3', 'g4', 'g5'],
+    ],
+    [
+      'the one with an account has withdrawn',
+      'texas_scramble',
+      [player('kari', { team_number: 1, withdrawn_at: WITHDRAWN }), guest('g1', { team_number: 1 })],
+      ['g1'],
+    ],
+    ['a delivered card and a withdrawn guest owe nothing', 'patsome', [guest('g1', { submitted_at: SUBMITTED }), guest('g2', { withdrawn_at: WITHDRAWN })], []],
+  ])('%s', (_, mode, players, expected) => {
+    expect([...guestsNobodyDelivers(players, { game_mode: mode, is_round_card: false })]).toEqual(expected);
+  });
+
+  it('a cup round card: the group can deliver through its scoring link', () => {
+    expect(guestsNobodyDelivers(twoTeams, { game_mode: 'patsome', is_round_card: true }).size).toBe(0);
   });
 });
 

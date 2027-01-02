@@ -12,7 +12,7 @@ import { RemindMissing } from './RemindMissing';
 
 const preview = vi.mocked(previewReminder);
 
-const NOBODY_LEFT_OUT = { unfinished: 0, guests: 0, splitDay: 0 };
+const NOBODY_LEFT_OUT = { unfinished: 0, guests: 0, guestsAlone: 0, splitDay: 0 };
 
 /**
  * Én render-test for purreknappen (#1889) — de tre presentasjonelle grenene
@@ -66,7 +66,7 @@ describe('RemindMissing (#1889)', () => {
       ok: true,
       targets: 0,
       targetUserIds: [],
-      unremindable: { unfinished: 0, guests: 1, splitDay: 2 },
+      unremindable: { unfinished: 0, guests: 1, guestsAlone: 0, splitDay: 2 },
       lastRemindedAt: null,
       holes: { total: 18, byUser: {} },
     });
@@ -82,6 +82,21 @@ describe('RemindMissing (#1889)', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('#3174: gjester ingen kan levere for, får sin egen setning', async () => {
+    preview.mockResolvedValue({
+      ok: true,
+      targets: 0,
+      targetUserIds: [],
+      unremindable: { unfinished: 0, guests: 1, guestsAlone: 2, splitDay: 0 },
+      lastRemindedAt: null,
+      holes: { total: 18, byUser: {} },
+    });
+    await renderBlock();
+    expect(screen.getByTestId('remind-missing-none').textContent).toBe(
+      `${t('guests', { count: 1 })} ${t('guestsAlone', { count: 2 })}`,
+    );
+  });
+
   it('sier ikke «har ikke ført alle hullene» når hulltallene står i lista over', async () => {
     const answer = {
       ok: true as const,
@@ -90,12 +105,12 @@ describe('RemindMissing (#1889)', () => {
       lastRemindedAt: null,
       holes: { total: 18, byUser: { a: 13 } },
     };
-    preview.mockResolvedValue({ ...answer, unremindable: { unfinished: 1, guests: 1, splitDay: 0 } });
+    preview.mockResolvedValue({ ...answer, unremindable: { unfinished: 1, guests: 1, guestsAlone: 0, splitDay: 0 } });
     const { unmount } = await renderBlock();
     expect(screen.getByTestId('remind-missing-none').textContent).toBe(t('guests', { count: 1 }));
     unmount();
 
-    preview.mockResolvedValue({ ...answer, unremindable: { unfinished: 1, guests: 0, splitDay: 0 } });
+    preview.mockResolvedValue({ ...answer, unremindable: { unfinished: 1, guests: 0, guestsAlone: 0, splitDay: 0 } });
     await renderBlock();
     expect(screen.queryByTestId('remind-missing-none')).not.toBeInTheDocument();
   });

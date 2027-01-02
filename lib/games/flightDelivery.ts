@@ -5,6 +5,7 @@ import { ownedScoresByPlayer } from './filledHoles';
 import { holeNumbersForRange } from './holeScope';
 import { frontNineLeft } from './segmentSiblingRules';
 import { enteredAllBy } from '../league/leagueMarker';
+import { deliveryCoversWholeTeam } from './teamDelivery';
 
 // Levering for flighten (#2200): den som fører slagene, kan levere kortene til
 // makkerne sammen med sitt eget. Målt i prod 2026-09-25: 60 % av slagene
@@ -146,6 +147,33 @@ export function splitDayGuestPool(
   return openCardsInFlight(actorId, input)
     .filter((p) => p.is_guest)
     .map((p) => p.user_id);
+}
+
+/**
+ * #3174: the guests who owe a card that no player can deliver, in roster order. A guest
+ * cannot, so it takes a player with an account who is still in the round: on the team
+ * where the team has one card, in the flight where everybody has their own. Patsome has
+ * neither way. The organiser then finishes without the card, and the strokes count.
+ *
+ * The group of a cup round card has its scoring link, so nobody there is in the answer.
+ */
+export function guestsNobodyDelivers(
+  players: readonly DeliveryPlayer[],
+  { game_mode: mode, is_round_card: isRoundCard }: Pick<DeliveryGame, 'game_mode' | 'is_round_card'>,
+): Set<string> {
+  if (isRoundCard) return new Set();
+  const flight = [...players];
+  const delivers = (p: DeliveryPlayer, guest: DeliveryPlayer) => {
+    if (p.is_guest || p.withdrawn_at != null) return false;
+    if (deliveryCoversWholeTeam(mode)) return p.team_number != null && p.team_number === guest.team_number;
+    return !modeCollapsesToTeamCard(mode, 18) && canApproveScorecardFor(flight, mode, p.user_id, guest.user_id);
+  };
+  return new Set(
+    players
+      .filter((p) => p.is_guest && p.withdrawn_at == null && p.submitted_at == null)
+      .filter((guest) => !players.some((p) => delivers(p, guest)))
+      .map((guest) => guest.user_id),
+  );
 }
 
 /**

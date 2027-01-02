@@ -355,15 +355,25 @@ describe('purre-malene', () => {
   it('setter inn tallene og lar ingen `{}` slippe gjennom', () => {
     expect(remindLabel(3)).toBe('Purr på dem som mangler (3)');
     // #1933: én setning per grunn, bare de som gjelder, entall for én gjest.
-    expect(unremindableNotes({ unfinished: 2, guests: 1, splitDay: 3 })).toEqual([
+    expect(unremindableNotes({ unfinished: 2, guests: 1, guestsAlone: 0, splitDay: 3 }, true)).toEqual([
       '2 av dem har ikke ført alle hullene ennå. Purring hjelper først da.',
       '1 av dem er gjest. Den som fører kortet, leverer det.',
       '3 av dem leverer hele runden på Bak 9 og blir purret der.',
     ]);
-    expect(unremindableNotes({ unfinished: 0, guests: 2, splitDay: 0 })).toEqual([
+    expect(unremindableNotes({ unfinished: 0, guests: 2, guestsAlone: 0, splitDay: 0 }, true)).toEqual([
       '2 av dem er gjester. Den som fører kortene, leverer dem.',
     ]);
-    expect(unremindableNotes({ unfinished: 0, guests: 0, splitDay: 0 })).toEqual([]);
+    expect(unremindableNotes({ unfinished: 0, guests: 0, guestsAlone: 0, splitDay: 0 }, true)).toEqual([]);
+    // #3174: ingen kan levere kortet. «Avslutt uten kortet» finnes bare der ingen trekkes.
+    expect(unremindableNotes({ unfinished: 0, guests: 0, guestsAlone: 1, splitDay: 0 }, false)).toEqual([
+      '1 av dem er gjest, og ingen kan levere kortet. Huk av «Avslutt uten kortet», så teller slagene likevel.',
+    ]);
+    expect(unremindableNotes({ unfinished: 0, guests: 0, guestsAlone: 2, splitDay: 0 }, false)).toEqual([
+      '2 av dem er gjester, og ingen kan levere kortene. Huk av «Avslutt uten kortet», så teller slagene likevel.',
+    ]);
+    expect(unremindableNotes({ unfinished: 0, guests: 0, guestsAlone: 2, splitDay: 0 }, true)).toEqual([
+      '2 av dem er gjester, og ingen kan levere kortene.',
+    ]);
     expect(lastRemindedNote('14:05')).toBe('Sist purret kl. 14:05');
     expect(approveConfirmBody('Kari')).toBe(
       'Godkjenn kortet til Kari? Du står som den som godkjente.',
@@ -446,7 +456,7 @@ describe('resultLine', () => {
 
 describe('reminderNote', () => {
   it('slår sammen notatene og «Sist purret kl. …» med punktum til slutt', () => {
-    const notes = unremindableNotes({ unfinished: 1, guests: 0, splitDay: 0 });
+    const notes = unremindableNotes({ unfinished: 1, guests: 0, guestsAlone: 0, splitDay: 0 }, true);
     expect(reminderNote(notes, '14:05')).toEqual([
       '1 av dem har ikke ført alle hullene ennå. Purring hjelper først da.',
       'Sist purret kl. 14:05.',

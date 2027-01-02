@@ -250,10 +250,16 @@ describe('previewReminder — antall', () => {
       // #2041: statussidens ⚠️ leser nøyaktig disse id-ene.
       targetUserIds: ['ferdig'],
       // #1933: the finished guest is counted as a guest, not as unfinished.
-      unremindable: { unfinished: 1, guests: 1, splitDay: 0 },
+      unremindable: { unfinished: 1, guests: 1, guestsAlone: 0, splitDay: 0 },
       lastRemindedAt: null,
       holes: { total: 18, byUser: { ferdig: 18, 'midt-i': 12, gjest: 18 }, shortCards: [] },
     });
+  });
+
+  it('#3174: en gjest på et lag med bare gjester telles for seg', async () => {
+    db.game = { ...db.game!, game_mode: 'texas_scramble' };
+    db.players = db.players.map((p) => ({ ...p, team_number: p.user_id === 'gjest' ? 2 : 1 }));
+    await expect(previewReminder(GAME_ID)).resolves.toMatchObject({ unremindable: { guests: 0, guestsAlone: 1 } });
   });
 
   it('et front9-spill er «ferdig» ved 9 hull, ikke 18 (#1441)', async () => {
@@ -654,7 +660,7 @@ describe('sendReminders — split-dag (#1466)', () => {
 
     await expect(previewReminder(GAME_ID)).resolves.toMatchObject({
       targets: 1,
-      unremindable: { unfinished: 0, guests: 0, splitDay: 1 },
+      unremindable: { unfinished: 0, guests: 0, guestsAlone: 0, splitDay: 1 },
     });
   });
 

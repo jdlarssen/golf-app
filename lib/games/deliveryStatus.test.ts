@@ -222,7 +222,7 @@ describe('countUnremindable', () => {
   it('er null i alle bøttene for en tom liste', () => {
     expect(
       countUnremindable({ players: [], filledByUser: new Map(), expectedHoles: 18 }),
-    ).toEqual({ unfinished: 0, guests: 0, splitDay: 0 });
+    ).toEqual({ unfinished: 0, guests: 0, guestsAlone: 0, splitDay: 0 });
   });
 
   it('kaller en ferdig gjest gjest, ikke uferdig', () => {
@@ -232,7 +232,7 @@ describe('countUnremindable', () => {
         filledByUser: new Map([['gjest', 18]]),
         expectedHoles: 18,
       }),
-    ).toEqual({ unfinished: 0, guests: 1, splitDay: 0 });
+    ).toEqual({ unfinished: 0, guests: 1, guestsAlone: 0, splitDay: 0 });
   });
 
   it('teller hver spiller som mangler kort i nøyaktig én bøtte', () => {
@@ -241,6 +241,7 @@ describe('countUnremindable', () => {
       player('grense'), // 17/18 → uferdig
       player('ingen-hull'), // ingen rad i kartet → uferdig
       player('gjest-midt-i', { is_guest: true }), // gjest vinner over uferdig
+      player('gjest-alene', { is_guest: true }), // ingen kan levere kortet
       player('søsken'), // ferdig, ulevert back9 → delt dag
       player('søsken-midt-i'), // delt dag vinner over uferdig
       player('levert', { submitted_at: '2026-09-02T13:00:00Z' }),
@@ -264,11 +265,13 @@ describe('countUnremindable', () => {
       filledByUser,
       expectedHoles: 18,
       undeliveredSiblingUserIds: new Set(['søsken', 'søsken-midt-i']),
+      guestsAlone: new Set(['gjest-alene']),
     };
 
     expect(countUnremindable(opts)).toEqual({
       unfinished: 2,
       guests: 1,
+      guestsAlone: 1,
       splitDay: 2,
     });
     // Same classification as the target selection: every undelivered, active

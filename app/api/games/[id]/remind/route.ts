@@ -18,7 +18,7 @@ import { previewReminder, sendReminders } from '@/lib/games/remindUnsubmitted';
 //
 // WIRE (frosset — appen speiler den):
 //   GET  200 { targets: number, lastRemindedAt: string | null,
-//              unfinished: number, guests: number, splitDay: number }
+//              unfinished: number, guests: number, guestsAlone: number, splitDay: number }
 //        (#1933: the last three count who a reminder does NOT reach, per reason)
 //        + holes?: { total: number, byUser: { [userId]: number },
 //                     shortCards: string[] }
@@ -107,6 +107,7 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
       lastRemindedAt: result.lastRemindedAt,
       unfinished: result.unremindable.unfinished,
       guests: result.unremindable.guests,
+      guestsAlone: result.unremindable.guestsAlone,
       splitDay: result.unremindable.splitDay,
       holes: result.holes,
     });

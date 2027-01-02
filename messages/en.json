@@ -3032,6 +3032,7 @@
       "none": "None of them can be reminded right now.",
       "unfinished": "{count, plural, one {# of them hasn't entered every hole yet.} other {# of them haven't entered every hole yet.}} A reminder only helps once they have.",
       "guests": "{count, plural, one {# of them is a guest. Whoever keeps the card submits it.} other {# of them are guests. Whoever keeps the cards submits them.}}",
+      "guestsAlone": "{count, plural, one {# of them is a guest, and nobody can submit the card. Finish without it, and the strokes still count.} other {# of them are guests, and nobody can submit the cards. Finish without them, and the strokes still count.}}",
       "splitDay": "{count, plural, one {# of them hands in the whole round on Back 9 and is reminded there.} other {# of them hand in the whole round on Back 9 and are reminded there.}}",
       "sent": "Reminder sent. They'll get a notification now."
     },
