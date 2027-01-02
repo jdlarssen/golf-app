@@ -238,7 +238,7 @@ export const END_GAME_TEXT = {
     'Ingen medspiller kan godkjenne kortet. Trykk «Godkjenn på vegne av gruppa», så kan du avslutte.',
   /** #3174: ingen medspiller kan godkjenne noen av kortene, og ett av dem er arrangørens eget. */
   unapprovedNoteOnBehalfAndOwn:
-    'Ingen medspiller kan godkjenne kortene. Godkjenn de andre på vegne av gruppa, og åpne ditt eget for redigering.',
+    'Ingen medspiller kan godkjenne kortene. Åpne ditt eget for redigering, og godkjenn resten på vegne av gruppa.',
   /**
    * Egen rad i ventelista (#1891). Ingen kan godkjenne sitt eget kort — vakta i
    * basen nekter det uansett hvem du er — så her står en forklaring i stedet

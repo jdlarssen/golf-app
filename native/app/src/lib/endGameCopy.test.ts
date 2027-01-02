@@ -110,6 +110,8 @@ describe('describeEndRoundFailure', () => {
   it('#3174: eget kort og andres, og ingen medspiller kan godkjenne noen av dem', () => {
     const text = describeEndRoundFailure('not-all-approved', ['Per', 'Kari'], 'on_behalf_and_own');
     expect(text).toBe(`Kortene til Per og Kari mangler godkjenning. ${END_GAME_TEXT.unapprovedNoteOnBehalfAndOwn}`);
+    // Det kan være bare ett annet kort.
+    expect(text).not.toContain('de andre');
     expect(isFinishedSentence(text)).toBe(true);
   });
 
