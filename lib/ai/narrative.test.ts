@@ -103,5 +103,9 @@ describe('numbersNotIn (#2983)', () => {
     const known = JSON.stringify({ value: 44, avg: 41.5, label: 'Runde 2' });
     expect(numbersNotIn('44 poeng, 41,5 i snitt, Runde 2, 45 og 45 igjen, og 3,5.', known)).toEqual(['45', '3.5']);
   });
+
+  it('reads the digits only, so a minus sign and a hyphen count as the same number (#3209)', () => {
+    expect(numbersNotIn('Endte på −3 poeng, altså -3.', JSON.stringify({ scoreLabel: '−3 poeng' }))).toEqual([]);
+  });
 });
 
