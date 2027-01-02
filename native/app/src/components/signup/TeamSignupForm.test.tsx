@@ -242,6 +242,16 @@ describe('arket «Legg til en venn»', () => {
   });
 });
 
+// #3044: et felt med fast høyde kuttet bokstavene oppe og nede.
+it('søkefeltet vokser med skriften', async () => {
+  await renderForm();
+  const input = screen.getByTestId('team-form-search');
+  for (const node of [input, input.parent!]) {
+    const style = StyleSheet.flatten(node.props.style);
+    expect([style.height, style.minHeight]).toEqual([undefined, 48]);
+  }
+});
+
 describe('lagnavnet', () => {
   // #3044: på én rad tok telleren og «Ferdig» hele plassen, og det du skrev, syntes ikke.
   it.each([
