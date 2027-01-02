@@ -2009,6 +2009,23 @@ describe('EndGame', () => {
     await act(async () => Dimensions.set({ window: before }));
   });
 
+  // Navnet og «Levert …» delte linja, og begge ble brutt inne i ordet.
+  it.each([
+    [1, 'row', 'right'],
+    [3.1, 'column', 'left'],
+  ])('leveringslista med skrift %s', async (fontScale, flexDirection, textAlign) => {
+    const before = Dimensions.get('window');
+    setBundle([player({ userId: mockMe, submittedAt: '2026-09-01T09:00:00.000Z' }), player({ userId: MATE })]);
+    await act(async () => Dimensions.set({ window: { ...before, fontScale } }));
+    await renderScreen();
+    if (!screen.queryByTestId('end-game-delivery')) await fireEvent.press(screen.getByTestId('end-game-deliveries-toggle'));
+
+    const status = screen.getByTestId(`end-game-status-${MATE}`);
+    expect(StyleSheet.flatten(status.parent?.props.style).flexDirection).toBe(flexDirection);
+    expect(StyleSheet.flatten(status.props.style).textAlign).toBe(textAlign);
+    await act(async () => Dimensions.set({ window: before }));
+  });
+
   it('viser bekreft-steget, går tilbake med valgene i behold, og lander på tavla (#2578)', async () => {
     (fetchOwnProfile as jest.Mock).mockResolvedValueOnce({ isAdmin: true });
     setBundle(

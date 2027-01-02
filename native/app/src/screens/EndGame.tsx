@@ -164,6 +164,7 @@ import { isQueueBlocked, useQueueGate } from '../lib/useQueueGate';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { useOnResume } from '../lib/useOnResume';
 import { useRepeatWhileFocused } from '../lib/useRepeatWhileFocused';
+import { useStackedText } from '../lib/useStackedText';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { CTA_TEXT_CAP, DISC_TEXT_CAP, FONTS, PILL, fraunces, interLine, TAP, useTheme } from '../theme';
@@ -264,6 +265,7 @@ function FinishCost({
 export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   const { colors, scheme, ui } = useTheme();
   const wrap = useWrappingRow();
+  const stacked = useStackedText();
   const { gameId } = route.params;
   // #2203: «Alle har levert» og påminnelsen om et spill som står stille lenker
   // til avslutt-siden; her i appen er det denne skjermen. #2759: de står til spillet
@@ -758,14 +760,14 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
       {plan.active.map((player) => (
         <View
           key={player.userId}
-          style={[styles.deliveryRow, { borderTopColor: allIn ? colors.onStrong : colors.divider }]}
+          style={[styles.deliveryRow, stacked && styles.deliveryRowStacked, { borderTopColor: allIn ? colors.onStrong : colors.divider }]}
         >
           <Text style={[styles.deliveryName, { color: allIn ? colors.onStrong : colors.text }]}>
             {displayName(player)}
             {player.userId === userId ? ` ${END_GAME_TEXT.you}` : ''}
           </Text>
           <Text
-            style={[styles.deliveryStatus, { color: allIn ? colors.onStrong : colors.muted }]}
+            style={[styles.deliveryStatus, stacked && styles.deliveryStatusStacked, { color: allIn ? colors.onStrong : colors.muted }]}
             testID={`end-game-status-${player.userId}`}
           >
             {statusFor(player, plan.requirePeerApproval, bundle.players)}
@@ -2075,6 +2077,9 @@ const styles = StyleSheet.create({
     minHeight: TAP,
     borderTopWidth: 1,
   },
+  // Med stor skrift står «Levert …» under navnet, så ingen av dem deles midt i et ord.
+  deliveryRowStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 2, paddingVertical: 8 },
+  deliveryStatusStacked: { textAlign: 'left' },
   deliveryName: { ...interLine(14, 17), fontFamily: FONTS.sans, flexShrink: 1 },
   deliveryStatus: { ...interLine(12, 15), fontFamily: FONTS.sans, textAlign: 'right', flexShrink: 1 },
 
