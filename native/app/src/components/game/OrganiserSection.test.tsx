@@ -1734,6 +1734,26 @@ describe('OrganiserSection — trykk med tastaturet oppe', () => {
     alert.mockRestore();
   });
 
+  // #3174: samme regel for adressen, også når lista er lukket over den.
+  it.each([false, true])('en adresse som er skrevet, men ikke sendt, stopper «Start runden nå» (lista lukket: %s)', async (closed) => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await openList();
+    await fireEvent.changeText(screen.getByTestId('organiser-invite-email'), 'ny@example.com');
+    if (closed) await fireEvent.press(screen.getByTestId('organiser-add-toggle'));
+    await fireEvent.press(screen.getByTestId('organiser-start'));
+    expect(alert).not.toHaveBeenCalled();
+    expect(screen.getByTestId('organiser-invite-not-sent')).toHaveTextContent(
+      'Trykk «Send invitasjon» først, eller tøm feltet.',
+    );
+    expect(screen.getByTestId('organiser-invite-email').props.value).toBe('ny@example.com');
+
+    await fireEvent.changeText(screen.getByTestId('organiser-invite-email'), '');
+    expect(screen.queryByTestId('organiser-invite-not-sent')).toBeNull();
+    await fireEvent.press(screen.getByTestId('organiser-start'));
+    expect(alert).toHaveBeenCalledTimes(1);
+    alert.mockRestore();
+  });
+
   it.each(['organiser-guest-toggle', 'organiser-add-toggle'])('lukker du skjemaet selv med %s, er gjesten forkastet', async (toggle) => {
     await openList();
     await fireEvent.press(screen.getByTestId('organiser-guest-toggle'));

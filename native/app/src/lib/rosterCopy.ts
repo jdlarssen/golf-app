@@ -315,6 +315,8 @@ export const ADD_PLAYER = { open: 'Legg til spiller', close: 'Lukk listen' } as 
 export const INVITE_BY_EMAIL = {
   placeholder: 'E-postadresse',
   submit: 'Send invitasjon',
+  /** #3174: over feltet, når en adresse er skrevet, men ikke sendt. Formen er gjestens (`GUEST_NOT_ADDED`). */
+  notSent: 'Trykk «Send invitasjon» først, eller tøm feltet.',
   /** Knappen under feltet. Kvitteringen etter «Publiser» peker på den (#3199). */
   onWeb: 'Inviter på nettsiden',
   emptyList: 'Ingen flere å velge her. Inviter med e-post under.',
