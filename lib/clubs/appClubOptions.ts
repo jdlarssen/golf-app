@@ -1,7 +1,7 @@
 import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { getClubMemberPlayerOptions } from '@/lib/clubs/getClubMemberPlayerOptions';
-import { readClubAdminAnywhere } from '@/lib/clubs/isClubAdminAnywhere';
+import { isClubAdminAnywhere } from '@/lib/clubs/isClubAdminAnywhere';
 import { isClubExpired } from '@/lib/clubs/clubStatus';
 import {
   buildAppClubOptions,
@@ -14,7 +14,7 @@ import {
  * the valid clubs you are a member of, and their members.
  *
  * The same lookups the web wizard mounts with (`getOrganiserWizardMountData`):
- * `readClubAdminAnywhere` for the tile, `getClubMemberPlayerOptions` for the
+ * `isClubAdminAnywhere` for the tile, `getClubMemberPlayerOptions` for the
  * members, and your own `group_members` rows for the clubs (the club list in
  * `getNewGameFormData`, read with the admin client here since `api/` has no
  * cookie session). Every query is keyed on the caller's id from the token, so
@@ -23,6 +23,8 @@ import {
  * Throws when a read fails, as the web's wizard does, and the route answers 500:
  * «we could not read it» is neither «you have no club» nor «the club has no
  * members» (#3192). The app then offers to ask again where the tile stands.
+ * `isClubAdminAnywhere` says no when it cannot read, so your own rows, which
+ * hold the same roles, answer too.
  */
 export async function getAppClubOptions(userId: string): Promise<AppClubOptions> {
   const admin = getAdminClient();
@@ -32,7 +34,7 @@ export async function getAppClubOptions(userId: string): Promise<AppClubOptions>
       .from('group_members')
       .select('role, groups(id, name, valid_until)')
       .eq('user_id', userId),
-    readClubAdminAnywhere(userId),
+    isClubAdminAnywhere(userId),
     getClubMemberPlayerOptions(userId),
   ]);
   if (profile.error) throw new Error(`getAppClubOptions(users): ${profile.error.message}`);
@@ -46,7 +48,7 @@ export async function getAppClubOptions(userId: string): Promise<AppClubOptions>
 
   return buildAppClubOptions({
     isAdmin: profile.data?.is_admin === true,
-    isClubAdmin,
+    isClubAdmin: isClubAdmin || clubs.some((c) => c.role === 'owner' || c.role === 'admin'),
     clubs,
     memberIdsByClub: clubMembers.memberIdsByClub,
     members: clubMembers.options.map((o) => ({
