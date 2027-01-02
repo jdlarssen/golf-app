@@ -35,7 +35,7 @@ import { NASSAU_BOARD_TEXT, NASSAU_CARD_KICKER } from '../../lib/nassauBoardCopy
 import { DISC_TEXT_CAP, FONTS, fraunces, interLine, TAP, useTheme, winCoin } from '../../theme';
 import { ChevronIcon, TilbakeIcon } from '../icons/Icons';
 import { RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
-import { HolesFooter } from './holesShared';
+import { HolesFooter, useHolesRow } from './holesShared';
 
 /** Navnene skjermen bruker, med den som ser på som «Du»/«Deg». */
 type Names = {
@@ -185,6 +185,7 @@ function MatchCard({
   children: ReactNode;
 }) {
   const { colors, scheme } = useTheme();
+  const wrap = useHolesRow();
   const won = winCoin(colors, scheme);
   const winner = match.outcome === 'won' ? match.winnerUserIds[0] : null;
   const name =
@@ -201,7 +202,7 @@ function MatchCard({
       testID={`nassau-match-${match.key}`}
     >
       <View
-        style={styles.matchLine}
+        style={[styles.matchLine, wrap.row]}
         accessible
         accessibilityLabel={[kicker, name, sum].filter(Boolean).join(', ')}
         testID={`nassau-match-${match.key}-line`}
@@ -219,11 +220,11 @@ function MatchCard({
             <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.equals, { color: colors.muted }]}>=</Text>
           </View>
         ) : null}
-        <Text style={[styles.matchName, { color: colors.text }]} testID={`nassau-match-${match.key}-name`}>
+        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.matchName, wrap.name ?? styles.grow, { color: colors.text }]} testID={`nassau-match-${match.key}-name`}>
           {name}
         </Text>
         {sum !== null ? (
-          <Text style={[styles.matchSum, { color: colors.text }]} testID={`nassau-match-${match.key}-sum`}>
+          <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.matchSum, { color: colors.text }]} testID={`nassau-match-${match.key}-sum`}>
             {sum}
           </Text>
         ) : null}
@@ -231,7 +232,7 @@ function MatchCard({
       {children}
       {match.aloneFrom !== null ? (
         <View style={styles.aloneLine}>
-          <Text style={[styles.aloneText, { color: colors.accentText }]} testID={`nassau-match-${match.key}-alone`}>
+          <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.aloneText, { color: colors.accentText }]} testID={`nassau-match-${match.key}-alone`}>
             {nassauAloneFromLabel(match.aloneFrom)}
           </Text>
         </View>
@@ -239,6 +240,9 @@ function MatchCard({
     </View>
   );
 }
+
+/** Sirkelen rundt hullvinnerens tall: 26 som tegnet, og like mye større som tallet. */
+const SCORE_DISC = 26;
 
 /** Ni mynter med hullnummeret over, og gullstreken under fra `aloneFrom` ut kampen. */
 function CoinRow({
@@ -276,6 +280,7 @@ function CoinRow({
               testID={`nassau-coin-${h.holeNumber}`}
             >
               <Text
+                maxFontSizeMultiplier={RESULT_TEXT_CAP}
                 style={[
                   styles.holeNumber,
                   { color: isSelected ? colors.text : colors.muted },
@@ -381,6 +386,8 @@ function HoleCard({
 }) {
   const { colors, scheme } = useTheme();
   const won = winCoin(colors, scheme);
+  const { fontScale } = useWindowDimensions();
+  const disc = SCORE_DISC * Math.min(Math.max(fontScale, 1), RESULT_TEXT_CAP);
   const standings: { key: NassauSectionKey; standing: NassauStanding }[] = [];
   if (hole.sectionStanding) standings.push({ key: hole.section, standing: hole.sectionStanding });
   if (hole.totalStanding) standings.push({ key: 'total18', standing: hole.totalStanding });
@@ -392,10 +399,10 @@ function HoleCard({
       <View style={styles.holeHead}>
         <HoleArrow direction="prev" target={prev} onSelect={onSelect} />
         <View style={styles.holeTitle} accessible accessibilityRole="header">
-          <Text style={[styles.holeName, { color: colors.text }]} testID="nassau-hole-card-title">
+          <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.holeName, { color: colors.text }]} testID="nassau-hole-card-title">
             {holeNumberLabel(hole.holeNumber)}
           </Text>
-          <Text style={[styles.parSi, { color: colors.muted }]}>{parSiChip(hole.par, hole.strokeIndex)}</Text>
+          <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.parSi, { color: colors.muted }]}>{parSiChip(hole.par, hole.strokeIndex)}</Text>
         </View>
         <HoleArrow direction="next" target={next} onSelect={onSelect} />
       </View>
@@ -409,17 +416,18 @@ function HoleCard({
             testID={`nassau-hole-row-${row.userId}`}
           >
             <Text
+              maxFontSizeMultiplier={RESULT_TEXT_CAP}
               style={[styles.playerName, { color: colors.text }, isWinner && styles.semibold]}
             >
               {names.full(row.userId)}
             </Text>
-            <View style={styles.scoreCol}>
+            <View style={[styles.scoreCol, { minWidth: disc }]}>
               {isWinner ? (
-                <View style={[styles.scoreDisc, { backgroundColor: won.fill }]} testID={`nassau-hole-row-${row.userId}-won`}>
-                  <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.scoreDiscText, { color: won.ink }]}>{row.effective}</Text>
+                <View style={[styles.scoreDisc, { width: disc, height: disc, borderRadius: disc / 2, backgroundColor: won.fill }]} testID={`nassau-hole-row-${row.userId}-won`}>
+                  <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.scoreDiscText, { color: won.ink }]}>{row.effective}</Text>
                 </View>
               ) : (
-                <Text style={[styles.score, { color: colors.text }]}>{row.effective ?? '–'}</Text>
+                <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.score, { color: colors.text }]}>{row.effective ?? '–'}</Text>
               )}
             </View>
           </View>
@@ -429,7 +437,7 @@ function HoleCard({
         <View style={[styles.standing, { borderTopColor: colors.divider }]} testID="nassau-hole-standing">
           <View style={styles.standingColumn}>
             {standings.map(({ key }) => (
-              <Text key={key} style={[styles.standingLabel, { color: colors.muted }]}>
+              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} key={key} style={[styles.standingLabel, { color: colors.muted }]}>
                 {NASSAU_CARD_KICKER[key]}
               </Text>
             ))}
@@ -437,6 +445,7 @@ function HoleCard({
           <View style={[styles.standingColumn, styles.grow]}>
             {standings.map(({ key, standing }) => (
               <Text
+                maxFontSizeMultiplier={RESULT_TEXT_CAP}
                 key={key}
                 style={[styles.standingValue, { color: colors.text }]}
                 testID={`nassau-hole-standing-${key}`}
@@ -527,8 +536,8 @@ const styles = StyleSheet.create({
   matchLabel: { ...interLine(12, 15), fontFamily: FONTS.sansSemiBold, minWidth: 52 },
   matchCoin: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   // Fornavnet brekker heller enn å kortes (320 pt).
-  matchName: { ...interLine(15, 19), fontFamily: FONTS.sansSemiBold, flex: 1, minWidth: 0 },
-  matchSum: { ...fraunces(600, 20), fontVariant: ['tabular-nums'] },
+  matchName: { ...interLine(15, 19), fontFamily: FONTS.sansSemiBold },
+  matchSum: { ...fraunces(600, 20), marginLeft: 'auto', fontVariant: ['tabular-nums'] },
   initials: { ...interLine(9, 11), fontFamily: FONTS.sansSemiBold },
   equals: { ...interLine(11, 14), fontFamily: FONTS.sansSemiBold },
   coinBlock: { marginTop: 10 },
@@ -563,8 +572,8 @@ const styles = StyleSheet.create({
   // 40 + kanten: CSS legger kanten utenpå `min-height`, Yoga regner den med.
   playerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 41, borderTopWidth: 1 },
   playerName: { ...interLine(14, 17), fontFamily: FONTS.sans, flex: 1, minWidth: 0 },
-  scoreCol: { minWidth: 26, alignItems: 'center' },
-  scoreDisc: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  scoreCol: { alignItems: 'center' },
+  scoreDisc: { alignItems: 'center', justifyContent: 'center' },
   scoreDiscText: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold, fontVariant: ['tabular-nums'] },
   score: { ...interLine(14, 17), fontFamily: FONTS.sans, fontVariant: ['tabular-nums'], textAlign: 'center' },
   standing: { flexDirection: 'row', columnGap: 12, borderTopWidth: 1, paddingTop: 10 },

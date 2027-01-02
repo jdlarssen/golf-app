@@ -18,8 +18,10 @@ import { BOARD_COMMON_TEXT } from '../../lib/boardCopy';
 import type { BundlePlayer } from '../../data/gameBundle';
 import { HOLES_TEXT, grossChip, holesPlayedChip } from '../../lib/holesCopy';
 import { FONTS, fraunces, useTheme } from '../../theme';
+import { LineText } from '../LineText';
+import { RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
 import { ScoreShape } from '../scorecard/ScoreShape';
-import { HoleHeader, HolesFooter, HolesTitle, goldEdge, goldWash, holesStyles, nameOf } from './holesShared';
+import { HoleHeader, HolesFooter, HolesTitle, goldEdge, goldWash, holesStyles, nameOf, useHolesRow } from './holesShared';
 
 type Metric = 'points' | 'net';
 
@@ -44,6 +46,7 @@ export function SoloScorecardView({
   finished: boolean;
 }) {
   const { colors, ui } = useTheme();
+  const wrap = useHolesRow();
   return (
     <View style={holesStyles.page} testID="hole-by-hole">
       <HolesTitle subtitle={subtitle} />
@@ -55,28 +58,26 @@ export function SoloScorecardView({
             : HOLES_TEXT.standings}
         </Text>
         {card.standings.map((line) => (
-          <View key={line.userId} style={styles.standing} testID={`hole-by-hole-standing-${line.userId}`}>
-            <View style={styles.standingName}>
+          <View key={line.userId} style={[styles.standing, wrap.row]} testID={`hole-by-hole-standing-${line.userId}`}>
+            <View style={[styles.standingName, wrap.name]}>
               {/* #2712, #2850: en ligaflight har ingen plass. */}
               {!card.leagueFlight && (
-                <Text style={[ui.muted, ui.num, styles.rank]} testID="hole-by-hole-rank">
+                <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[ui.muted, ui.num, styles.rank]} testID="hole-by-hole-rank">
                   {line.rank}
                 </Text>
               )}
-              <Text
-                style={[ui.body, holesStyles.shrink, line.isLeader && holesStyles.medium]}
-                numberOfLines={1}
-              >
+              <LineText maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[ui.body, holesStyles.shrink, line.isLeader && holesStyles.medium]}>
                 {nameOf(players, line.userId, HOLES_TEXT.unknownPlayerFull)}
-              </Text>
+              </LineText>
             </View>
             <View style={styles.standingRight}>
-              <Text style={[styles.chip, ui.num, { color: colors.muted }]}>
+              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.chip, ui.num, { color: colors.muted }]}>
                 {metric === 'points'
                   ? holesPlayedChip(line.holesPlayed)
                   : grossChip(line.totalGross ?? 0)}
               </Text>
               <Text
+                maxFontSizeMultiplier={RESULT_TEXT_CAP}
                 style={[
                   styles.total,
                   ui.num,
@@ -128,9 +129,10 @@ function NineBlock({
   testID: string;
 }) {
   const { colors, ui } = useTheme();
+  const wrap = useHolesRow();
   return (
     <View style={styles.nine} testID={testID}>
-      <View style={styles.nineHeader}>
+      <View style={[styles.nineHeader, wrap.row]}>
         <Text accessibilityRole="header" style={[styles.nineTitle, { color: colors.text }]}>
           {heading}
         </Text>
@@ -150,12 +152,13 @@ function NineBlock({
             testID={`${testID}-subtotal-${s.userId}`}
           >
             <Text
-              style={[holesStyles.small, styles.subtotalName, { color: s.isLeader ? colors.accentText : colors.muted }]}
+              maxFontSizeMultiplier={RESULT_TEXT_CAP}
+              style={[holesStyles.small, holesStyles.shrink, !wrap.name && styles.subtotalName, { color: s.isLeader ? colors.accentText : colors.muted }]}
               numberOfLines={1}
             >
               {nameOf(players, s.userId, HOLES_TEXT.unknownPlayer)}
             </Text>
-            <Text style={[styles.subtotalSum, ui.num, { color: s.isLeader ? colors.accentText : colors.muted }]}>
+            <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.subtotalSum, ui.num, { color: s.isLeader ? colors.accentText : colors.muted }]}>
               {s.sum == null ? '–' : metric === 'points' ? formatSignedPoints(s.sum) : String(s.sum)}
             </Text>
           </View>
@@ -179,6 +182,7 @@ function HoleCard({
   players: readonly BundlePlayer[];
 }) {
   const { colors, ui } = useTheme();
+  const wrap = useHolesRow();
   return (
     <View style={ui.card} testID={`hole-by-hole-card-${hole.holeNumber}`}>
       <HoleHeader
@@ -197,15 +201,17 @@ function HoleCard({
           key={row.userId}
           style={[
             holesStyles.row,
+            wrap.row,
             row.isBest
               ? { borderColor: goldEdge(colors.accent), backgroundColor: goldWash(colors.accent) }
               : { borderColor: 'transparent' },
           ]}
           testID={`hole-by-hole-row-${hole.holeNumber}-${row.userId}`}
         >
-          <View style={holesStyles.rowName}>
+          <View style={[holesStyles.rowName, wrap.name]}>
             {row.isBest ? (
               <Text
+                maxFontSizeMultiplier={RESULT_TEXT_CAP}
                 style={[holesStyles.star, { color: colors.accent }]}
                 accessibilityElementsHidden
                 importantForAccessibility="no"
@@ -214,17 +220,18 @@ function HoleCard({
                 ★
               </Text>
             ) : null}
-            <Text style={[ui.body, holesStyles.shrink, row.isBest && holesStyles.medium]} numberOfLines={1}>
+            <LineText maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[ui.body, holesStyles.shrink, row.isBest && holesStyles.medium]}>
               {nameOf(players, row.userId, HOLES_TEXT.unknownPlayerFull)}
-            </Text>
+            </LineText>
           </View>
           <View style={holesStyles.rowRight}>
             {row.gross == null ? (
-              <Text style={[ui.muted, styles.dash]}>–</Text>
+              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[ui.muted, styles.dash]}>–</Text>
             ) : (
               <ScoreShape strokes={row.gross} par={row.par} size={24} toned />
             )}
             <Text
+              maxFontSizeMultiplier={RESULT_TEXT_CAP}
               style={[
                 holesStyles.value,
                 ui.num,
@@ -234,7 +241,7 @@ function HoleCard({
               {valueText(row.value, metric)}
             </Text>
             {metric === 'points' ? (
-              <Text style={[holesStyles.caps, { color: colors.muted }]}>{HOLES_TEXT.pointsUnit}</Text>
+              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.caps, { color: colors.muted }]}>{HOLES_TEXT.pointsUnit}</Text>
             ) : null}
           </View>
         </View>
@@ -247,11 +254,11 @@ const styles = StyleSheet.create({
   standing: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   standingName: { flexDirection: 'row', alignItems: 'baseline', gap: 8, flexShrink: 1 },
   rank: { minWidth: 18 },
-  standingRight: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  standingRight: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginLeft: 'auto' },
   chip: { fontSize: 12, fontFamily: FONTS.sans },
   total: { ...fraunces(600, 20), minWidth: 28, textAlign: 'right' },
   nine: { gap: 10 },
-  nineHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 4 },
+  nineHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12, paddingHorizontal: 4 },
   nineTitle: { ...fraunces(500, 19) },
   subtotals: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   subtotal: {
@@ -264,7 +271,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     maxWidth: '100%',
   },
-  subtotalName: { flexShrink: 1, maxWidth: 120 },
+  subtotalName: { maxWidth: 120 },
   /** Tallet i pillen er et scoretall, som webbens `score-num`. */
   subtotalSum: { ...fraunces(600, 12) },
   dash: { minWidth: 24, textAlign: 'center' },

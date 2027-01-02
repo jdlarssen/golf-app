@@ -23,6 +23,8 @@ import {
   roundRobinSideNames,
 } from '../../lib/holesCopy';
 import { FONTS, useTheme } from '../../theme';
+import { LineText } from '../LineText';
+import { RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
 import {
   HoleHeader,
   HolesFooter,
@@ -31,6 +33,7 @@ import {
   goldWash,
   holesStyles,
   nameOf,
+  useHolesRow,
 } from './holesShared';
 
 export function RoundRobinHoleCardsView({
@@ -98,7 +101,7 @@ function HoleCardView({ hole, players }: { hole: RoundRobinHoleCard; players: re
         strokeIndex={hole.strokeIndex}
         right={
           hole.outcomeKey ? (
-            <Text style={[holesStyles.caps, styles.outcome, { color: colors.muted }]} testID={`hole-by-hole-outcome-${hole.holeNumber}`}>
+            <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.caps, styles.outcome, { color: colors.muted }]} testID={`hole-by-hole-outcome-${hole.holeNumber}`}>
               {ROUND_ROBIN_HOLES_TEXT[hole.outcomeKey]}
             </Text>
           ) : null
@@ -121,6 +124,7 @@ function SideView({
   players: readonly BundlePlayer[];
 }) {
   const { colors, ui } = useTheme();
+  const wrap = useHolesRow();
   return (
     <View
       style={[
@@ -132,13 +136,14 @@ function SideView({
       testID={`hole-by-hole-side-${holeNumber}-${side.side}`}
     >
       {side.isWinner ? (
-        <Text style={[holesStyles.kicker, { color: colors.accentText }]}>{ROUND_ROBIN_HOLES_TEXT.vantHulletLabel}</Text>
+        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.kicker, { color: colors.accentText }]}>{ROUND_ROBIN_HOLES_TEXT.vantHulletLabel}</Text>
       ) : null}
       {side.rows.map((row) => (
-        <View key={row.userId} style={holesStyles.line} testID={`hole-by-hole-row-${holeNumber}-${row.userId}`}>
-          <View style={holesStyles.rowName}>
+        <View key={row.userId} style={[holesStyles.line, wrap.row]} testID={`hole-by-hole-row-${holeNumber}-${row.userId}`}>
+          <View style={[holesStyles.rowName, wrap.name]}>
             {row.isContributor ? (
               <Text
+                maxFontSizeMultiplier={RESULT_TEXT_CAP}
                 style={[holesStyles.star, { color: side.isWinner ? colors.accent : colors.muted }]}
                 accessibilityElementsHidden
                 importantForAccessibility="no"
@@ -147,17 +152,17 @@ function SideView({
                 ★
               </Text>
             ) : null}
-            <Text style={[ui.body, holesStyles.shrink, row.isContributor && holesStyles.medium]} numberOfLines={1}>
+            <LineText maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[ui.body, holesStyles.shrink, row.isContributor && holesStyles.medium]}>
               {nameOf(players, row.userId, HOLES_TEXT.unknownPlayer)}
-            </Text>
+            </LineText>
           </View>
           <View style={holesStyles.rowRight}>
             {row.grossShown != null ? (
-              <Text style={[holesStyles.gross, ui.num, { color: colors.muted }]}>
+              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.gross, ui.num, { color: colors.muted }]}>
                 {roundRobinBruttoLabel(row.grossShown)}
               </Text>
             ) : null}
-            <Text style={[holesStyles.value, ui.num, { color: side.isWinner ? colors.accentText : colors.text }]}>
+            <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.value, ui.num, { color: side.isWinner ? colors.accentText : colors.text }]}>
               {row.net ?? '–'}
             </Text>
           </View>

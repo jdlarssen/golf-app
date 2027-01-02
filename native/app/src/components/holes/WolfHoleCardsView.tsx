@@ -15,6 +15,8 @@ import {
   wolfChoicePartner,
 } from '../../lib/holesCopy';
 import { FONTS, useTheme, type ThemeColors } from '../../theme';
+import { LineText } from '../LineText';
+import { RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
 import {
   GoldChip,
   HoleHeader,
@@ -24,6 +26,7 @@ import {
   goldWash,
   holesStyles,
   nameOf,
+  useHolesRow,
 } from './holesShared';
 
 /** Tonen fra modellen (`wolfOutcomeTone`, samme regel som webben) som farge. */
@@ -67,6 +70,7 @@ export function WolfHoleCardsView({
 
 function WolfHoleCardView({ hole, players }: { hole: WolfHoleCard; players: readonly BundlePlayer[] }) {
   const { colors, ui } = useTheme();
+  const wrap = useHolesRow();
   return (
     <View style={ui.card} testID={`hole-by-hole-card-${hole.holeNumber}`}>
       <HoleHeader
@@ -81,18 +85,18 @@ function WolfHoleCardView({ hole, players }: { hole: WolfHoleCard; players: read
       />
 
       <View style={styles.wolfLine} testID={`hole-by-hole-wolf-${hole.holeNumber}`}>
-        <Text style={[holesStyles.small, { color: colors.muted }]}>
+        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.small, { color: colors.muted }]}>
           {WOLF_HOLES_TEXT.wolfLabel}{' '}
           <Text style={{ color: colors.text }}>{nameOf(players, hole.wolfUserId, HOLES_TEXT.unknownPlayer)}</Text>
         </Text>
-        <Text style={[holesStyles.small, styles.dot, { color: colors.muted }]} accessibilityElementsHidden importantForAccessibility="no">
+        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.small, styles.dot, { color: colors.muted }]} accessibilityElementsHidden importantForAccessibility="no">
           ·
         </Text>
-        <Text style={[holesStyles.small, { color: colors.text }]}>{choiceText(hole, players)}</Text>
-        <Text style={[holesStyles.small, styles.dot, { color: colors.muted }]} accessibilityElementsHidden importantForAccessibility="no">
+        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.small, { color: colors.text }]}>{choiceText(hole, players)}</Text>
+        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.small, styles.dot, { color: colors.muted }]} accessibilityElementsHidden importantForAccessibility="no">
           ·
         </Text>
-        <Text style={[holesStyles.small, holesStyles.medium, { color: toneColor(hole.outcomeTone, colors) }]}>
+        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.small, holesStyles.medium, { color: toneColor(hole.outcomeTone, colors) }]}>
           {WOLF_HOLES_TEXT[hole.outcomeKey]}
         </Text>
       </View>
@@ -104,15 +108,17 @@ function WolfHoleCardView({ hole, players }: { hole: WolfHoleCard; players: read
             key={row.userId}
             style={[
               holesStyles.row,
+              wrap.row,
               onWolfSide
                 ? { borderColor: goldEdge(colors.accent, '4D'), backgroundColor: goldWash(colors.accent, '0D') }
                 : { borderColor: 'transparent' },
             ]}
             testID={`hole-by-hole-row-${hole.holeNumber}-${row.userId}`}
           >
-            <View style={holesStyles.rowName}>
+            <View style={[holesStyles.rowName, wrap.name]}>
               {row.isContributor ? (
                 <Text
+                  maxFontSizeMultiplier={RESULT_TEXT_CAP}
                   style={[holesStyles.star, { color: onWolfSide ? colors.accent : colors.muted }]}
                   accessibilityElementsHidden
                   importantForAccessibility="no"
@@ -120,23 +126,23 @@ function WolfHoleCardView({ hole, players }: { hole: WolfHoleCard; players: read
                   ★
                 </Text>
               ) : null}
-              <Text style={[ui.body, holesStyles.shrink]} numberOfLines={1}>
+              <LineText maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[ui.body, holesStyles.shrink]}>
                 {nameOf(players, row.userId, HOLES_TEXT.unknownPlayerFull)}
-              </Text>
+              </LineText>
               {row.side != null ? (
-                <Text style={[styles.side, { color: colors.muted }]}>
+                <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.side, { color: colors.muted }]}>
                   {onWolfSide ? WOLF_HOLES_TEXT.wolfSide : WOLF_HOLES_TEXT.andreSide}
                 </Text>
               ) : null}
             </View>
             <View style={holesStyles.rowRight}>
               {row.pointsShown != null ? (
-                <Text style={[holesStyles.points, ui.num, { color: colors.accentText }]}>{`+${row.pointsShown}`}</Text>
+                <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.points, ui.num, { color: colors.accentText }]}>{`+${row.pointsShown}`}</Text>
               ) : null}
               {row.grossShown != null ? (
-                <Text style={[holesStyles.gross, ui.num, { color: colors.muted }]}>{wolfBruttoLabel(row.grossShown)}</Text>
+                <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.gross, ui.num, { color: colors.muted }]}>{wolfBruttoLabel(row.grossShown)}</Text>
               ) : null}
-              <Text style={[holesStyles.value, ui.num, { color: colors.text }]}>
+              <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.value, ui.num, { color: colors.text }]}>
                 {row.effectiveScore ?? '–'}
               </Text>
             </View>

@@ -22,7 +22,9 @@ import type {
 import type { BundlePlayer } from '../../data/gameBundle';
 import { BINGO_BANGO_BONGO_HOLES_TEXT, HOLES_TEXT } from '../../lib/holesCopy';
 import { FONTS, fraunces, useTheme } from '../../theme';
-import { GoldChip, HoleHeader, HolesFooter, HolesTitle, holesStyles, nameOf } from './holesShared';
+import { LineText } from '../LineText';
+import { RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
+import { GoldChip, HoleHeader, HolesFooter, HolesTitle, holesStyles, nameOf, useHolesRow } from './holesShared';
 
 export function BingoBangoBongoHoleCardsView({
   cards,
@@ -57,14 +59,14 @@ function HoleCardView({ hole, players }: { hole: BingoBangoBongoHoleCard; player
           hole.sweptAll ? (
             <GoldChip text={BINGO_BANGO_BONGO_HOLES_TEXT.feietChip} testID={`hole-by-hole-swept-${hole.holeNumber}`} />
           ) : hole.pending ? (
-            <Text style={[holesStyles.caps, { color: colors.muted }]} testID={`hole-by-hole-waiting-${hole.holeNumber}`}>
+            <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.caps, { color: colors.muted }]} testID={`hole-by-hole-waiting-${hole.holeNumber}`}>
               {HOLES_TEXT.waiting}
             </Text>
           ) : null
         }
       />
       {hole.pending ? (
-        <Text style={[styles.note, { color: colors.muted }]} testID={`hole-by-hole-none-${hole.holeNumber}`}>
+        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.note, { color: colors.muted }]} testID={`hole-by-hole-none-${hole.holeNumber}`}>
           {BINGO_BANGO_BONGO_HOLES_TEXT.ingenPrestasjoner}
         </Text>
       ) : (
@@ -88,18 +90,20 @@ function AwardRow({
   players: readonly BundlePlayer[];
 }) {
   const { colors } = useTheme();
+  const wrap = useHolesRow();
   return (
-    <View style={holesStyles.line} testID={`hole-by-hole-award-${holeNumber}-${row.category}`}>
-      <View style={styles.award}>
-        <Text style={[styles.label, { color: colors.text }]}>{BINGO_BANGO_BONGO_HOLES_TEXT[row.category]}</Text>
-        <Text style={[styles.hint, { color: colors.muted }]} numberOfLines={1}>
+    <View style={[holesStyles.line, wrap.row]} testID={`hole-by-hole-award-${holeNumber}-${row.category}`}>
+      <View style={[styles.award, wrap.row]}>
+        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.label, { color: colors.text }]}>{BINGO_BANGO_BONGO_HOLES_TEXT[row.category]}</Text>
+        <LineText maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.hint, { color: colors.muted }]}>
           {BINGO_BANGO_BONGO_HOLES_TEXT[row.hintKey]}
-        </Text>
+        </LineText>
       </View>
       {row.userId != null ? (
         <View style={styles.winner}>
           {row.isSweeper ? (
             <Text
+              maxFontSizeMultiplier={RESULT_TEXT_CAP}
               // Webbens stjerne her har ingen egen farge og arver navnets
               // `text-accent-text`; derfor `accentText`, ikke dekorgull.
               style={[holesStyles.star, { color: colors.accentText }]}
@@ -111,6 +115,7 @@ function AwardRow({
             </Text>
           ) : null}
           <Text
+            maxFontSizeMultiplier={RESULT_TEXT_CAP}
             style={[
               styles.name,
               row.isSweeper ? { fontFamily: FONTS.sansSemiBold, color: colors.accentText } : { color: colors.text },
@@ -120,7 +125,7 @@ function AwardRow({
           </Text>
         </View>
       ) : (
-        <Text style={[styles.note, { color: colors.muted }]}>{BINGO_BANGO_BONGO_HOLES_TEXT.ikkeSatt}</Text>
+        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.note, styles.notSet, { color: colors.muted }]}>{BINGO_BANGO_BONGO_HOLES_TEXT.ikkeSatt}</Text>
       )}
     </View>
   );
@@ -139,9 +144,10 @@ const styles = StyleSheet.create({
    * Hvem som tok den (webbens `flex shrink-0 items-center gap-1`): navnet
    * kuttes aldri, hintet til venstre gir plass først.
    */
-  winner: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 },
+  winner: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0, maxWidth: '100%', marginLeft: 'auto' },
   /** Webbens `text-[14px]`. */
-  name: { fontSize: 14, fontFamily: FONTS.sans },
+  name: { fontSize: 14, fontFamily: FONTS.sans, flexShrink: 1 },
   /** Webbens `text-[12.5px] text-muted`: «ikke satt» og hullet som venter. */
   note: { fontSize: 13, fontFamily: FONTS.sans },
+  notSet: { marginLeft: 'auto' },
 });

@@ -39,7 +39,8 @@ import {
 } from '../../lib/holesCopy';
 import { fallbackTeamName } from '../../lib/teamDisplay';
 import { DISC_TEXT_CAP, FONTS, fraunces, frauncesFamily, TAP, useTheme, type ThemeColors } from '../../theme';
-import { RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
+import { LineText, useWrappingRow } from '../LineText';
+import { RESULT_BOX_TEXT_CAP, RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
 import { ScoreShape } from '../scorecard/ScoreShape';
 import { holesStyles } from './holesShared';
 
@@ -93,6 +94,7 @@ export function BestBallHoleCardsView({
   teamNameOf?: (teamNumber: number) => string;
 }) {
   const { colors, ui } = useTheme();
+  const wrap = useWrappingRow();
   const [team, setTeam] = useState<number | null>(null);
   const selectTeam = (teamNumber: number) => {
     setTeam(teamNumber);
@@ -113,30 +115,33 @@ export function BestBallHoleCardsView({
         {bestBallTeamHeader(view.teamNumber, view.rank)}
       </Text>
 
-      <View style={styles.hero}>
+      <View style={[styles.hero, wrap.row]} testID="hole-by-hole-hero">
         <Text
+          maxFontSizeMultiplier={RESULT_BOX_TEXT_CAP}
           style={[styles.rank, ui.num, { color: view.isLeader ? colors.accentText : colors.muted }]}
           testID="hole-by-hole-team-rank"
         >
           {view.rank}
         </Text>
-        <View style={holesStyles.shrink}>
-          <Text accessibilityRole="header" style={[styles.teamName, { color: colors.text }]}>
+        <View style={[holesStyles.shrink, wrap.text]}>
+          <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} accessibilityRole="header" style={[styles.teamName, { color: colors.text }]}>
             {bestBallTeamLabel(view.teamNumber, teamNameOf(view.teamNumber))}
           </Text>
-          <Text numberOfLines={1} style={[styles.meta, { color: colors.muted }]}>
+          <LineText maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.meta, { color: colors.muted }]}>
             {meta || BEST_BALL_HOLES_TEXT.noPlayers}
-          </Text>
+          </LineText>
         </View>
         <View style={styles.heroRight}>
           {/* Test-id-ene følger tallet: «-total» er alltid summen, «-vs-par» alltid mot par. */}
           <Text
+            maxFontSizeMultiplier={RESULT_TEXT_CAP}
             style={[styles.heroTotal, ui.num, { color: colors.text }]}
             testID={toParFirst ? 'hole-by-hole-team-vs-par' : 'hole-by-hole-team-total'}
           >
             {headline.text}
           </Text>
           <Text
+            maxFontSizeMultiplier={RESULT_TEXT_CAP}
             style={[styles.heroVsPar, ui.num, { color: colors.muted }]}
             testID={toParFirst ? 'hole-by-hole-team-total' : 'hole-by-hole-team-vs-par'}
           >
@@ -158,21 +163,23 @@ export function BestBallHoleCardsView({
       {front && <NineTable nine={front} label={BEST_BALL_HOLES_TEXT.frontNineLabel} summary={BEST_BALL_HOLES_TEXT.summaryUt} />}
       {back && <NineTable nine={back} label={BEST_BALL_HOLES_TEXT.backNineLabel} summary={BEST_BALL_HOLES_TEXT.summaryInn} />}
 
-      <View style={[styles.totalBar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <View style={[styles.totalBar, wrap.row, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="hole-by-hole-total">
         <View>
-          <Text style={[styles.kicker, { color: colors.accentText }]}>{BEST_BALL_HOLES_TEXT.totalLabel}</Text>
-          <Text style={[styles.meta, ui.num, { color: colors.muted }]} testID="hole-by-hole-holes-won">
+          <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.kicker, { color: colors.accentText }]}>{BEST_BALL_HOLES_TEXT.totalLabel}</Text>
+          <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.meta, ui.num, { color: colors.muted }]} testID="hole-by-hole-holes-won">
             {bestBallHolesWon(view.holesWon)}
           </Text>
         </View>
         <View style={styles.totalRight}>
           <Text
+            maxFontSizeMultiplier={RESULT_TEXT_CAP}
             style={[styles.barTotal, ui.num, { color: colors.text }]}
             testID={toParFirst ? 'hole-by-hole-total-vs-par' : undefined}
           >
             {headline.text}
           </Text>
           <Text
+            maxFontSizeMultiplier={RESULT_TEXT_CAP}
             style={[styles.barVsPar, ui.num, { color: colors.muted }]}
             testID={toParFirst ? undefined : 'hole-by-hole-total-vs-par'}
           >
@@ -328,7 +335,7 @@ function TeamNavButton({
       style={[styles.navHalf, styles.navButton, direction === 'next' && styles.navNext]}
       testID={`hole-by-hole-team-${direction}`}
     >
-      <Text style={[styles.navText, { color: colors.muted }]}>
+      <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.navText, { color: colors.muted }]}>
         {direction === 'prev' ? `‹ ${label}` : `${label} ›`}
       </Text>
     </Tap>
@@ -377,12 +384,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
     borderWidth: 1,
     borderRadius: 16,
     paddingHorizontal: 20,
     paddingVertical: 14,
   },
-  totalRight: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
+  totalRight: { flexDirection: 'row', alignItems: 'baseline', gap: 12, marginLeft: 'auto' },
   barTotal: { ...fraunces(600, 32) },
   barVsPar: { fontSize: 14, fontFamily: FONTS.sansSemiBold },
   nav: { flexDirection: 'row', justifyContent: 'space-between' },

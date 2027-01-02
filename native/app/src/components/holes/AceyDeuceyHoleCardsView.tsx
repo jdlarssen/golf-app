@@ -21,6 +21,8 @@ import type {
 import type { BundlePlayer } from '../../data/gameBundle';
 import { HOLES_TEXT, aceyDeuceyBruttoLabel } from '../../lib/holesCopy';
 import { useTheme } from '../../theme';
+import { LineText } from '../LineText';
+import { RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
 import {
   HoleHeader,
   HolesFooter,
@@ -29,6 +31,7 @@ import {
   goldWash,
   holesStyles,
   nameOf,
+  useHolesRow,
 } from './holesShared';
 
 export function AceyDeuceyHoleCardsView({
@@ -64,7 +67,7 @@ function HoleCardView({ hole, players }: { hole: AceyDeuceyHoleCard; players: re
         strokeIndex={hole.strokeIndex}
         right={
           hole.scored ? null : (
-            <Text style={[holesStyles.small, { color: colors.muted }]} testID={`hole-by-hole-waiting-${hole.holeNumber}`}>
+            <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.small, { color: colors.muted }]} testID={`hole-by-hole-waiting-${hole.holeNumber}`}>
               {HOLES_TEXT.waiting}
             </Text>
           )
@@ -87,12 +90,14 @@ function RowView({
   players: readonly BundlePlayer[];
 }) {
   const { colors, ui } = useTheme();
+  const wrap = useHolesRow();
   const isAce = row.tone === 'ace';
   const isDeuce = row.tone === 'deuce';
   return (
     <View
       style={[
         holesStyles.row,
+        wrap.row,
         isAce
           ? { borderColor: goldEdge(colors.accent), backgroundColor: goldWash(colors.accent) }
           : isDeuce
@@ -101,9 +106,10 @@ function RowView({
       ]}
       testID={`hole-by-hole-row-${holeNumber}-${row.userId}`}
     >
-      <View style={holesStyles.rowName}>
+      <View style={[holesStyles.rowName, wrap.name]}>
         {isAce ? (
           <Text
+            maxFontSizeMultiplier={RESULT_TEXT_CAP}
             style={[holesStyles.star, { color: colors.accent }]}
             accessibilityElementsHidden
             importantForAccessibility="no"
@@ -112,13 +118,14 @@ function RowView({
             ★
           </Text>
         ) : null}
-        <Text style={[ui.body, holesStyles.shrink, isAce && holesStyles.medium]} numberOfLines={1}>
+        <LineText maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[ui.body, holesStyles.shrink, isAce && holesStyles.medium]}>
           {nameOf(players, row.userId, HOLES_TEXT.unknownPlayerFull)}
-        </Text>
+        </LineText>
       </View>
       <View style={holesStyles.rowRight}>
         {row.pointsText != null ? (
           <Text
+            maxFontSizeMultiplier={RESULT_TEXT_CAP}
             style={[
               holesStyles.points,
               ui.num,
@@ -133,9 +140,10 @@ function RowView({
           </Text>
         ) : null}
         {row.grossShown != null ? (
-          <Text style={[holesStyles.gross, ui.num, { color: colors.muted }]}>{aceyDeuceyBruttoLabel(row.grossShown)}</Text>
+          <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[holesStyles.gross, ui.num, { color: colors.muted }]}>{aceyDeuceyBruttoLabel(row.grossShown)}</Text>
         ) : null}
         <Text
+          maxFontSizeMultiplier={RESULT_TEXT_CAP}
           style={[
             holesStyles.value,
             ui.num,
