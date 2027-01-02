@@ -485,8 +485,8 @@ describe('buildWeeklyRepeatInsert copies every column the wizard inserts', () =>
     join(__dirname, '..', '..', 'app', '[locale]', 'admin', 'games', 'new', 'actions.ts'),
     'utf8',
   );
-  const insert = /\.from\('games'\)\s*\.insert\(\{([\s\S]*?)\n\s{4}\}\)/.exec(actions);
-  const written = [...(insert?.[1] ?? '').matchAll(/^\s{6}([a-z_]+)(?::|,)/gm)].map((m) => m[1]);
+  const insert = /const fields[^=\n]*= \{([\s\S]*?)\n\s{2}\};/.exec(actions);
+  const written = [...(insert?.[1] ?? '').matchAll(/^ {4}([a-z_]+)(?::|,)/gm)].map((m) => m[1]);
 
   it('finds the insert (the guard is not reading an empty list)', () => {
     expect(written).toEqual(expect.arrayContaining(['name', 'mode_config', 'repeat_weekly', 'created_by']));

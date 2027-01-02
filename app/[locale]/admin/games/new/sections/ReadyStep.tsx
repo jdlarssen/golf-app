@@ -31,6 +31,7 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react';
+import { rethrowUnlessLost } from '@/lib/forms/rethrowUnlessLost';
 import { useTranslations, useLocale } from 'next-intl';
 import type { AppLocale } from '@/i18n/routing';
 import type { GameFormMode } from '../GameForm';
@@ -79,14 +80,15 @@ type Props = {
    * #1400: kalles idet et publiser-/utkast-forsøk sendes manuelt (se
    * `dispatchManually`), så veiviseren får samme «submit startet»-hook som
    * form-ens onSubmit gir på den native stien (utkast-tømming i GameWizard).
+   * For a new round it answers with the id this try gives the round.
    */
-  onSubmitStart?: () => void;
+  onSubmitStart?: () => string | undefined;
   /**
    * Audit 20.11 (p11): the attempt came back; `ok` is true for a result
    * without an error or a Next redirect (`settleSubmit`). GameWizard clears
-   * its local draft only on `true`.
+   * its local draft only on `true`, and with `leaving` not before the page has left.
    */
-  onSubmitResult?: (ok: boolean) => void;
+  onSubmitResult?: (ok: boolean, leaving?: boolean) => void;
   /** A refused save. GameWizard holds it, so it stands when the organiser leaves this step. */
   onRefused: (answer: EditGameResult) => void;
   /** The sentence for the latest refusal, or null. */
@@ -190,11 +192,19 @@ export function ReadyStep({ state, mode, emailInviteCount, onGoToStep, onSubmitS
     async (_prev: null, formData: FormData): Promise<null> => {
       // Audit 20.11 (p11): a success redirects, and Next rejects the promise
       // with the redirect; settleSubmit reads that as the success it is.
-      const answer = await settleSubmit(
-        async () => (await save?.(formData)) ?? NO_ERROR,
-        (ok) => onSubmitResult?.(ok),
-      );
-      if (answer.error) onRefused(answer);
+      try {
+        const answer = await settleSubmit(
+          async () => (await save?.(formData)) ?? NO_ERROR,
+          (ok, leaving) => onSubmitResult?.(ok, leaving),
+        );
+        if (answer.error) onRefused(answer);
+      } catch (err) {
+        if (mode.kind !== 'create') throw err;
+        rethrowUnlessLost(err);
+        // The round may be there. The next try sends the same id and finds it.
+        console.error('[ReadyStep] no answer', err);
+        onRefused({ error: 'no_answer' });
+      }
       return null;
     };
   const [, publishAction, publishPending] = useActionState(send(actions?.publish), null);
@@ -223,8 +233,9 @@ export function ReadyStep({ state, mode, emailInviteCount, onGoToStep, onSubmitS
       return;
     }
     e.preventDefault();
-    onSubmitStart?.();
+    const roundId = onSubmitStart?.();
     const formData = new FormData(form);
+    if (roundId) formData.set('id', roundId);
     startTransition(() => action(formData));
   }
 
@@ -423,7 +434,7 @@ export function ReadyStep({ state, mode, emailInviteCount, onGoToStep, onSubmitS
           formatName={modeSummaryLabel(gameMode)}
         />
 
-        <ReadyChecklist items={checklistItems} onEdit={handleEdit} />
+        <ReadyChecklist items={checklistItems} onEdit={handleEdit} disabled={publishPending || draftPending} />
 
         {/* #2482: «Plasser og frist» for open signup and manual approval. */}
         {showsSeatsAndDeadline(registrationMode, isClubScoped) && (

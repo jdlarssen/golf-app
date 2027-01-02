@@ -1,5 +1,6 @@
 import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { inviteNoticeId } from './inviteNoticeId';
 import { notify } from './notify';
 import { displayNameForOthers } from '@/lib/users/displayName';
 import { playerTeeOff, type TeeTimePlayer } from '@/lib/games/flightTeeTimes';
@@ -16,6 +17,7 @@ type InviteGameRow = {
   tee_interval_minutes: number | null;
   /** #3099: the round's zone; the card shows the start time on that clock. */
   timezone: string;
+  created_at: string;
 };
 
 /**
@@ -83,13 +85,15 @@ export async function notifyInvitedToGame(opts: {
   recipientUserId: string;
   gameId: string;
   inviterUserId: string;
+  /** One notification per player and round, also when two callers send it at the same time. */
+  once?: boolean;
 }): Promise<void> {
-  const { recipientUserId, gameId, inviterUserId } = opts;
+  const { recipientUserId, gameId, inviterUserId, once } = opts;
   const admin = getAdminClient();
 
   const { data: game, error: gameError } = await admin
     .from('games')
-    .select('id, name, status, game_mode, mode_config, scheduled_tee_off_at, tee_interval_minutes, timezone')
+    .select('id, name, status, game_mode, mode_config, scheduled_tee_off_at, tee_interval_minutes, timezone, created_at')
     .eq('id', gameId)
     .single<InviteGameRow>();
 
@@ -124,6 +128,7 @@ export async function notifyInvitedToGame(opts: {
 
   try {
     await notify({
+      ...(once ? { id: inviteNoticeId(gameId, game.created_at, recipientUserId) } : {}),
       userId: recipientUserId,
       kind: 'invite',
       payload: {

@@ -24,7 +24,10 @@ const WITHDRAWN = 'dddddddd-dddd-dddd-dddd-dddddddddddd';
 const ALREADY = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
 const ADMIN = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
 
-type Notification = { user_id: string; kind: string; game_id: string };
+type Notification = { user_id: string; kind: string; game_id: string; created_at?: string };
+
+const MADE = '2026-09-01T10:00:00.5+00:00';
+const LATER = '2026-09-01T10:00:01+00:00';
 
 let db: {
   /** `null` = spillet finnes ikke. */
@@ -45,7 +48,7 @@ function respond(op: QueryOp): QueryResponse {
     return {
       data:
         db.status !== null && value('id') === GAME_ID
-          ? { status: db.status, created_by: db.createdBy }
+          ? { status: db.status, created_by: db.createdBy, created_at: MADE }
           : null,
     };
   }
@@ -74,6 +77,7 @@ function respond(op: QueryOp): QueryResponse {
           (n) =>
             n.kind === value('kind') &&
             n.game_id === value('payload->>game_id') &&
+            Date.parse(n.created_at ?? LATER) >= Date.parse((value('created_at') as string) ?? 0) &&
             ids.includes(n.user_id),
         )
         .map((n) => ({ user_id: n.user_id })),
@@ -158,6 +162,17 @@ describe('notifyRosterInvites', () => {
     for (const [opts] of notifyInvitedMock.mock.calls) {
       expect(opts).toMatchObject({ gameId: GAME_ID, inviterUserId: ADMIN });
     }
+  });
+
+  it('a round made again with the id of one that was deleted: what was said about the old one does not count', async () => {
+    db.notifications = db.notifications.map((n) => ({ ...n, created_at: '2026-08-31T10:00:00+00:00' }));
+    await notifyRosterInvites({ gameId: GAME_ID, inviterUserId: ORGANISER });
+    expect(recipients()).toContain(ALREADY);
+  });
+
+  it('each notification goes out once, also when two calls run at the same time', async () => {
+    await notifyRosterInvites({ gameId: GAME_ID, inviterUserId: ORGANISER });
+    for (const [opts] of notifyInvitedMock.mock.calls) expect(opts).toMatchObject({ once: true });
   });
 
   it('et andre kall gir 0 nye varsler — dedupen leser radene det første skrev', async () => {

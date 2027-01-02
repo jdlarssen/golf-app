@@ -177,6 +177,11 @@ const ALLOWED: Record<string, Allowed> = {
     receivers: ['admin', 'admin'],
     reason: 'gjeste-kravet (#1009): kallerne er gatet; bare id-en går videre',
   },
+  'lib/games/earlierRound.ts': {
+    receivers: ['admin'],
+    reason:
+      'et nytt forsøk på samme runde (#3199): adressene i kallerens egen runde sammenlignes med skjemaet; bare svaret på sammenligningen går videre',
+  },
   'lib/games/inviteToGame.ts': {
     receivers: ['getAdminClient()', 'getAdminClient()'],
     reason:

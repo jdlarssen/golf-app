@@ -24,7 +24,7 @@ describe('PublishForm', () => {
     for (const tries of [1, 2]) {
       fireEvent.submit(document.querySelector('form')!);
       await waitFor(() => expect(publishProductUpdateAction).toHaveBeenCalledTimes(tries));
-      expect(await screen.findByText('Klarte ikke å publisere. Prøv igjen om litt.')).toBeInTheDocument();
+      expect(await screen.findByText('Vi fikk ikke svar, så vi vet ikke om lanseringen kom ut. Trykk igjen, så blir det uansett bare én.')).toBeInTheDocument();
     }
     expect(vi.mocked(publishProductUpdateAction).mock.calls.map(([form]) => Object.fromEntries(form))).toEqual(
       Array(2).fill({ id: 'first', title: 'Cupen er her', body: 'Les mer.', link: '', cta_label: '' }),
@@ -37,7 +37,7 @@ it('PublishForm shows one message: the one from the page, until the form has a n
   render(<PublishForm formId="first" pageError="Du må fylle inn en tittel." />);
   expect(screen.getByText('Du må fylle inn en tittel.')).toBeInTheDocument();
   fireEvent.submit(document.querySelector('form')!);
-  expect(await screen.findByText('Klarte ikke å publisere. Prøv igjen om litt.')).toBeInTheDocument();
+  expect(await screen.findByText('Vi fikk ikke svar, så vi vet ikke om lanseringen kom ut. Trykk igjen, så blir det uansett bare én.')).toBeInTheDocument();
   expect(screen.queryByText('Du må fylle inn en tittel.')).not.toBeInTheDocument();
 });
 

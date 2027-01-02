@@ -50,19 +50,21 @@ export function isSuccessRedirect(error: unknown): boolean {
 }
 
 /**
- * Runs one save and tells `onResult` whether it succeeded. The result is
+ * Runs one save and tells `onResult` whether it succeeded, and with `leaving`
+ * that the page is on its way to where it was saved. The result is
  * returned and a thrown error is thrown on unchanged, so Next still handles
  * the redirect and an error boundary still sees a crash.
  */
 export async function settleSubmit<T extends { error?: string }>(
   run: () => Promise<T>,
-  onResult: (ok: boolean) => void,
+  onResult: (ok: boolean, leaving?: boolean) => void,
 ): Promise<T> {
   let result: T;
   try {
     result = await run();
   } catch (error) {
-    onResult(isSuccessRedirect(error));
+    if (isSuccessRedirect(error)) onResult(true, true);
+    else onResult(false);
     throw error;
   }
   onResult(!result.error);

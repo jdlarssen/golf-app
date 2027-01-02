@@ -86,6 +86,8 @@ const RECIPIENT_ID = '22222222-2222-2222-2222-222222222222';
 const GAME_ID = '33333333-3333-3333-3333-333333333333';
 
 /** Spill-raden `loadGameForInvite` leser. */
+const MADE = '2027-01-01T10:00:00+00:00';
+
 function gameRow(overrides: Record<string, unknown> = {}): QueryResult {
   return {
     data: {
@@ -95,6 +97,7 @@ function gameRow(overrides: Record<string, unknown> = {}): QueryResult {
       game_mode: 'stroke_play',
       group_id: null,
       mode_config: null,
+      created_at: MADE,
       ...overrides,
     },
     error: null,
@@ -603,6 +606,87 @@ describe('åpen invitasjon for samme adresse og runde', () => {
  * lages eller får ny frist som før, men mailen går ut først når spillet
  * publiseres (`sendHeldGameInvites`). Et publisert spill sender med en gang.
  */
+describe('`once`: the addresses of a new round, sent again by a second try', () => {
+  const taken = { data: null, error: { code: '23505', message: 'duplicate key' } };
+  const idOf = (client: ReturnType<typeof buildSupabaseMock>) =>
+    (client.__fromCalls.find((c) => c.method === 'insert' && c.table === 'invitations')?.args[0] as { id?: string }).id;
+
+  it('an invitation that is there gets no second mail and no new deadline', async () => {
+    const { result } = await invite(
+      [gameRow(), { data: { id: 'invitation-1', token: 't', expires_at: '2027-05-01T00:00:00Z' }, error: null }],
+      { once: true },
+    );
+    expect(result).toEqual({ ok: true, kind: 'sent', email: 'ny@example.com' });
+    expect(sendInviteNotificationMock).not.toHaveBeenCalled();
+    expect(adminSupabaseMock.__fromCalls.some((c) => c.method === 'update')).toBe(false);
+  });
+
+  it('two tries at once write the same row, and the one that came last sends nothing', async () => {
+    const first = await invite([gameRow(), { data: null, error: null }, { data: { id: 'x' }, error: null }], { once: true });
+    expect(sendInviteNotificationMock).toHaveBeenCalledTimes(1);
+    const second = await invite([gameRow(), { data: null, error: null }, taken], { once: true });
+    expect(second.result).toEqual({ ok: true, kind: 'sent', email: 'ny@example.com' });
+    expect(sendInviteNotificationMock).toHaveBeenCalledTimes(1);
+    expect(idOf(second.client)).toBe(idOf(first.client));
+    expect(idOf(first.client)).toMatch(/^[0-9a-f-]{36}$/);
+    // Without `once` the row gets an id of its own, and a clash is a failure.
+    const other = await invite([gameRow(), { data: null, error: null }, taken]);
+    expect(other.result).toEqual({ ok: false, reason: 'invite_failed' });
+    expect(idOf(other.client)).toBeUndefined();
+  });
+
+  const count = (n: number) => ({ data: null, error: null, count: n }) as QueryResult;
+  const account = { data: { id: RECIPIENT_ID }, error: null };
+  const nobody = { data: null, error: null };
+  const joined = (client: ReturnType<typeof buildSupabaseMock>) =>
+    client.__fromCalls.some((c) => c.method === 'insert' && c.table === 'game_players');
+
+  it('a known player is told once', async () => {
+    adminSupabaseMock = buildSupabaseMock([account, count(0), count(0), count(0)]);
+    const { client } = await invite([gameRow(), nobody], { once: true });
+    expect(joined(client)).toBe(true);
+    expect(notifyInvitedToGameMock).toHaveBeenCalledWith(expect.objectContaining({ once: true }));
+  });
+
+  it.each([
+    ['was told', [count(0), count(0), count(1)]],
+    ['was invited before the account was made', [count(1), count(0), count(0)]],
+  ])('a known player who %s and has left the round is not put back', async (_label, reached) => {
+    adminSupabaseMock = buildSupabaseMock([account, ...reached]);
+    const { client, result } = await invite([gameRow(), nobody], { once: true });
+    expect(result).toEqual({ ok: true, kind: 'added', email: 'ny@example.com' });
+    expect(joined(client)).toBe(false);
+    expect(notifyInvitedToGameMock).not.toHaveBeenCalled();
+    const asked = (table: string) =>
+      adminSupabaseMock.__fromCalls.filter((c) => c.table === table && c.method !== 'select').map((c) => [c.method, ...c.args]);
+    // Any invitation to the address, accepted or not.
+    expect(asked('invitations')).toEqual([['eq', 'game_id', GAME_ID], ['filter', 'email', 'imatch', expect.any(String)]]);
+    // Any notification of this round, not of one that was deleted.
+    expect(asked('notifications')).toEqual([
+      ['eq', 'kind', 'invite'], ['eq', 'user_id', RECIPIENT_ID], ['eq', 'payload->>game_id', GAME_ID], ['gte', 'created_at', MADE],
+    ]);
+  });
+
+  it('when it cannot be read who has been told, nobody is put in or told', async () => {
+    adminSupabaseMock = buildSupabaseMock([account, count(0), count(0), { data: null, error: { message: 'down' } }]);
+    await expect(invite([gameRow(), nobody], { once: true })).rejects.toBeTruthy();
+    expect(notifyInvitedToGameMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a known player', account, [count(0), count(1), count(0)], [count(0), count(0), count(0)]],
+    ['an unknown address', nobody, [count(1)], [count(0)]],
+  ])('the round is full because the first try filled it: %s who is in is no failure', async (_label, who, reached, not) => {
+    const game = gameRow({ game_mode: 'best_ball' });
+    adminSupabaseMock = buildSupabaseMock([who, ...reached]);
+    expect((await invite([game, count(40)], { once: true })).result).toMatchObject({ ok: true });
+    adminSupabaseMock = buildSupabaseMock([who, ...not]);
+    expect((await invite([game, count(40)], { once: true })).result).toEqual({ ok: false, reason: 'game_full' });
+    expect(sendInviteNotificationMock).not.toHaveBeenCalled();
+    expect(notifyInvitedToGameMock).not.toHaveBeenCalled();
+  });
+});
+
 describe('et utkast holder e-posten (#2445)', () => {
   const openInvite = {
     data: { id: 'invitation-1', token: 'token-1', expires_at: '2020-01-01T00:00:00.000Z' },

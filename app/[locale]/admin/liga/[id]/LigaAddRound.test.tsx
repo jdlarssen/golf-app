@@ -46,7 +46,7 @@ describe('LigaAddRound — one press, one round', () => {
     render(<LigaAddRound leagueId="l1" formId="first" />);
     fireEvent.change(field('label'), { target: { value: 'Mai' } });
     fireEvent.submit(document.querySelector('form')!);
-    expect(await screen.findByText('Klarte ikke å legge til runden. Prøv igjen.')).toBeInTheDocument();
+    expect(await screen.findByText('Vi fikk ikke svar, så vi vet ikke om runden ble lagt til. Trykk igjen, så blir det uansett bare én runde.')).toBeInTheDocument();
     expect(field('label').value).toBe('Mai');
     fireEvent.submit(document.querySelector('form')!);
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());

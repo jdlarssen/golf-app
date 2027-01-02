@@ -11,6 +11,7 @@ type GameRow = {
   scheduled_tee_off_at?: string | null;
   tee_interval_minutes?: number | null;
   timezone?: string;
+  created_at?: string;
 };
 type UserRow = { id: string; name: string | null; email: string | null };
 
@@ -95,6 +96,30 @@ describe('notifyInvitedToGame', () => {
         invited_by_name: 'Jørgen',
       },
     });
+  });
+
+  it('`once` gives the same id every time for the same player and round', async () => {
+    gameMock.mockResolvedValue({ data: { id: GAME_ID, name: 'Vinter-cup', status: 'scheduled' }, error: null });
+    userMock.mockResolvedValue({ data: { id: INVITER_ID, name: 'Ola', email: null }, error: null });
+    const { notifyInvitedToGame } = await import('./notifyInvitedToGame');
+    for (const recipientUserId of [RECIPIENT_ID, RECIPIENT_ID, INVITER_ID]) {
+      await notifyInvitedToGame({ recipientUserId, gameId: GAME_ID, inviterUserId: INVITER_ID, once: true });
+    }
+    const ids = notifyMock.mock.calls.map(([call]) => (call as { id?: string }).id);
+    expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[0]);
+  });
+
+  it('`once` is for the round itself: one made again with the same id is told of', async () => {
+    userMock.mockResolvedValue({ data: { id: INVITER_ID, name: 'Ola', email: null }, error: null });
+    const { notifyInvitedToGame } = await import('./notifyInvitedToGame');
+    for (const created_at of ['2027-01-01T10:00:00+00:00', '2027-01-01T11:00:00+00:00']) {
+      gameMock.mockResolvedValueOnce({ data: { id: GAME_ID, name: 'Vinter-cup', status: 'scheduled', created_at }, error: null });
+      await notifyInvitedToGame({ recipientUserId: RECIPIENT_ID, gameId: GAME_ID, inviterUserId: INVITER_ID, once: true });
+    }
+    const [first, second] = notifyMock.mock.calls.map(([call]) => (call as { id?: string }).id);
+    expect(second).not.toBe(first);
   });
 
   it('inviter mangler navn: bruker maskert e-post i invited_by_name (#2271)', async () => {

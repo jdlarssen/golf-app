@@ -166,6 +166,7 @@ describe('POST — utsendingen', () => {
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({ invited: 1 });
     expect(notifyMock).toHaveBeenCalledExactlyOnceWith({
+      id: expect.any(String),
       userId: OLA,
       kind: 'invite',
       payload: expect.objectContaining({ game_id: GAME_ID, game_name: 'Tirsdagsrunden' }),

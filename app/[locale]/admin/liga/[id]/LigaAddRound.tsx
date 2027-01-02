@@ -1,14 +1,14 @@
 'use client';
 
 import { useActionState, useId } from 'react';
-import { unstable_rethrow } from 'next/navigation';
+import { rethrowUnlessLost } from '@/lib/forms/rethrowUnlessLost';
 import { useTranslations } from 'next-intl';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { addLeagueRound, type LeagueActionError } from '@/lib/league/actions';
 
 type State = LeagueActionError & { id: string; typed?: { label: string; opensAt: string; closesAt: string } };
 
-const KNOWN_ERRORS = ['missing', 'window', 'not_found', 'insert_failed', 'round_in_past', 'already_added'] as const;
+const KNOWN_ERRORS = ['missing', 'window', 'not_found', 'insert_failed', 'round_in_past', 'already_added', 'no_answer'] as const;
 
 /**
  * Manual "add round" control — complements the frequency-generated rounds and
@@ -26,11 +26,11 @@ export function LigaAddRound({ leagueId, formId }: { leagueId: string; formId: s
 
   const [state, action] = useActionState(
     async (prev: State, formData: FormData): Promise<State> => {
-      let error = 'insert_failed';
+      let error = 'no_answer';
       try {
         ({ error } = await addLeagueRound(formData));
       } catch (err) {
-        unstable_rethrow(err);
+        rethrowUnlessLost(err);
         console.error('[LigaAddRound] no answer', err);
       }
       if (!error || error === 'already_added') return { error, id: crypto.randomUUID() };

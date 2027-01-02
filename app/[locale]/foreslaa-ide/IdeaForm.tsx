@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState } from 'react';
-import { unstable_rethrow } from 'next/navigation';
+import { rethrowUnlessLost } from '@/lib/forms/rethrowUnlessLost';
 import { useTranslations } from 'next-intl';
 import { Banner } from '@/components/ui/Banner';
 import { SubmitButton } from '@/components/ui/SubmitButton';
@@ -14,7 +14,7 @@ type Props = {
   /** What the server said about the last try, from the address. */
   pageError?: 'errorRate' | 'errorEmpty';
 };
-type State = { id: string; text?: string; error?: 'errorSend' | 'errorAlreadySent' };
+type State = { id: string; text?: string; error?: 'errorNoAnswer' | 'errorAlreadySent' };
 
 /**
  * The idea box. `formId` becomes the id of the row, so two presses send one idea.
@@ -38,9 +38,9 @@ function FormForCourse({ formId, courseSlug, prefill, pageError }: Props) {
         const answer = await submitIdea(formData);
         return answer ? { id: crypto.randomUUID(), text, error: 'errorAlreadySent' } : prev;
       } catch (err) {
-        unstable_rethrow(err);
+        rethrowUnlessLost(err);
         console.error('[IdeaForm] no answer', err);
-        return { id: prev.id, text, error: 'errorSend' };
+        return { id: prev.id, text, error: 'errorNoAnswer' };
       }
     },
     { id: formId },

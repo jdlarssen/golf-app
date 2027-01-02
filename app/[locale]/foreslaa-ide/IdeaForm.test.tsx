@@ -28,7 +28,7 @@ describe('IdeaForm — one press, one idea', () => {
     render(<IdeaForm formId="first" />);
     fireEvent.change(field('text'), { target: { value: 'Mørk modus' } });
     submit();
-    expect(await screen.findByText('Klarte ikke å sende. Prøv igjen.')).toBeInTheDocument();
+    expect(await screen.findByText('Vi fikk ikke svar, så vi vet ikke om det du skrev, kom fram. Trykk igjen, så blir det uansett bare sendt én gang.')).toBeInTheDocument();
     expect(field('text').value).toBe('Mørk modus');
 
     fireEvent.change(field('text'), { target: { value: 'Mørk modus om kvelden' } });
@@ -55,7 +55,7 @@ describe('IdeaForm — the form belongs to the course', () => {
     const view = render(<IdeaForm formId="first" {...A} />);
     fireEvent.change(field('text'), { target: { value: 'Om banen Bogstad: hull 7 er par 4' } });
     submit();
-    await screen.findByText('Klarte ikke å sende. Prøv igjen.');
+    await screen.findByText('Vi fikk ikke svar, så vi vet ikke om det du skrev, kom fram. Trykk igjen, så blir det uansett bare sendt én gang.');
     return view;
   }
 
@@ -67,7 +67,7 @@ describe('IdeaForm — the form belongs to the course', () => {
     rerender(<IdeaForm formId="second" {...props} />);
     expect(field('id').value).toBe('second');
     expect(field('text').value).toBe(text);
-    expect(screen.queryByText('Klarte ikke å sende. Prøv igjen.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Vi fikk ikke svar, så vi vet ikke om det du skrev, kom fram. Trykk igjen, så blir det uansett bare sendt én gang.')).not.toBeInTheDocument();
   });
 
   it('the same course keeps the id, the text and the message', async () => {
@@ -75,7 +75,7 @@ describe('IdeaForm — the form belongs to the course', () => {
     rerender(<IdeaForm formId="second" {...A} />);
     expect(field('id').value).toBe('first');
     expect(field('text').value).toBe('Om banen Bogstad: hull 7 er par 4');
-    expect(screen.getByText('Klarte ikke å sende. Prøv igjen.')).toBeInTheDocument();
+    expect(screen.getByText('Vi fikk ikke svar, så vi vet ikke om det du skrev, kom fram. Trykk igjen, så blir det uansett bare sendt én gang.')).toBeInTheDocument();
   });
 });
 
@@ -84,7 +84,7 @@ it('IdeaForm shows one message: the one from the page, until the form has a newe
   render(<IdeaForm formId="first" pageError="errorEmpty" />);
   expect(screen.getByText('Du må skrive noe før du sender inn.')).toBeInTheDocument();
   submit();
-  expect(await screen.findByText('Klarte ikke å sende. Prøv igjen.')).toBeInTheDocument();
+  expect(await screen.findByText('Vi fikk ikke svar, så vi vet ikke om det du skrev, kom fram. Trykk igjen, så blir det uansett bare sendt én gang.')).toBeInTheDocument();
   expect(screen.queryByText('Du må skrive noe før du sender inn.')).not.toBeInTheDocument();
 });
 

@@ -19,7 +19,8 @@ import { notifyInvitedToGame } from '@/lib/notifications/notifyInvitedToGame';
 // `invite`-varsel for runden, hoppes over. Et nytt forsøk etter et nettbrudd gir
 // derfor ingen doble varsler, og et andre kall svarer `invited: 0`. Dedupen ser
 // på varsel-radene, og `notify()` skriver alltid en rad, så et vellykket varsel
-// er alltid synlig for neste kall.
+// er alltid synlig for neste kall. To kall samtidig skriver samme rad (`once`),
+// så bare det ene sender.
 //
 // **Authz ligger hos kalleren.** Modulen leser og varsler med admin-klienten og
 // spør aldri hvem som ringer. Ruta gater med `authenticatedUserId` +
@@ -56,9 +57,9 @@ export async function notifyRosterInvites(params: {
 
   const { data: game, error: gameError } = await admin
     .from('games')
-    .select('status, created_by')
+    .select('status, created_by, created_at')
     .eq('id', gameId)
-    .maybeSingle<{ status: GameStatus; created_by: string | null }>();
+    .maybeSingle<{ status: GameStatus; created_by: string | null; created_at: string }>();
   if (gameError) throw gameError;
   if (!game) return { ok: false, reason: 'not_found' };
   // Samme lås som «Inviter»: et invite-varsel etter start peker på en runde
@@ -87,6 +88,8 @@ export async function notifyRosterInvites(params: {
     .select('user_id')
     .eq('kind', 'invite')
     .eq('payload->>game_id', gameId)
+    // A round made again with the same id is another round.
+    .gte('created_at', game.created_at)
     .in('user_id', candidates)
     .returns<{ user_id: string }[]>();
   if (alreadyError) throw alreadyError;
@@ -98,7 +101,7 @@ export async function notifyRosterInvites(params: {
   // lag, så én spiller som feiler aldri stopper varselet til de andre.
   const results = await Promise.allSettled(
     recipients.map((recipientUserId) =>
-      notifyInvitedToGame({ recipientUserId, gameId, inviterUserId }),
+      notifyInvitedToGame({ recipientUserId, gameId, inviterUserId, once: true }),
     ),
   );
   results.forEach((r, i) => {

@@ -152,6 +152,8 @@ export type WizardDraft = {
    * list (empty when missing or invalid), so the version is not bumped.
    */
   inviteEmails?: string[];
+  /** The id of the round, from the first try to save it until it is known to be there. */
+  roundId?: string;
   values: PersistedInitialValues;
 };
 
@@ -547,6 +549,20 @@ export function loadWizardDraft(
   return envelope.context === context ? envelope.draft : null;
 }
 
+/** Takes the round's id out of the stored draft, and leaves the rest as it was last written. */
+export function forgetStoredRoundId(key: string): void {
+  const store = storage();
+  try {
+    const raw = store?.getItem(key);
+    const envelope = raw ? parseEnvelope(raw) : null;
+    if (!envelope) return;
+    envelope.draft.roundId = undefined;
+    store?.setItem(key, JSON.stringify(envelope));
+  } catch {
+    // As when it is written: what is filled in still stands on the screen.
+  }
+}
+
 function parseEnvelope(raw: string): StoredEnvelope | null {
   let parsed: unknown;
   try {
@@ -578,6 +594,7 @@ function parseEnvelope(raw: string): StoredEnvelope | null {
         draft.inviteEmails.every((e: unknown) => typeof e === 'string')
           ? draft.inviteEmails
           : [],
+      roundId: typeof draft.roundId === 'string' ? draft.roundId : undefined,
       values: draft.values,
     },
     resume: parseResume(e.resume),
