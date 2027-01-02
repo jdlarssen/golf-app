@@ -129,9 +129,9 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
       );
     }
 
-    // `reminded` er antall MÅL, ikke antall leverte mail: mail og push er
-    // best-effort i kjernen, og én død adresse skal ikke bli en 500 som får
-    // arrangøren til å purre om igjen.
+    // `reminded` er hvor mange som fikk varselet i appen. Push og mail går etter
+    // det, så en død adresse endrer ikke tallet. Kom ingen av varslene inn, har
+    // kjernen kastet (500): da gikk det heller ikke ut push eller mail.
     return NextResponse.json({ reminded: result.reminded });
   } catch (err) {
     console.error(`[${LOG_PREFIX}] remind threw`, err);

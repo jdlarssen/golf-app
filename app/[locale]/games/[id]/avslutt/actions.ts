@@ -28,7 +28,8 @@ export async function remindMissingPlayers(gameId: string) {
   // `/games/[id]?error=not_active`; er det borte, svarer den `notFound()`.
   // Å speile de meldingene her hadde gitt dem et fjerde hjem for ingenting.
   redirect({
-    href: result.ok ? `${finishPath}?status=reminded` : finishPath,
+    // Nobody left to remind: the page shows the new list, not «Purret».
+    href: result.ok && result.reminded > 0 ? `${finishPath}?status=reminded` : finishPath,
     locale,
   });
 }

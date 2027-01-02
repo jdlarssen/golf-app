@@ -477,7 +477,7 @@ describe('sendReminders — sending', () => {
     });
   });
 
-  it('teller alle målene selv om én påminnelse feiler', async () => {
+  it('teller bare dem som fikk varselet når én påminnelse feiler', async () => {
     db.players = [player('a'), player('b'), player('c')];
     db.scores = [...holes('a', 18), ...holes('b', 18), ...holes('c', 18)];
     reminderMock.mockImplementation(async (opts) => {
@@ -489,9 +489,16 @@ describe('sendReminders — sending', () => {
     // hele purringen til en feil.
     await expect(sendReminders(GAME_ID)).resolves.toEqual({
       ok: true,
-      reminded: 3,
+      reminded: 2,
     });
     expect(remindedUserIds()).toEqual(['a', 'b', 'c']);
+  });
+
+  it('kaster når ingen av varslene kom inn, så svaret ikke er «purret»', async () => {
+    reminderMock.mockResolvedValue(false);
+
+    await expect(sendReminders(GAME_ID)).rejects.toThrow('no reminder landed');
+    expect(writes()).toEqual([]);
   });
 });
 
