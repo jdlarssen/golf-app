@@ -69,6 +69,7 @@ import {
   teamFormMeta,
 } from '../../lib/teamSignupCopy';
 import { useReadAloud } from '../../lib/useReadAloud';
+import { useStackedText } from '../../lib/useStackedText';
 import { useFixedBar } from '../FixedBar';
 import { KEYBOARD_SCROLL_PROPS, SearchScrollView, useBottomInsetUnlessKeyboard } from '../KeyboardInset';
 import { PickerMore } from '../PickerSearch';
@@ -148,6 +149,7 @@ export function TeamSignupForm({
   onStale: (afterFull: boolean) => void;
 }) {
   const { colors } = useTheme();
+  const stacked = useStackedText();
   const bottomInset = useBottomInsetUnlessKeyboard();
   const reducedMotion = useReducedMotion();
   const self = useOwnName();
@@ -357,8 +359,9 @@ export function TeamSignupForm({
       >
         {editing ? (
           <>
-            <View style={[styles.edit, { backgroundColor: colors.surface2 }]}>
+            <View style={[styles.edit, stacked && styles.editWraps, { backgroundColor: colors.surface2 }]}>
               <TextInput
+                maxFontSizeMultiplier={TITLE_TEXT_CAP}
                 value={draft}
                 onChangeText={setDraft}
                 autoFocus
@@ -368,7 +371,7 @@ export function TeamSignupForm({
                 // Leaving the field keeps a valid name, also without «Ferdig».
                 onBlur={finishEditing}
                 selectionColor={colors.primary}
-                style={[styles.editInput, { color: colors.text }]}
+                style={[styles.editInput, stacked ? styles.editInputLine : styles.editInputBeside, { color: colors.text }]}
                 testID="team-form-name-input"
               />
               <Text style={[styles.counter, { color: colors.muted }]} testID="team-form-name-count">
@@ -558,9 +561,13 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     borderRadius: 14,
   },
-  editInput: { flex: 1, fontSize: 24, fontFamily: EDIT_LINE.fontFamily, paddingVertical: 0 },
+  // Med stor skrift: feltet på egen linje, telleren og «Ferdig» under (#3044).
+  editWraps: { flexWrap: 'wrap', paddingVertical: 8 },
+  editInputBeside: { flex: 1 },
+  editInputLine: { flexGrow: 1, flexShrink: 1, flexBasis: '100%' },
+  editInput: { fontSize: 24, fontFamily: EDIT_LINE.fontFamily, paddingVertical: 0 },
   counter: { fontSize: 13, fontFamily: FONTS.sans, fontVariant: ['tabular-nums'] },
-  done: { minHeight: TAP, paddingHorizontal: 14, borderRadius: PILL, justifyContent: 'center' },
+  done: { minHeight: TAP, paddingVertical: 8, paddingHorizontal: 14, borderRadius: PILL, justifyContent: 'center' },
   doneText: { fontSize: 14, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   error: { ...interLine(13, 16, { multiline: true }), fontFamily: FONTS.sans, paddingTop: 6, paddingHorizontal: 20 },
   dockError: { ...interLine(13, 18, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
