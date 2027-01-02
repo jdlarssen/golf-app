@@ -6,6 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { cardStrokeGroups, type CardStrokeGroups } from '../../../../../lib/scorecard/cardStats';
 import type { ScorecardGrid } from '../../../../../lib/scorecard/scorecardGrid';
 import { CARD_STATS_TEXT, cardStatsSpoken } from '../../lib/cardStatsCopy';
+import { useStackedText } from '../../lib/useStackedText';
 import { FONTS, useTheme } from '../../theme';
 import { ScoreShape } from './ScoreShape';
 
@@ -16,15 +17,17 @@ const ORDER: readonly (keyof CardStrokeGroups)[] = ['eagle', 'birdie', 'par', 'b
 
 export function CardStats({ grid, testID }: { grid: ScorecardGrid; testID: string }) {
   const { colors } = useTheme();
+  // Med fem grupper er hver bare 50–60 pt bred, og med stor skrift deles ordene midt i.
+  const stacked = useStackedText();
   if (grid.totals.played === 0) return null;
   const groups = cardStrokeGroups(grid);
   const shown = ORDER.filter((key) => key !== 'eagle' || groups.eagle > 0);
   return (
-    <View style={styles.row} accessible accessibilityLabel={cardStatsSpoken(groups, shown)} testID={testID}>
+    <View style={stacked ? styles.list : styles.row} accessible accessibilityLabel={cardStatsSpoken(groups, shown)} testID={testID}>
       {shown.map((key) => (
-        <View key={key} style={styles.item} testID={`${testID}-${key}`}>
+        <View key={key} style={stacked ? styles.line : styles.item} testID={`${testID}-${key}`}>
           <ScoreShape strokes={PAR + SHAPE_OF[key]} par={PAR} display={groups[key]} size={30} toned tonedNumber />
-          <Text style={[styles.label, { color: colors.muted }]}>{CARD_STATS_TEXT.shown[key]}</Text>
+          <Text style={[styles.label, stacked && styles.beside, { color: colors.muted }]}>{CARD_STATS_TEXT.shown[key]}</Text>
         </View>
       ))}
     </View>
@@ -34,5 +37,8 @@ export function CardStats({ grid, testID }: { grid: ScorecardGrid; testID: strin
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', paddingTop: 18, gap: 4 },
   item: { flex: 1, alignItems: 'center', gap: 6 },
+  list: { flexDirection: 'column', paddingTop: 18, gap: 8 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   label: { fontSize: 12, lineHeight: 15, fontFamily: FONTS.sansMedium, textAlign: 'center' },
+  beside: { flexShrink: 1, textAlign: 'left' },
 });
