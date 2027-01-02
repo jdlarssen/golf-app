@@ -93,3 +93,14 @@ it('the receipt and the e-mail form stand in the same scope, so a refusal takes 
   const receipt = elements(inScope.find((el) => el.type === UntilRefused)?.props.children as ReactNode);
   expect(receipt.filter((el) => el.type === Banner).map((el) => el.props.children)).toEqual(['Invitasjonen er sendt.']);
 });
+
+it.each([
+  [['Nina'], { matesLocked: true }],
+  [[], undefined],
+])('the button to open a card knows that it is a guest\'s: %j', async (guests, guest) => {
+  state.source = null;
+  state.status = 'active';
+  state.guests = guests;
+  const page = elements(await CreatorSpillerePage({ params: Promise.resolve({ id: 'g1' }), searchParams: Promise.resolve({}) }));
+  expect(page.find((el) => el.type === ReopenScorecardButton)?.props.guest).toEqual(guest);
+});

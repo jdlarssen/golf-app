@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { cardModeOf } from '@/lib/scoring/modes/types';
+import { cardModeOf, sharesBallOnSomeHole } from '@/lib/scoring/modes/types';
 import { getTranslations, getLocale } from 'next-intl/server';
 import { getServerClient } from '@/lib/supabase/server';
 import { requireAdminOrCreator } from '@/lib/admin/auth';
@@ -260,6 +260,8 @@ export default async function CreatorSpillerePage({
   const outside = isPreStart && isCupRosterLocked ? await playersOutsideMatches(getAdminClient(), gameId, game) : new Set<string>();
   const canRemove = (id: string) => isPreStart && (!isCupRosterLocked || outside.has(id));
   const isActive = status === 'active';
+  // A cup group's card is open for all of them, and a shared card opens for the whole team.
+  const matesLocked = !game.is_round_card && !sharesBallOnSomeHole(cardModeOf(game.game_mode, game.mode_config));
   const canWithdraw = supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config));
   // Same cap as the signup link and the add actions, over active players (#2059).
   const playerCap = organizerPlayerCap(game.game_mode, game.mode_config);
@@ -633,6 +635,7 @@ export default async function CreatorSpillerePage({
                         <ReopenScorecardButton
                           reopenAction={reopenScorecard.bind(null, gameId, p.user_id)}
                           playerName={playerName(p)}
+                          guest={p.users?.is_guest ? { matesLocked } : undefined}
                         />
                       )}
                     </div>
