@@ -8,6 +8,7 @@ import {
   isBoardLeader,
   placeKind,
   sentenceName,
+  stripShowsPlace,
   totalLabel,
   visibleBoardRows,
 } from './boardRules';
@@ -161,5 +162,17 @@ describe('boardShowsPlace (#2712)', () => {
   });
   it('a league flight never does (#2850)', () => {
     expect(boardShowsPlace({ holesPlayed: 3, leagueFlight: true })).toBe(false);
+  });
+});
+
+// #3209: a round alone has no place, in or outside a league.
+describe('stripShowsPlace', () => {
+  it.each([
+    [2, false, true],
+    [1, false, false],
+    [1, true, false],
+    [4, true, false],
+  ])('%i in the field, league %s → %s', (fieldSize, leagueFlight, expected) => {
+    expect(stripShowsPlace({ leagueFlight }, fieldSize)).toBe(expected);
   });
 });

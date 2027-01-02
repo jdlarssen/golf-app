@@ -335,9 +335,36 @@ describe('soloBoardFor — live, ligaflight (#2712, #2850)', () => {
     expect(model.strip?.text).toBe('14 poeng');
   });
 
-  it('samme runde utenfor en liga viser plassen', () => {
+  it('alene utenfor en liga: stripa sier poengene, og raden står som før (#3209)', () => {
     const model = live(null);
     expect(model.rows[0]).toMatchObject({ place: '1', leader: true });
-    expect(model.strip?.text).toBe('1. plass');
+    expect(model.strip?.text).toBe('14 poeng');
+  });
+
+  const withMate = (mate: Parameters<typeof homePlayer>[0]) =>
+    soloBoardFor({
+      bundle: homeBundle({ players: [players[1], homePlayer(mate)] }),
+      scores: holeScores('g-live', ME, 7, 4),
+      userId: ME,
+    })!.strip?.text;
+
+  it('er det flere i runden, står plassen, også før de andre har startet (#3209)', () => {
+    expect(withMate({ userId: 'marte', name: 'Marte Lie' })).toBe('1. plass');
+  });
+
+  it('har alle de andre trukket seg, er du alene (#3209)', () => {
+    expect(withMate({ userId: 'marte', name: 'Marte Lie', withdrawnAt: '2026-10-01T10:00:00.000Z' })).toBe('14 poeng');
+  });
+
+  it('alene i modifisert stableford: poeng under null har langt minus (#3209)', () => {
+    const model = soloBoardFor({
+      bundle: homeBundle({
+        game: { gameMode: 'modified_stableford', modeConfig: { kind: 'modified_stableford', team_size: 1, points_table: 'modified' } },
+        players: [players[1]],
+      }),
+      scores: holeScores('g-live', ME, 2, 9),
+      userId: ME,
+    })!;
+    expect(model.strip?.text).toMatch(/^−\d+ poeng$/);
   });
 });

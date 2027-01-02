@@ -23,10 +23,12 @@ import {
   isBoardLeader,
   placeKind,
   sentenceName,
+  stripShowsPlace,
   totalLabel,
   type BoardPlaceRow,
   type BoardRowSrPart,
 } from '../../../../lib/leaderboard/boardRules';
+import { formatSignedPoints } from '../../../../lib/leaderboard/vsPar';
 import {
   viewerStanding,
   type LiveBoardRow,
@@ -196,7 +198,7 @@ export function srPartText(part: BoardRowSrPart, note: string | null): string | 
         case 'none':
           return BOARD_TEXT.srNoTotal;
         case 'points':
-          return formatMessage(BOARD_TEXT.srPoints, { total: total.value });
+          return formatMessage(BOARD_TEXT.srPoints, { total: formatSignedPoints(total.value) });
         case 'net':
           return formatMessage(BOARD_TEXT.srNet, { total: total.value });
         case 'even':
@@ -328,10 +330,11 @@ function liveBoard(
             });
     strip = {
       kicker: BOARD_TEXT.stripKicker,
-      // #2712, #2850: en ligaflight sier stripa poengene, ikke «1. plass».
-      text: board.leagueFlight
-        ? (srPartText({ key: 'total', total: boardTotalSr(board.unit, standing.total) }, null) ?? '')
-        : [stripPlace(standing), behind].filter(Boolean).join(' · '),
+      // #2712, #2850, #3209: i en ligaflight, og når du er alene i runden, sier
+      // stripa poengene, ikke «1. plass».
+      text: stripShowsPlace(board, standing.fieldSize)
+        ? [stripPlace(standing), behind].filter(Boolean).join(' · ')
+        : (srPartText({ key: 'total', total: boardTotalSr(board.unit, standing.total) }, null) ?? ''),
       action: stripAction(action),
     };
   }

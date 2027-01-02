@@ -17,6 +17,7 @@ import { TeamBoard, type TeamBoardProps } from './TeamBoardRows';
 import {
   boardShowsPlace,
   isBoardLeader,
+  stripShowsPlace,
   totalLabel,
   visibleBoardRows,
 } from '@/lib/leaderboard/boardRules';
@@ -338,7 +339,7 @@ function Strip({
   unit: LiveBoardUnit;
   rows: LiveBoardRow[];
   displayName: (row: LiveBoardRow) => string;
-  /** #2712: a league flight says the score, not a place. */
+  /** #2712: a league flight says the score, not a place. So does a round alone (#3209). */
   leagueFlight: boolean;
 }) {
   const t = useTranslations('leaderboard.board');
@@ -351,7 +352,11 @@ function Strip({
   return (
     <StripFrame
       kicker={t('stripKicker')}
-      text={leagueFlight ? totalSr(t, unit, standing.total) : [place, behind].filter(Boolean).join(' · ')}
+      text={
+        stripShowsPlace({ leagueFlight }, standing.fieldSize)
+          ? [place, behind].filter(Boolean).join(' · ')
+          : totalSr(t, unit, standing.total)
+      }
       action={strip}
       rank={standing.rank}
       gap={standing.gap}

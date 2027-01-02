@@ -148,10 +148,17 @@ describe('LiveBoard — a league flight (#2712, #2850)', () => {
     expect(strip.textContent).not.toMatch(/plass/);
   });
 
-  it('a field of one outside a league keeps its place', () => {
+  it('a field of one outside a league: the strip says the score, the row is as before (#3209)', () => {
     render(<LiveBoard {...alone(false)} />);
     expect(screen.getByTestId('board-place')).toHaveAttribute('data-leader', 'true');
-    expect(screen.getByTestId('board-strip').textContent).toContain('1. plass');
+    const strip = screen.getByTestId('board-strip');
+    expect(strip.textContent).toContain('20 poeng');
+    expect(strip.textContent).not.toMatch(/plass/);
+  });
+
+  it('a field of one below zero has the long minus sign (#3209)', () => {
+    render(<LiveBoard {...props({ viewerUserId: 'u1' }, { rows: [{ ...rows(1)[0], total: -3 }] })} />);
+    expect(screen.getByTestId('board-strip').textContent).toContain('−3 poeng');
   });
 });
 
