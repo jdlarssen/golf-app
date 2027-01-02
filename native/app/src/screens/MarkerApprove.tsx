@@ -34,8 +34,9 @@ import { useLatestLoad } from '../lib/useLatestLoad';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { useOnReturn } from '../lib/useOnReturn';
 import { useReadAloud } from '../lib/useReadAloud';
+import { useStackedText } from '../lib/useStackedText';
 import type { ScreenProps } from '../navigation';
-import { FONTS, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
+import { CTA_TEXT_CAP, FONTS, fraunces, interLine, useTheme, TITLE_TEXT_CAP } from '../theme';
 import { SearchScrollView } from '../components/KeyboardInset';
 import { NoticeText } from '../components/NoticeText';
 
@@ -60,6 +61,8 @@ export function MarkerApprove(props: ScreenProps<'MarkerApprove'>) {
 
 function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
   const { colors, ui } = useTheme();
+  const stacked = useStackedText();
+  const action = stacked ? styles.actionStacked : styles.action;
   const insets = useSafeAreaInsets();
   const { leagueId, gameId, userId: playerUserId } = route.params;
   // #2201: flaten for markørens varsel. #2759: det står til kortet er godkjent eller
@@ -244,24 +247,24 @@ function MarkerCard({ route, navigation }: ScreenProps<'MarkerApprove'>) {
         </View>
 
         {pending ? (
-          <View style={styles.actions}>
+          <View style={[styles.actions, stacked ? styles.actionsStacked : null]} testID="marker-actions">
             <Tap
-              style={[ui.button, styles.action]}
+              style={[ui.button, action]}
               onPress={() => void answer('approve')}
               disabled={locked}
               accessibilityRole="button"
               testID="marker-approve"
             >
-              <Text style={ui.buttonText}>{busy === 'approve' ? APPROVE_TEXT.working : APPROVE_TEXT.approve}</Text>
+              <Text maxFontSizeMultiplier={CTA_TEXT_CAP} style={ui.buttonText}>{busy === 'approve' ? APPROVE_TEXT.working : APPROVE_TEXT.approve}</Text>
             </Tap>
             <Tap
-              style={[ui.buttonSecondary, styles.action]}
+              style={[ui.buttonSecondary, action]}
               onPress={() => setRejecting(true)}
               disabled={locked}
               accessibilityRole="button"
               testID="marker-reject"
             >
-              <Text style={ui.buttonSecondaryText}>{APPROVE_TEXT.sendBack}</Text>
+              <Text maxFontSizeMultiplier={CTA_TEXT_CAP} style={ui.buttonSecondaryText}>{APPROVE_TEXT.sendBack}</Text>
             </Tap>
           </View>
         ) : (
@@ -305,5 +308,8 @@ const styles = StyleSheet.create({
   cardWrap: { paddingHorizontal: 20 },
   actions: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, marginTop: 16 },
   action: { flex: 1, minHeight: 48, paddingVertical: 8, marginTop: 0 },
+  // Som på «Godkjenn»: med stor skrift har hver knapp hele bredden.
+  actionsStacked: { flexDirection: 'column' },
+  actionStacked: { minHeight: 48, paddingVertical: 8, marginTop: 0 },
   state: { paddingHorizontal: 20, marginTop: 16 },
 });
