@@ -39,6 +39,7 @@ import {
 } from '../../lib/holesCopy';
 import { fallbackTeamName } from '../../lib/teamDisplay';
 import { DISC_TEXT_CAP, FONTS, fraunces, frauncesFamily, TAP, useTheme, type ThemeColors } from '../../theme';
+import { RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
 import { ScoreShape } from '../scorecard/ScoreShape';
 import { holesStyles } from './holesShared';
 
@@ -49,9 +50,6 @@ const TONE: Record<VsParTone, { bg: keyof ThemeColors; fg: keyof ThemeColors }> 
   over1: { bg: 'scoreOver1Bg', fg: 'scoreOver1Fg' },
   over2: { bg: 'scoreOver2Bg', fg: 'scoreOver2Fg' },
 };
-
-/** #3199: a player's numbers share the line with the hole and the team. Above this they do not fit at 320. */
-const ROW_TEXT_CAP = 2;
 
 /** Mot par i en pille i tonen, eller «—» dempet uten verdi. */
 function VsParPill({
@@ -71,7 +69,7 @@ function VsParPill({
       style={[styles.pill, { minWidth }, tone !== null && { backgroundColor: colors[TONE[tone].bg] }]}
       testID={testID}
     >
-      <Text maxFontSizeMultiplier={ROW_TEXT_CAP} style={[styles.pillText, ui.num, { color: tone !== null ? colors[TONE[tone].fg] : colors.muted }]}>
+      <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.pillText, ui.num, { color: tone !== null ? colors[TONE[tone].fg] : colors.muted }]}>
         {formatVsPar(value)}
       </Text>
     </View>
@@ -207,11 +205,11 @@ function NineTable({ nine, label, summary }: { nine: BestBallNine; label: string
           testID={`hole-by-hole-summary-${nine.key}`}
         >
           <View style={styles.holeCol}>
-            <Text maxFontSizeMultiplier={ROW_TEXT_CAP} style={[styles.summaryLabel, { color: colors.muted }]}>{summary}</Text>
-            <Text maxFontSizeMultiplier={ROW_TEXT_CAP} style={[styles.parText, ui.num, { color: colors.muted }]}>{`P${nine.par}`}</Text>
+            <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.summaryLabel, { color: colors.muted }]}>{summary}</Text>
+            <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.parText, ui.num, { color: colors.muted }]}>{`P${nine.par}`}</Text>
           </View>
           <View style={styles.flex} />
-          <Text maxFontSizeMultiplier={ROW_TEXT_CAP} style={[styles.teamNet, ui.num, { color: colors.text }]}>{nine.net}</Text>
+          <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.teamNet, ui.num, { color: colors.text }]}>{nine.net}</Text>
           <View style={styles.summaryPill}>
             <VsParPill value={nine.vsPar} tone={nine.tone} minWidth={40} />
           </View>
@@ -229,9 +227,9 @@ function HoleRow({ row, first }: { row: BestBallHoleRow; first: boolean }) {
       testID={`hole-by-hole-card-${row.holeNumber}`}
     >
       <View style={styles.holeCol}>
-        <Text maxFontSizeMultiplier={ROW_TEXT_CAP} style={[styles.holeNumber, ui.num, { color: colors.text }]}>{row.holeNumber}</Text>
+        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.holeNumber, ui.num, { color: colors.text }]}>{row.holeNumber}</Text>
         <Text
-          maxFontSizeMultiplier={ROW_TEXT_CAP}
+          maxFontSizeMultiplier={RESULT_TEXT_CAP}
           style={[styles.parText, ui.num, { color: colors.muted }]}
           // VoiceOver leser ikke etiketter på tekst inni tekst, så stjernas
           // forklaring (webbens `aria-label` på `<sup>`) står på «P4» selv.
@@ -280,7 +278,7 @@ function HoleRow({ row, first }: { row: BestBallHoleRow; first: boolean }) {
               <ScoreShape strokes={cell.gross} par={cell.par} size={28} toned />
             )}
             <Text
-              maxFontSizeMultiplier={ROW_TEXT_CAP}
+              maxFontSizeMultiplier={RESULT_TEXT_CAP}
               style={[
                 styles.net,
                 ui.num,
@@ -298,7 +296,7 @@ function HoleRow({ row, first }: { row: BestBallHoleRow; first: boolean }) {
       </View>
 
       <View style={styles.teamCol}>
-        <Text maxFontSizeMultiplier={ROW_TEXT_CAP} style={[styles.teamNet, ui.num, { color: colors.text }]} testID={`hole-by-hole-team-net-${row.holeNumber}`}>
+        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.teamNet, ui.num, { color: colors.text }]} testID={`hole-by-hole-team-net-${row.holeNumber}`}>
           {row.teamNet ?? '–'}
         </Text>
         <VsParPill value={row.teamVsPar} tone={row.teamTone} minWidth={40} />
