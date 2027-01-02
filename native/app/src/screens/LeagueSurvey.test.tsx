@@ -194,6 +194,10 @@ describe('«Opprett spill» i kvitteringen', () => {
     await press('survey-forward');
     expect(screen.getByTestId('survey-create-game')).toHaveTextContent('Opprett spill');
     expectTouchTarget(screen.getByTestId('survey-create-game').props);
+    // Hele teksten på én linje: 94,7 bredt i 16 pt, og 214 inni knappen på en skjerm som er 320 bred.
+    const { maxFontSizeMultiplier: cap } = screen.getByText('Opprett spill').props;
+    expect(94.7 * cap).toBeLessThanOrEqual(214);
+    expect(screen.getByText('Til ligaen').props.maxFontSizeMultiplier).toBe(cap);
     await press('survey-create-game');
     expect(stack()).toEqual(['Home', 'League', 'LeagueSurvey', 'CreateGame']);
 

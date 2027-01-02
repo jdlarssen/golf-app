@@ -394,11 +394,11 @@ function SurveyDone({
           {answered ? receipt : surveyClosedBody(survey.closesAt)}
         </Text>
         <Tap accessibilityRole="button" onPress={onLeague} style={[ui.button, styles.toLeague]} testID="survey-to-league">
-          <Text style={ui.buttonText}>{SURVEY_TEXT.toLeague}</Text>
+          <Text maxFontSizeMultiplier={DONE_BUTTON_MAX_SCALE} style={ui.buttonText}>{SURVEY_TEXT.toLeague}</Text>
         </Tap>
         {answered ? (
           <Tap accessibilityRole="button" onPress={onCreateGame} style={[ui.buttonSecondary, styles.createGame]} testID="survey-create-game">
-            <Text style={ui.buttonSecondaryText}>{SURVEY_TEXT.createGame}</Text>
+            <Text maxFontSizeMultiplier={DONE_BUTTON_MAX_SCALE} style={ui.buttonSecondaryText}>{SURVEY_TEXT.createGame}</Text>
           </Tap>
         ) : null}
       </View>
@@ -424,6 +424,12 @@ const NARROW = 390;
 const STACKED = 1.9;
 /** Spørsmålet vokser hit. Større enn dette deles «oppsummeringen» på en telefon som er 360 bred. */
 const QUESTION_MAX_SCALE = 2.2;
+/**
+ * Knappene i kvitteringen vokser hit, så «Opprett spill» står på én linje. Det er 94,7
+ * bredt i 16 pt, og knappen har 214 inni på den smaleste telefonen (320). På to linjer
+ * viste iPhone bare «Opprett sp» (sett på 402 med største skrift).
+ */
+const DONE_BUTTON_MAX_SCALE = 2.2;
 
 // Linjeboksen har egne marger (`theme.ts`); tegningens luft legges oppå.
 const SUBTITLE = interLine(14, 20, { multiline: true });
