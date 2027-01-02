@@ -366,10 +366,8 @@ export function ReadyStep({ state, mode, emailInviteCount, onGoToStep, onSubmitS
           value,
           pendingNote,
           source: playersSource,
+          emailInvites: emailInviteCount > 0 ? t('checklist.emailInvites', { count: emailInviteCount }) : null,
         }).join(PART_SEPARATOR);
-        if (emailInviteCount > 0) {
-          value += PART_SEPARATOR + t('checklist.emailInvites', { count: emailInviteCount });
-        }
       }
     }
     return { ...row, label: LABEL[row.key], value };

@@ -265,11 +265,11 @@ export function sourceKeyFor(mode: RegistrationMode): 'invite' | 'approval' | 'o
 
 /**
  * The Spillere row's text when the row is not red (#2447). The choice made at
- * the top of step 4 goes last: `<players> · <how they come>`. With nobody on
- * the list the row says only how they come, never «0 spillere». A `warn`
- * value is already a whole sentence, so the profile note goes first there
- * (#2441), as before. `source` is `null` for a club tournament, which has no
- * such choice.
+ * the top of step 4 goes after the count: `<players> · <how they come>`. With
+ * nobody on the list the row says only how they come, never «0 spillere». A
+ * `warn` value is a whole sentence, so it goes last there and nothing follows
+ * its full stop (#3209). `source` is `null` for a club tournament, which has no
+ * such choice. `emailInvites` is how many get an invitation by email.
  */
 export function playersRowParts({
   status,
@@ -277,14 +277,20 @@ export function playersRowParts({
   value,
   pendingNote,
   source,
+  emailInvites = null,
 }: {
   status: 'ok' | 'warn';
   selectedCount: number;
   value: string;
   pendingNote: string | null;
   source: string | null;
+  emailInvites?: string | null;
 }): string[] {
-  if (selectedCount === 0 && source) return [source];
-  const parts = status === 'warn' ? [pendingNote, value] : [value, pendingNote];
-  return [...parts, source].filter((part): part is string => Boolean(part));
+  const parts =
+    selectedCount === 0 && source
+      ? [source, emailInvites]
+      : status === 'warn'
+        ? [source, pendingNote, emailInvites, value]
+        : [value, pendingNote, source, emailInvites];
+  return parts.filter((part): part is string => Boolean(part));
 }

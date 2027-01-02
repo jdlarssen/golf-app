@@ -256,7 +256,8 @@ describe('sourceKeyFor', () => {
   });
 });
 
-// #2447: the Spillere row names how the players come, last.
+// #2447: the Spillere row names how the players come: last after a count, first
+// before a sentence (#3209), so nothing follows its full stop.
 describe('playersRowParts', () => {
   const OK = { status: 'ok' as const, selectedCount: 4, value: '4 spillere', pendingNote: null, source: 'Privat' };
 
@@ -266,7 +267,10 @@ describe('playersRowParts', () => {
     ['nobody on the list: only the choice, never «0 spillere»', { ...OK, selectedCount: 0, value: '0 spillere', source: 'Åpen påmelding' }, ['Åpen påmelding']],
     ['nobody on the list, club tournament: the plain value', { ...OK, selectedCount: 0, value: '0 spillere', source: null }, ['0 spillere']],
     ['profile note after the count, the choice after both (#2441)', { ...OK, pendingNote: '1 venter på profil' }, ['4 spillere', '1 venter på profil', 'Privat']],
-    ['warn: the note first, then the sentence, then the choice', { ...OK, status: 'warn', value: '2 av 4. Du kan legge til flere senere.', selectedCount: 2, pendingNote: '1 venter på profil' }, ['1 venter på profil', '2 av 4. Du kan legge til flere senere.', 'Privat']],
+    ['warn: the choice first, then the note, and the sentence last', { ...OK, status: 'warn', value: '2 av 4. Du kan legge til flere senere.', selectedCount: 2, pendingNote: '1 venter på profil' }, ['Privat', '1 venter på profil', '2 av 4. Du kan legge til flere senere.']],
+    ['email invitations go after everything else when the row is a count', { ...OK, emailInvites: '2 på e-post' }, ['4 spillere', 'Privat', '2 på e-post']],
+    ['warn: email invitations too go before the sentence', { ...OK, status: 'warn', value: '2 av 4. Du kan legge til flere senere.', selectedCount: 2, emailInvites: '2 på e-post' }, ['Privat', '2 på e-post', '2 av 4. Du kan legge til flere senere.']],
+    ['nobody on the list: the choice and the email invitations', { ...OK, selectedCount: 0, value: '0 spillere', emailInvites: '2 på e-post' }, ['Privat', '2 på e-post']],
   ])('%s', (_label, input, expected) => {
     expect(playersRowParts(input)).toEqual(expected);
   });

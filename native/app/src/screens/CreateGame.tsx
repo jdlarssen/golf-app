@@ -2090,7 +2090,7 @@ export function readyChecklistRows({
   ) as Record<'course' | 'format' | 'teeOff' | 'players', 'ok' | 'warn' | 'block'>;
 
   // Nettets `playersRowParts`: en gul rad har setningen i stedet for antallet,
-  // og «N venter på profil» står foran den (#2441).
+  // og «Privat» og «N venter på profil» står foran den (#2441, #3209).
   const appWarn = warnings.length > 0;
   const playersStatus = status.players === 'block' ? 'block' : appWarn ? 'warn' : status.players;
   const playersValue = playersRowParts({
