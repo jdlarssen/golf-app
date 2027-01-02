@@ -52,13 +52,14 @@ describe('purring', () => {
         lastRemindedAt: '2026-09-02T10:15:00.000Z',
         unfinished: 1,
         guests: 1,
+        guestsAlone: 2,
         splitDay: 0,
       });
 
       expect(await remind().fetchReminderPreview(GAME_ID)).toEqual({
         ok: true,
         targets: 2,
-        unremindable: { unfinished: 1, guests: 1, splitDay: 0 },
+        unremindable: { unfinished: 1, guests: 1, guestsAlone: 2, splitDay: 0 },
         lastRemindedAt: '2026-09-02T10:15:00.000Z',
       });
     });

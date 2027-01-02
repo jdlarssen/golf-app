@@ -1162,7 +1162,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
             ) : (
               withdrawArea([])
             )}
-            <ReminderPanel gameId={gameId} lookedAgain={lookedAgain} lookAgain={lookAgain} onHoles={setHoles} />
+            <ReminderPanel gameId={gameId} withdrawalSupported={plan.withdrawalSupported} lookedAgain={lookedAgain} lookAgain={lookAgain} onHoles={setHoles} />
             {anyHolesLeft(holes, plan.missing.map((entry) => entry.player.userId)) ? (
               <View style={styles.noteBox}>
                 <Text style={[styles.note13, { color: colors.text }]} testID="end-game-holes-left">
@@ -1714,8 +1714,10 @@ function ReminderPanel({
   lookedAgain,
   lookAgain,
   onHoles,
+  withdrawalSupported,
 }: {
   gameId: string;
+  withdrawalSupported: boolean;
   lookedAgain: number;
   /** Henter runden og purretallet på nytt. */
   lookAgain: () => Promise<void>;
@@ -1803,7 +1805,7 @@ function ReminderPanel({
   // nettopp feilen (#1933).
   const sentences = preview
     ? reminderNote(
-        preview.unremindable ? unremindableNotes(preview.unremindable) : [],
+        preview.unremindable ? unremindableNotes(preview.unremindable, withdrawalSupported) : [],
         formatClock(preview.lastRemindedAt),
       )
     : [];

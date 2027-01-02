@@ -352,6 +352,10 @@ const UNFINISHED_NOTE =
 // #2200: den som fører en gjests kort, leverer det selv fra scorekortet.
 const GUEST_NOTE = '1 av dem er gjest. Den som fører kortet, leverer det.';
 const GUESTS_NOTE = '{m} av dem er gjester. Den som fører kortene, leverer dem.';
+// #3174: ingen kan levere kortet. Siste setning gjelder radene med «Avslutt uten kortet».
+const GUEST_ALONE_NOTE = '1 av dem er gjest, og ingen kan levere kortet.';
+const GUESTS_ALONE_NOTE = '{m} av dem er gjester, og ingen kan levere kortene.';
+const WITHOUT_CARD_NOTE = ` Huk av «${END_GAME_TEXT.noCardLabel}», så teller slagene likevel.`;
 const SPLIT_DAY_NOTE = '{m} av dem leverer hele runden på Bak 9 og blir purret der.';
 const LAST_REMINDED_NOTE = 'Sist purret kl. {clock}';
 const APPROVE_CONFIRM_BODY =
@@ -398,17 +402,26 @@ export function remindLabel(targets: number): string {
  * hullene» om en gjest som var ferdig, fikk arrangøren til å vente på noe som
  * aldri kom. Tallene er serverens (`countUnremindable`), ikke skjermens.
  */
-export function unremindableNotes(counts: {
-  unfinished: number;
-  guests: number;
-  splitDay: number;
-}): string[] {
+export function unremindableNotes(
+  counts: {
+    unfinished: number;
+    guests: number;
+    guestsAlone: number;
+    splitDay: number;
+  },
+  /** Radene trekker spilleren, og da teller ikke slagene. */
+  withdrawalSupported: boolean,
+): string[] {
   const notes: string[] = [];
   if (counts.unfinished > 0) {
     notes.push(fillCopy(UNFINISHED_NOTE, { m: counts.unfinished }));
   }
   if (counts.guests === 1) notes.push(GUEST_NOTE);
   if (counts.guests > 1) notes.push(fillCopy(GUESTS_NOTE, { m: counts.guests }));
+  if (counts.guestsAlone > 0) {
+    const note = counts.guestsAlone === 1 ? GUEST_ALONE_NOTE : fillCopy(GUESTS_ALONE_NOTE, { m: counts.guestsAlone });
+    notes.push(withdrawalSupported ? note : note + WITHOUT_CARD_NOTE);
+  }
   if (counts.splitDay > 0) {
     notes.push(fillCopy(SPLIT_DAY_NOTE, { m: counts.splitDay }));
   }

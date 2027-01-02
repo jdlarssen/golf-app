@@ -76,6 +76,8 @@ type ReminderSelectionOpts<T extends ReminderRosterRow> = {
    * back9-spillet). Tom/utelatt for vanlige spill og back9-spill.
    */
   undeliveredSiblingUserIds?: ReadonlySet<string>;
+  /** #3174: gjestene ingen kan levere for (`guestsNobodyDelivers`). */
+  guestsAlone?: ReadonlySet<string>;
 };
 
 /**
@@ -88,14 +90,14 @@ type ReminderSelectionOpts<T extends ReminderRosterRow> = {
  * split-day player hands in the whole round on back9 whatever the front9 hole
  * count — so both win over «not finished yet».
  */
-type ReminderReach = 'target' | 'guest' | 'split_day' | 'unfinished';
+type ReminderReach = 'target' | 'guest' | 'guest_alone' | 'split_day' | 'unfinished';
 
 function reminderReach<T extends ReminderRosterRow>(
   p: T,
   opts: ReminderSelectionOpts<T>,
 ): ReminderReach | null {
   if (p.submitted_at || p.withdrawn_at) return null;
-  if (p.users?.is_guest) return 'guest';
+  if (p.users?.is_guest) return opts.guestsAlone?.has(p.user_id) ? 'guest_alone' : 'guest';
   if (opts.undeliveredSiblingUserIds?.has(p.user_id)) return 'split_day';
   if ((opts.filledByUser.get(p.user_id) ?? 0) < opts.expectedHoles) {
     return 'unfinished';
@@ -126,6 +128,8 @@ export type UnremindableCounts = {
   unfinished: number;
   /** Guests cannot deliver themselves (the scorekeeper does, #2200) and have no address to remind. */
   guests: number;
+  /** #3174: guests nobody can deliver for. The organiser finishes without the card. */
+  guestsAlone: number;
   /** #1466: hand in the whole round on the same day's back9 game. */
   splitDay: number;
 };
@@ -139,11 +143,12 @@ export type UnremindableCounts = {
 export function countUnremindable<T extends ReminderRosterRow>(
   opts: ReminderSelectionOpts<T>,
 ): UnremindableCounts {
-  const counts: UnremindableCounts = { unfinished: 0, guests: 0, splitDay: 0 };
+  const counts: UnremindableCounts = { unfinished: 0, guests: 0, guestsAlone: 0, splitDay: 0 };
   for (const p of opts.players) {
     const reach = reminderReach(p, opts);
     if (reach === 'unfinished') counts.unfinished += 1;
     else if (reach === 'guest') counts.guests += 1;
+    else if (reach === 'guest_alone') counts.guestsAlone += 1;
     else if (reach === 'split_day') counts.splitDay += 1;
   }
   return counts;

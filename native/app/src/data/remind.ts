@@ -54,6 +54,8 @@ export type ReminderFailure =
 export type UnremindableCounts = {
   unfinished: number;
   guests: number;
+  /** #3174: gjester ingen kan levere for. */
+  guestsAlone: number;
   splitDay: number;
 };
 
@@ -124,7 +126,8 @@ function readUnremindable(body: Record<string, unknown>): UnremindableCounts | n
   if (unfinished === undefined || guests === undefined || splitDay === undefined) {
     return null;
   }
-  return { unfinished, guests, splitDay };
+  // Et svar uten tallet har alle gjestene i `guests`.
+  return { unfinished, guests, guestsAlone: readCount(body.guestsAlone) ?? 0, splitDay };
 }
 
 /** Hulltallene, eller `undefined` når ett av dem er uleselig: skjermen viser aldri et gjettet tall. */

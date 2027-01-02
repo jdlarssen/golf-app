@@ -1069,7 +1069,7 @@ describe('EndGame', () => {
     // hver grunn får sin setning (#1933). Blandes tallene, lover knappen noe
     // den ikke gjør.
     setMissing(3);
-    const unremindable = { unfinished: 1, guests: 1, splitDay: 0 };
+    const unremindable = { unfinished: 1, guests: 1, guestsAlone: 0, splitDay: 0 };
     (fetchReminderPreview as jest.Mock).mockResolvedValue({
       ok: true,
       targets: 1,
@@ -1086,7 +1086,7 @@ describe('EndGame', () => {
     // Suiten kjører med TZ=UTC (`jest.config.js`): «12:05» er enhetens
     // veggklokke, ikke en Oslo-konvertering — Hermes har ikke tidssonene.
     expect(screen.getByTestId('end-game-reminder-note')).toHaveTextContent(
-      reminderNote(unremindableNotes(unremindable), '12:05').join(' '),
+      reminderNote(unremindableNotes(unremindable, true), '12:05').join(' '),
     );
 
     await fireEvent.press(screen.getByTestId('end-game-remind'));
@@ -1150,14 +1150,14 @@ describe('EndGame', () => {
     (fetchReminderPreview as jest.Mock).mockResolvedValue({
       ok: true,
       targets: 0,
-      unremindable: { unfinished: 1, guests: 1, splitDay: 0 },
+      unremindable: { unfinished: 1, guests: 1, guestsAlone: 0, splitDay: 0 },
       lastRemindedAt: null,
       holes: { total: 18, byUser: { [MATE]: 13 } },
     });
     await renderScreen();
     await waitFor(() =>
       expect(screen.getByTestId('end-game-reminder-note')).toHaveTextContent(
-        unremindableNotes({ unfinished: 0, guests: 1, splitDay: 0 }).join(' '),
+        unremindableNotes({ unfinished: 0, guests: 1, guestsAlone: 0, splitDay: 0 }, true).join(' '),
       ),
     );
   });
@@ -1516,7 +1516,7 @@ describe('EndGame', () => {
 
   it('viser bare setningen når ingen av dem kan purres ennå', async () => {
     setMissing(2);
-    const unremindable = { unfinished: 2, guests: 0, splitDay: 0 };
+    const unremindable = { unfinished: 2, guests: 0, guestsAlone: 0, splitDay: 0 };
     (fetchReminderPreview as jest.Mock).mockResolvedValue({
       ok: true,
       targets: 0,
@@ -1527,7 +1527,7 @@ describe('EndGame', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('end-game-reminder-note')).toHaveTextContent(
-        reminderNote(unremindableNotes(unremindable), null).join(' '),
+        reminderNote(unremindableNotes(unremindable, true), null).join(' '),
       );
     });
     // Ingen knapp: en «Purr på dem som mangler (0)» ville sendt null varsler
