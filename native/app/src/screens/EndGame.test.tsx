@@ -1889,6 +1889,47 @@ describe('EndGame', () => {
       expect(screen.getByText(STANDS)).toBeTruthy();
     });
 
+    // #3209: et slag ført på en annen telefon mens siden står åpen.
+    describe('siden henter på nytt av seg selv', () => {
+      beforeEach(() => jest.useFakeTimers());
+      afterEach(() => jest.useRealTimers());
+      const everyHole = ids.flatMap((id) => holeScores(GAME_ID, id, 18, 4));
+      const wait = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+
+      it.each<[string, string, boolean, (hole: number) => boolean]>([
+        ['hullet uten score, over lista', 'end-game-open-holes', true, (hole) => hole !== 5],
+        ['hullene til en som trekkes, under lista', 'end-game-missing-scores', false, (hole) => hole < 8],
+      ])('%s: linja går bort når slaget er hentet', async (_name, testID, mateDelivered, mateHas) => {
+        await toList((id) => (hole) => id !== MATE || mateHas(hole), mateDelivered);
+        await wait(0);
+        expect(screen.getByTestId(testID)).toBeTruthy();
+        mockScores.rows = everyHole;
+        await wait(19_000);
+        expect(screen.getByTestId(testID)).toBeTruthy();
+        await wait(1_000);
+        expect(screen.queryByTestId(testID)).toBeNull();
+      });
+
+      it('dra ned henter slagene med en gang', async () => {
+        await toList((id) => (hole) => id !== MATE || hole !== 5, true);
+        await wait(0);
+        mockScores.rows = everyHole;
+        await act(async () => screen.getByTestId('end-game-screen').props.refreshControl.props.onRefresh());
+        await wait(0);
+        expect(screen.queryByTestId('end-game-open-holes')).toBeNull();
+      });
+
+      it('på bekreftelsen går linja bort, og resultatene står', async () => {
+        await toConfirm((id) => (hole) => id !== MATE || hole !== 5, true);
+        await wait(0);
+        expect(screen.getByTestId('end-game-confirm-notes')).toBeTruthy();
+        mockScores.rows = everyHole;
+        await wait(20_000);
+        expect(screen.queryByTestId('end-game-confirm-notes')).toBeNull();
+        expect(screen.getByText(STANDS)).toBeTruthy();
+      });
+    });
+
     it('andre spillformer sier det samme som før', async () => {
       setBundle([player({ userId: mockMe, ...delivered }), player({ userId: MATE })]);
       await renderScreen();
