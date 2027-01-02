@@ -3,6 +3,7 @@
 // linja under ikke deles midt i et ord. Vanlig skrift har kolonnene fra tegningen.
 import { render, screen } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
+import { TITLE_TEXT_CAP } from '../../theme';
 import { ChoiceCards } from './primitives';
 
 const WINDOW = Dimensions.get('window');
@@ -33,4 +34,5 @@ it.each([
   // Tittelen beholder størrelsen du har valgt: den går over flere linjer i stedet for å krympe.
   const title = screen.getByText('Tremannslag').props;
   expect([title.numberOfLines, title.adjustsFontSizeToFit]).toEqual(width === '100%' ? [undefined, false] : [1, true]);
+  expect(title.maxFontSizeMultiplier).toBe(TITLE_TEXT_CAP);
 });
