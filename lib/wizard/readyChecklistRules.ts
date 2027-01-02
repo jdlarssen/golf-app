@@ -75,6 +75,7 @@ export function readyChecklist({
   lockGameMode,
   gameMode,
   guestOnly,
+  guestGroups = false,
 }: {
   codes: readonly MissingForPublishCode[];
   /** `missingForPublish`: same length and order as `codes`. */
@@ -92,6 +93,8 @@ export function readyChecklist({
    * flags the row so the caller shows the guest sentence.
    */
   guestOnly: GuestOnlyVerdict;
+  /** #3174: a team or a flight has only guests (`guestOnlyGroups`). Warns, never stops. */
+  guestGroups?: boolean;
 }): ReadyRow[] {
   const byRow: Record<ReadyRowKey, string[]> = {
     course: [],
@@ -132,9 +135,10 @@ export function readyChecklist({
     if (
       key === 'players' &&
       status === 'ok' &&
-      intent === 'kompis' &&
-      expectedPlayerCount !== undefined &&
-      selectedCount < expectedPlayerCount
+      (guestGroups ||
+        (intent === 'kompis' &&
+          expectedPlayerCount !== undefined &&
+          selectedCount < expectedPlayerCount))
     ) {
       status = 'warn';
     }

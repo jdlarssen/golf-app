@@ -11,6 +11,7 @@ import {
   EARLIER_GUESTS_HEADING,
   GUEST_FORM,
   GUESTS_ONLY_NOTE,
+  guestGroupsNote,
   INVITE_EMAIL,
   PLAYER_GRID,
 } from './guestCopy';
@@ -51,6 +52,19 @@ describe('paritet med messages/no.json', () => {
 
   it('sperren er wizard.ready.checklist.playersGuestsOnly', () => {
     expect(GUESTS_ONLY_NOTE).toBe(source.wizard.ready.checklist.playersGuestsOnly);
+  });
+
+  it.each([
+    ['team', [2], '2'],
+    ['team', [1, 3, 4], '1, 3 og 4'],
+    ['flight', [2], '2'],
+    ['flight', [1, 2], '1 og 2'],
+  ] as const)('varselet om bare gjester: %s %j', (unit, numbers, names) => {
+    const { guestTeams, guestFlights } = source.wizard.ready.checklist;
+    const [, one, other] = /one \{([^}]*)\} other \{([^}]*)\}/.exec(
+      (unit === 'team' ? guestTeams : guestFlights).replaceAll('{numbers}', names),
+    )!;
+    expect(guestGroupsNote({ unit, numbers: [...numbers] })).toBe(numbers.length === 1 ? one : other);
   });
 
   it.each([

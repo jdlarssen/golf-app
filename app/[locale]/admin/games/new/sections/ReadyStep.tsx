@@ -48,6 +48,7 @@ import { RepeatWeeklyCard } from './RepeatWeeklyCard';
 import { EveningReminderCard, eveningReminderPreview } from './EveningReminderCard';
 import { SeatsAndDeadlineCard } from './SeatsAndDeadlineCard';
 import { SignupPreviewCard } from './SignupPreviewCard';
+import { joinNames } from '@/lib/wizard/lastRoundOffer';
 import { showsSeatsAndDeadline } from '@/lib/wizard/seatsAndDeadlineRules';
 import type { ReadySettingsKey } from '@/lib/wizard/readySettingsRules';
 import {
@@ -102,6 +103,7 @@ export function ReadyStep({ state, mode, emailInviteCount, onGoToStep, onSubmitS
     setName,
     canPublish,
     guestOnly,
+    guestGroups,
     pendingProfileCount,
     missingForPublish,
     missingForPublishCodes,
@@ -243,6 +245,7 @@ export function ReadyStep({ state, mode, emailInviteCount, onGoToStep, onSubmitS
     lockGameMode,
     gameMode,
     guestOnly,
+    guestGroups: guestGroups !== null,
   });
 
   function playersValue(): string {
@@ -307,6 +310,14 @@ export function ReadyStep({ state, mode, emailInviteCount, onGoToStep, onSubmitS
     pendingProfileCount > 0
       ? t('checklist.pendingProfiles', { count: pendingProfileCount })
       : null;
+  // #3174: nobody can enter strokes for a team with only guests. It goes before
+  // «3 av 8», since more players do not fix it.
+  const guestGroupsNote =
+    guestGroups &&
+    t(guestGroups.unit === 'team' ? 'checklist.guestTeams' : 'checklist.guestFlights', {
+      count: guestGroups.numbers.length,
+      numbers: joinNames(guestGroups.numbers.map(String), locale),
+    });
   const PART_SEPARATOR = ' · ';
   // #2447: how the players come was chosen at the top of step 4; a club
   // tournament has no such choice.
@@ -342,10 +353,11 @@ export function ReadyStep({ state, mode, emailInviteCount, onGoToStep, onSubmitS
     } else {
       value =
         row.status === 'warn'
-          ? t('checklist.playersWarn', {
+          ? (guestGroupsNote ??
+            t('checklist.playersWarn', {
               selected: selectedPlayerIds.length,
               expected: expectedPlayerCount ?? 0,
-            })
+            }))
           : okValue(row.key);
       if (row.key === 'players') {
         value = playersRowParts({

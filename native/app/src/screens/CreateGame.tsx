@@ -133,9 +133,9 @@ import {
   type AppRegistrationType,
 } from '../lib/registrationCopy';
 import { averagePctToSumPct } from '../../../../lib/games/teamHandicapUnit';
-import { guestOnlyRoster } from '../../../../lib/games/guestOnlyRoster';
+import { guestOnlyGroups, guestOnlyRoster } from '../../../../lib/games/guestOnlyRoster';
 import { inviteEmailRoom } from '../../../../lib/wizard/playerTarget';
-import { GUESTS_ONLY_NOTE } from '../lib/guestCopy';
+import { guestGroupsNote, GUESTS_ONLY_NOTE } from '../lib/guestCopy';
 import { canRepeatWeekly } from '../../../../lib/games/weeklyRepeatRule';
 import { repeatWeeklyNextText } from '../lib/repeatWeeklyCopy';
 import { eveningReminderPreviewText } from '../lib/eveningReminderCopy';
@@ -179,6 +179,7 @@ import { hasSideTournament, longestDriveForHoles, longestDriveWhenOn, longestDri
 import { slotHolesWithin } from '../../../../lib/games/sideSlotHoles';
 import { isFullRound } from '../../../../lib/scoring/holeSegment';
 import {
+  draftRosterRows,
   defaultGameName,
   draftNeedsTeamAssignment,
   draftRegistration,
@@ -1674,7 +1675,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             clubScoped: intent === 'klubb',
             // #3097: «Dere er N» fra steg 2 (bare kompis), som nettets `readyChecklist`.
             expectedPlayerCount: intent === 'kompis' ? playerCount : undefined,
-            warnings: knockoutSize === null ? summaryWarnings(draft, gameMode, { rosterOptional }) : [],
+            warnings: knockoutSize === null ? summaryWarnings(draft, gameMode, { rosterOptional, guestIds }) : [],
             // #2441, #2753: startsperren gjelder bare spillerne på lista. En arrangør
             // som ikke spiller en klubbturnering, stoppes ikke av egen profil.
             pendingProfiles:
@@ -2233,14 +2234,14 @@ function othersPendingCount(
 function summaryWarnings(
   draft: GameDraft,
   mode: AppGameMode,
-  profiles: { rosterOptional: boolean },
+  { rosterOptional, guestIds }: { rosterOptional: boolean; guestIds: ReadonlySet<string> },
 ): SummaryWarning[] {
   const warnings: SummaryWarning[] = [];
 
   // #2753, #2840: når spillerne kan melde seg på selv (en klubbturnering, eller en
   // kompisrunde med påmelding), sjekkes antallet formatet krever ved start, som på
   // nettet (`rosterOptionalAtPublish`).
-  if (!profiles.rosterOptional && !rosterFitsMode(mode, draft.players.length)) {
+  if (!rosterOptional && !rosterFitsMode(mode, draft.players.length)) {
     warnings.push({
       key: 'fit',
       text: `${APP_MODE_LABELS[mode]} spilles med ${describePlayerCounts(mode)}. Du har ${draft.players.length}.`,
@@ -2250,6 +2251,10 @@ function summaryWarnings(
   // #3097 PR 5: en spiller uten lag blir stående på lista med tomt lag, som på
   // nettet (`unassigned_player_id`). Sjekklista sier det i Spillere-raden
   // (`playersSummary`); steg 4 stopper når lista er påkrevd, og starten stopper ellers.
+
+  // #3174: ingen kan føre slag for et lag med bare gjester. Nettets regel og ord.
+  const guestGroups = guestOnlyGroups({ gameMode: mode, players: draftRosterRows(draft), guestIds });
+  if (guestGroups) warnings.push({ key: 'guests', text: guestGroupsNote(guestGroups) });
 
   return warnings;
 }

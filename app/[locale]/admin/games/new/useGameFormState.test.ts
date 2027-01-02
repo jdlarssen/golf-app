@@ -2875,6 +2875,38 @@ describe('useGameFormState — bare gjester (#2570)', () => {
   });
 });
 
+// #3174: a team with only guests is said on «Klar?», and never stops the publish.
+describe('useGameFormState — et lag med bare gjester', () => {
+  const ROSTER = [
+    ...['a', 'b', 'c'].map((id) => makePlayer(id)),
+    ...['g1', 'g2', 'g3'].map((id) => makePlayer(id, { isGuest: true })),
+  ];
+  function texas(teamOf: Record<string, number>, publishes = true) {
+    const { result } = renderHook(() => useGameFormState({ players: ROSTER, courses: COURSES, publishes }));
+    act(() => result.current.handleModeChange('texas_scramble'));
+    act(() => result.current.handleTeamSizeChange(3));
+    act(() => ROSTER.forEach((p) => result.current.togglePlayer(p.id)));
+    for (const [id, team] of Object.entries(teamOf)) {
+      act(() => result.current.assignPlayerToSlot(team, 3, id));
+    }
+    return result.current;
+  }
+
+  it('laget nevnes, og mangler ingenting', () => {
+    const state = texas({ a: 1, b: 1, c: 1, g1: 2, g2: 2, g3: 2 });
+    expect(state.guestGroups).toEqual({ unit: 'team', numbers: [2] });
+    expect(state.missingForPublishCodes).not.toContain('players');
+  });
+
+  it('en spiller med konto på hvert lag: ingenting å si', () => {
+    expect(texas({ a: 1, b: 1, g1: 1, c: 2, g2: 2, g3: 2 }).guestGroups).toBeNull();
+  });
+
+  it('en endring av en planlagt runde publiserer ingenting', () => {
+    expect(texas({ a: 1, b: 1, c: 1, g1: 2, g2: 2, g3: 2 }, false).guestGroups).toBeNull();
+  });
+});
+
 describe('useGameFormState — handicapprosent i shamble (#2570)', () => {
   function shamble(initial: Record<string, unknown>) {
     return renderHook(() =>
