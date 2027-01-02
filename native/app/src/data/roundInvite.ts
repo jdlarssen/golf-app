@@ -19,6 +19,7 @@
 //   `request_rejected` (arrangøren har avslått deg) eller `organiser_must_add` (hen må
 //   legge deg til igjen), og på `team` også `request_waiting` eller `team_invite_waiting`.
 //   `error` er koden eldre bygg viser, og en ukjent `reason` hoppes over.
+//   Samme grunn står som `refusal` i GET der spilleren ellers ville spurt.
 //   `seats` og `canCancelRequest` kom med #2837. Et svar uten dem (en eldre server)
 //   leses som ingen plasser og ingen «Trekk forespørselen».
 //
@@ -129,6 +130,8 @@ export async function fetchRoundInvite(shortId: string): Promise<RoundInviteLoad
       canCancelRequest: view.canCancelRequest === true,
       teamSignup: readTeamSignup(view.teamSignup),
       hasTeamPage: view.hasTeamPage === true,
+      // #3192: en grunn appen ikke kjenner, gir skjemaet som før, og ruta svarer.
+      refusal: view.refusal === 'request_rejected' || view.refusal === 'organiser_must_add' ? view.refusal : undefined,
     },
   };
 }

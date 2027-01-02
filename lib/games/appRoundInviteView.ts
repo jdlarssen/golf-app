@@ -54,7 +54,16 @@ export type AppRoundInviteView = {
    * it (the app's text for this is the next build's).
    */
   closure?: SignupClosure | null;
+  /**
+   * #3192: only the organiser can let the player in, so a request or a team from
+   * them is refused. Only where the player would ask (`request`, or the team
+   * form); the offer stays, for an older build. Absent otherwise.
+   */
+  refusal?: SignupRefusal;
 };
+
+/** #3192: why a new request is refused: turned down, or out of the round after a yes. */
+export type SignupRefusal = 'request_rejected' | 'organiser_must_add';
 
 /**
  * #2840: the team form. `unavailableFriendIds` are your friends who are on the
@@ -290,12 +299,17 @@ export function buildAppRoundInviteView(
   game: AppRoundInviteViewGame,
   offer: SignupOffer,
   playerCount: number,
-  { seats, ownRequestCancellable }: { seats: GameSeats | null; ownRequestCancellable: boolean },
+  {
+    seats,
+    ownRequestCancellable,
+    refusal,
+  }: { seats: GameSeats | null; ownRequestCancellable: boolean; refusal?: SignupRefusal | null },
   team: { teamSignup: AppTeamSignup | null; hasTeamPage: boolean } = {
     teamSignup: null,
     hasTeamPage: false,
   },
 ): AppRoundInviteView {
+  const asks = offer === 'request' || team.teamSignup?.kind === 'form';
   return {
     offer,
     ...(offer === 'in_game' ? { gameId: game.id } : {}),
@@ -315,5 +329,6 @@ export function buildAppRoundInviteView(
     teamSignup: team.teamSignup,
     hasTeamPage: team.hasTeamPage,
     ...(offer === 'closed' || offer === 'pending' ? { closure: signupClosure(game) } : {}),
+    ...(asks && refusal ? { refusal } : {}),
   };
 }

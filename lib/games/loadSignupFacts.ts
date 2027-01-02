@@ -4,7 +4,9 @@ import {
   type PendingRequestRow,
   type PendingRequestView,
 } from '@/app/[locale]/signup/[shortId]/pendingRequestView';
+import type { SignupRefusal } from '@/lib/games/appRoundInviteView';
 import { releaseFormerGuests } from '@/lib/games/formerGuests';
+import { signupRefusal, type OldRequest } from '@/lib/games/oldRequestAnswer';
 import { inBundle } from '@/lib/games/roundBundle';
 import { readFriendIds } from '@/lib/friends/getFriendIds';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -38,6 +40,8 @@ export type SignupViewerFacts = {
    * those belong to someone else's signup.
    */
   ownRequestCancellable: boolean;
+  /** #3192: a new request or team from the player is refused, and why (`oldRequestAnswer`). */
+  refusal: SignupRefusal | null;
   /** #2837: every seat is taken. False without a cap or when the count failed. */
   isFull: boolean;
   /** The count behind `isFull`, for «12 av 12 plasser». Numbers, never names. */
@@ -49,10 +53,10 @@ export type SignupFactsGame = Pick<
   'id' | 'group_id' | 'registration_mode' | 'let_friends_skip_gate' | 'created_by' | 'game_mode' | 'mode_config' | 'tournament_id' | 'is_round_card' | 'source_game_id'
 >;
 
-type RequestRow = PendingRequestRow & {
-  is_team_captain: boolean;
-  brought_by_user_id: string | null;
-};
+type RequestRow = PendingRequestRow &
+  OldRequest & {
+    brought_by_user_id: string | null;
+  };
 
 export async function loadSignupFacts(
   game: SignupFactsGame,
@@ -86,17 +90,22 @@ export async function loadSignupFacts(
     request.captain_status = await readCaptainStatus(request);
   }
 
+  const requestView = pendingRequestView(request);
+  const refusal =
+    player == null && request && requestView === 'none' ? await signupRefusal(request, 'loadSignupFacts') : null;
+
   const invited = profile ? await readHasPendingInvitation(game.id, profile.email) : false;
   const { isFull, seats } = await readSeatFacts(game);
   return {
     profileCompleted: profile?.profile_completed_at != null,
     isAlreadyRegistered: player != null,
-    requestView: pendingRequestView(request),
+    requestView,
     // #3174: on a cup round with matches an invitation gives no place.
     hasPendingInvitation: invited && !(await inBundle(admin, game.id, game)),
     isClubMember: await readIsClubMember(game, userId),
     viewerIsFriend: await readViewerIsFriend(game, userId),
     ownRequestCancellable: isOwnPendingRequest(request),
+    refusal,
     isFull,
     seats,
   };
@@ -105,7 +114,7 @@ export async function loadSignupFacts(
 async function readRequest(gameId: string, userId: string): Promise<RequestRow | null> {
   const { data, error } = await getAdminClient()
     .from('game_registration_requests')
-    .select('status, team_request_id, is_team_captain, brought_by_user_id')
+    .select('game_id, user_id, status, decided_by_user_id, team_request_id, is_team_captain, brought_by_user_id')
     .eq('game_id', gameId)
     .eq('user_id', userId)
     .maybeSingle<RequestRow>();

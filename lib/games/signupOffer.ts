@@ -159,6 +159,16 @@ export function hasWayIn(view: SignupView, game: Parameters<typeof offerForView>
   }
 }
 
+/** #3192: a request or a team, which an old request can refuse (`oldRequestAnswer`). The direct forms are not. */
+export function asksOrganiser(view: SignupView): boolean {
+  return (
+    view === 'invite_request_form' ||
+    view === 'solo_manual_form' ||
+    view === 'solo_open_full' ||
+    view === 'team_form'
+  );
+}
+
 export function offerForView(
   view: SignupView,
   game: Pick<SignupFacts['game'], 'game_mode' | 'registration_type'>,

@@ -320,6 +320,22 @@ describe('svar som stopper skjemaet', () => {
     expect(navigation.popToTop).toHaveBeenCalled();
   });
 
+  // #3192: arrangøren må slippe spilleren inn. Da står det med en gang, ikke etter trykket.
+  it.each([
+    ['request_rejected', { offer: 'request' }, ROUND_INVITE_TEXT.requestRejected],
+    ['organiser_must_add', { offer: 'request' }, ROUND_INVITE_TEXT.organiserMustAdd],
+    ['request_rejected', { offer: 'web', teamSignup: { kind: 'form', teamSize: 2 } }, ROUND_INVITE_TEXT.requestRejected],
+  ] as const)('%s fra ruta: teksten står uten skjema (%o)', async (refusal, page, text) => {
+    answer({ ok: true, view: view({ ...(page as Partial<AppRoundInviteView>), refusal }) });
+    const navigation = await renderInvite();
+    expect(screen.getByTestId('round-invite-stop')).toHaveTextContent(text);
+    expect(screen.queryByTestId('round-invite-button')).toBeNull();
+    expect(screen.queryByTestId('stub-team-form')).toBeNull();
+    expect(requestToJoin).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('round-invite-home'));
+    expect(navigation.popToTop).toHaveBeenCalled();
+  });
+
   it('en profil uten handicap går til profilskjemaet', async () => {
     mockAnswer = () => ({ ok: false, reason: 'profile_incomplete' });
     const navigation = await renderInvite();

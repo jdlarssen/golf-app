@@ -20,6 +20,7 @@ export const loadSignupFacts = vi.fn(
     isClubMember: false,
     viewerIsFriend: false,
     ownRequestCancellable: false,
+    refusal: null,
     isFull: false,
     seats: null,
   }),

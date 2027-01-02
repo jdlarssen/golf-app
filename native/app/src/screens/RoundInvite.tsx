@@ -123,7 +123,8 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
       return;
     }
     setFailure(null);
-    setStop(null);
+    // #3192: må arrangøren slippe spilleren inn, står det i stedet for skjemaet.
+    setStop(result.view.refusal ?? null);
     setError(null);
     if (result.view.offer === 'in_game' && result.view.gameId) {
       // Er skjermen lukket, ville `backTo` truffet skjermen du står på (#2757). Ligger
@@ -298,7 +299,7 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
     );
   }
   const team = view.teamSignup ?? null;
-  if (team?.kind === 'form') {
+  if (team?.kind === 'form' && stop === null) {
     if (teamDoesNotFit(view.seats, team.teamSize)) return <TeamRoundFull view={view} />;
     return (
       <TeamSignupForm
