@@ -106,7 +106,7 @@ describe('inviteesWithDistinctNames', () => {
 
 // #3199: appens egne linjer. Nettet sender invitasjonene selv og har dem ikke.
 describe('e-postinvitasjonene som ikke gikk ut', () => {
-  const lines = (refused: string[], unknown: string[], started = false) => emailInviteLines({ refused, unknown }, started);
+  const lines = (refused: string[], unknown: string[], started = false) => emailInviteLines({ sent: 0, refused, unknown }, started);
 
   it('gikk ikke ut: hvem det gjelder, og hva du gjør', () => {
     expect(lines(['anna@eksempel.no'], [])).toEqual([
@@ -119,10 +119,10 @@ describe('e-postinvitasjonene som ikke gikk ut', () => {
 
   it('vet ikke: hvor du ser hvem som er invitert', () => {
     expect(lines([], ['anna@eksempel.no'])).toEqual([
-      'Vi vet ikke om invitasjonen til anna@eksempel.no gikk ut. Åpne runden og trykk «Inviter på nettsiden» for å se hvem som er invitert.',
+      'Vi vet ikke om invitasjonen til anna@eksempel.no gikk ut. Åpne runden, trykk «Legg til spiller» og så «Inviter på nettsiden» for å se hvem som er invitert.',
     ]);
     expect(lines([], ['anna@eksempel.no', 'bo@eksempel.no'])).toEqual([
-      'Vi vet ikke om invitasjonene til anna@eksempel.no og bo@eksempel.no gikk ut. Åpne runden og trykk «Inviter på nettsiden» for å se hvem som er invitert.',
+      'Vi vet ikke om invitasjonene til anna@eksempel.no og bo@eksempel.no gikk ut. Åpne runden, trykk «Legg til spiller» og så «Inviter på nettsiden» for å se hvem som er invitert.',
     ]);
   });
 
@@ -130,7 +130,7 @@ describe('e-postinvitasjonene som ikke gikk ut', () => {
     const four = ['a@eksempel.no', 'b@eksempel.no', 'c@eksempel.no', 'd@eksempel.no'];
     expect(lines(four, four)).toEqual([
       '4 invitasjoner gikk ikke ut. Åpne runden og send dem på nytt.',
-      'Vi vet ikke om 4 invitasjoner gikk ut. Åpne runden og trykk «Inviter på nettsiden» for å se hvem som er invitert.',
+      'Vi vet ikke om 4 invitasjoner gikk ut. Åpne runden, trykk «Legg til spiller» og så «Inviter på nettsiden» for å se hvem som er invitert.',
     ]);
   });
 

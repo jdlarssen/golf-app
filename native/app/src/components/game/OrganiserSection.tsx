@@ -115,6 +115,7 @@ import {
   describeRosterFailure,
   describeSelfWithdrawFailure,
   describeStartRefusal,
+  ADD_PLAYER,
   INVITE_BY_EMAIL,
   REOPEN_SCORECARD,
   reopenConfirmBody,
@@ -931,7 +932,7 @@ export function OrganiserSection({
               <PlussIcon color={colors.primary} size={18} />
             )}
             <Text style={[ui.buttonSecondaryText, styles.iconLabelText]}>
-              {picking ? 'Lukk listen' : 'Legg til spiller'}
+              {picking ? ADD_PLAYER.close : ADD_PLAYER.open}
             </Text>
           </View>
         </Tap>

@@ -188,7 +188,7 @@ async function publishRound() {
 
 describe('CreateGame i en ekte navigator (#2746)', () => {
   it('adressene som ikke gikk ut, følger med til kvitteringen (#3199)', async () => {
-    const emailInvites = { refused: ['anna@eksempel.no'], unknown: [] };
+    const emailInvites = { sent: 0, refused: ['anna@eksempel.no'], unknown: [] };
     (publishGame as jest.Mock).mockResolvedValueOnce({ ok: true, gameId: 'new-game-1', emailInvites });
     await openWizard();
     await publishRound();
