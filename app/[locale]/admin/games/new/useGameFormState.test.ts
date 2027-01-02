@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
+import { reconcileWizardDraft } from './wizardStatePersistence';
 import {
   useGameFormState,
   validateTeamSizeFormat,
@@ -8,7 +9,7 @@ import type { CourseOption, PlayerOption } from './GameForm';
 import type { TeamSize } from './TeamSizeSelector';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { teamGridShape } from '@/lib/games/teamFormatLimits';
-import { reconcileWizardDraft, wizardDraftFromState } from './wizardStatePersistence';
+import { wizardDraftFromState } from './wizardStatePersistence';
 
 // #3099: a new round's clock is the device's zone (`browserTimeZone`). The
 // cases below read their wall clocks as Oslo time, so the device is pinned to
