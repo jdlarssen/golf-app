@@ -142,11 +142,19 @@ function latestReminder(players: readonly PlayerRow[]): string | null {
   return latest;
 }
 
-/** Is this a match with a winner (or halved), however many holes are left? */
+/**
+ * Is this a match with a winner (or halved), however many holes are left? «No»
+ * when the result cannot be read: the reminder and the holes still work without it.
+ */
 async function isDecidedMatch(admin: ReturnType<typeof getAdminClient>, game: GameRow): Promise<boolean> {
   if (!isMatchplayFamily(game.game_mode)) return false;
-  const result = await buildModeResultForGame(admin, game);
-  return result !== null && 'result' in result && result.result !== null;
+  try {
+    const result = await buildModeResultForGame(admin, game);
+    return result !== null && 'result' in result && result.result !== null;
+  } catch (error) {
+    console.error(`[${LOG_PREFIX}] could not read the result of the match`, error);
+    return false;
+  }
 }
 
 /**
