@@ -372,7 +372,7 @@ export function PlayersStep({
       ) : null}
 
       {/* #3097 tillegg 5: «Gjest» og «E-post» står på én rad under rutene. */}
-      <View style={styles.addRow} testID="create-add-row">
+      <View style={[styles.addRow, stacked && styles.addRowStacked]} testID="create-add-row">
         <AddButton
           testID="create-guest-card"
           label={PLAYER_GRID.guest}
@@ -644,6 +644,7 @@ function AddButton({
   onPress: () => void;
 }) {
   const { colors } = useTheme();
+  const stacked = useStackedText();
   return (
     <Tap
       testID={testID}
@@ -654,6 +655,7 @@ function AddButton({
       onPress={onPress}
       style={[
         styles.addButton,
+        stacked ? null : styles.addBeside,
         open
           ? { borderStyle: 'solid', borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.primarySoft }
           : { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border },
@@ -703,8 +705,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   addRow: { flexDirection: 'row', gap: GAP, marginTop: GAP },
+  // Med stor skrift står «+ Gjest» over «E-post» (#3044).
+  addRowStacked: { flexDirection: 'column' },
+  addBeside: { flex: 1 },
   addButton: {
-    flex: 1,
     minHeight: 44,
     borderRadius: 12,
     flexDirection: 'row',
