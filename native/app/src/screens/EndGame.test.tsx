@@ -57,7 +57,7 @@ import type { ScreenProps } from '../navigation';
 import { withdrawSelf } from '../data/withdrawSelf';
 import { ballSetup } from '../test/miniCupFixtures';
 import { stackNavigation } from '../test/stackNavigation';
-import { fireForeground } from '../test/syncTriggersMock';
+import { fireForeground, isDeviceOnline } from '../test/syncTriggersMock';
 import { mockQueueState, queuedStroke, resetQueue } from '../test/queueGateMock';
 import { holeScores } from '../test/homeFixtures';
 import { THREE_BY_SIX } from '../test/mixedRoundFixtures';
@@ -938,6 +938,7 @@ describe('EndGame', () => {
 
   // #1954 D2: uten lagret kopi og uten svar sto bare teksten, uten en vei videre.
   it('runden kom ikke, og ingenting er lagret: «Prøv igjen» henter på nytt', async () => {
+    isDeviceOnline.mockReturnValueOnce(false); // ellers prøver siden én gang til av seg selv
     const { loadGameBundle } = require('../data/gameBundle') as { loadGameBundle: jest.Mock };
     loadGameBundle.mockResolvedValueOnce(undefined);
     (refreshGameBundle as jest.Mock).mockRejectedValueOnce(new TypeError('Network request failed (timeout)'));

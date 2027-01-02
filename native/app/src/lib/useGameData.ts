@@ -19,6 +19,7 @@ import {
 } from '../data/gameBundle';
 import { GameNotFoundError } from '../data/gameNotFound';
 import { onStrokeReplaced } from '../data/strokeReplaced';
+import { isDeviceOnline } from '../data/syncTriggers';
 import { toRoster } from './roster';
 import { foldLocalScores, rowModeFor } from './teamPlay';
 import { useOnResume } from './useOnResume';
@@ -49,11 +50,16 @@ export interface GameBundleState {
  * Hvor lenge én henting av spillet får holde på (#1954 Del B). Ingen ledd under
  * har en timeout: OkHttp på Android venter uten grense, postgrest prøver GET
  * på nytt, og øktfornyelsen venter med backoff. I ekte flymodus sto spillsiden
- * og lastet i over 18 s. Etter taket sier skjermen «Fikk ikke tak i spillet»,
- * og fokus, forgrunn eller «Prøv igjen» henter på nytt. Samme grep som
- * profilporten og AI-porten (`Promise.race` mot et tak).
+ * og lastet i over 18 s. Samme grep som profilporten og AI-porten
+ * (`Promise.race` mot et tak).
+ *
+ * Har telefonen ingenting å vise, prøver hooken én gang til av seg selv (#3199), så
+ * spilleren venter høyst to slike tak med hjulet framme. Så sier skjermen «Fikk ikke
+ * tak i spillet», og fokus, forgrunn eller «Prøv igjen» henter på nytt.
  */
 export const GAME_BUNDLE_TIMEOUT_MS = 12_000;
+/** En henting som feilet fortere enn dette, venter så lenge før den andre. Ellers treffer begge samme korte feil. */
+export const GAME_BUNDLE_RETRY_PAUSE_MS = 1_000;
 
 /**
  * Spill-bundelen: cache med én gang, refetch i bakgrunnen og på nytt hver gang
@@ -103,11 +109,14 @@ export function useGameBundle(gameId: string): GameBundleState {
   const seq = useRef(0);
   const appliedSeq = useRef(0);
   const alive = useRef(true);
+  const focused = useRef(false);
   const inFlight = useRef(new Set<{ timer: ReturnType<typeof setTimeout>; controller: AbortController }>());
   const hasBundle = useRef(false);
   useEffect(() => {
     hasBundle.current = bundle !== null;
   }, [bundle]);
+  /** Ferdig når telefonens egen kopi er lest, også når det ikke var noen. */
+  const storedRead = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => {
     alive.current = true;
     const pending = inFlight.current;
@@ -121,68 +130,84 @@ export function useGameBundle(gameId: string): GameBundleState {
     };
   }, []);
 
-  const refresh = useCallback(async () => {
-    const mySeq = ++seq.current;
-    // Et nytt forsøk uten noe å vise: spinneren står mens det hentes.
-    if (!hasBundle.current) setLoading(true);
+  /** Ett forsøk, med taket. */
+  const fetchOnce = useCallback(async () => {
     const controller = new AbortController();
-    let resolveTimeout!: (v: 'timeout') => void;
-    const timedOut = new Promise<'timeout'>((resolve) => {
-      resolveTimeout = resolve;
+    let giveUp!: (err: Error) => void;
+    const timedOut = new Promise<never>((_resolve, reject) => {
+      giveUp = reject;
     });
     const run = {
       controller,
       timer: setTimeout(() => {
         controller.abort();
-        resolveTimeout('timeout');
+        console.error('[gameBundle] hentingen ga opp etter', GAME_BUNDLE_TIMEOUT_MS, 'ms');
+        giveUp(new Error(`Ga opp etter ${GAME_BUNDLE_TIMEOUT_MS} ms`));
       }, GAME_BUNDLE_TIMEOUT_MS),
     };
     inFlight.current.add(run);
-    const current = () => alive.current && idRef.current === gameId && mySeq > appliedSeq.current;
     try {
-      const result = await Promise.race([refreshGameBundle(gameId, { signal: controller.signal }), timedOut]);
+      return await Promise.race([refreshGameBundle(gameId, { signal: controller.signal }), timedOut]);
+    } finally {
+      clearTimeout(run.timer);
+      inFlight.current.delete(run);
+    }
+  }, [gameId]);
+
+  const refresh = useCallback(async () => {
+    const mySeq = ++seq.current;
+    // Et nytt forsøk uten noe å vise: spinneren står mens det hentes.
+    if (!hasBundle.current) setLoading(true);
+    const current = () => alive.current && idRef.current === gameId && mySeq > appliedSeq.current;
+    // Et forsøk til hjelper bare den som står på siden uten noe å se, og aldri når
+    // telefonen selv vet at den er uten nett.
+    const worthAnother = () =>
+      current() && focused.current && mySeq === seq.current && !hasBundle.current && isDeviceOnline();
+    const startedAt = Date.now();
+    try {
+      const result = await fetchOnce().catch(async (err: unknown) => {
+        // Har telefonen en kopi, skal feilen komme med en gang, som før.
+        await storedRead.current;
+        if (err instanceof GameNotFoundError || !worthAnother()) throw err;
+        if (Date.now() - startedAt < GAME_BUNDLE_RETRY_PAUSE_MS) {
+          await new Promise((resolve) => setTimeout(resolve, GAME_BUNDLE_RETRY_PAUSE_MS));
+          if (!worthAnother()) throw err;
+        }
+        return fetchOnce();
+      });
       if (!current()) return;
       appliedSeq.current = mySeq;
-      if (result === 'timeout') {
-        console.error('[gameBundle] hentingen ga opp etter', GAME_BUNDLE_TIMEOUT_MS, 'ms');
-        setErrorText(`Ga opp etter ${GAME_BUNDLE_TIMEOUT_MS} ms`);
-        setNotFound(false);
-        return;
-      }
       gone.current = false;
       setBundle(result);
       setErrorText(null);
       setNotFound(false);
     } catch (err: unknown) {
       if (!current()) return;
+      const isGone = err instanceof GameNotFoundError;
+      // En nyere henting går: den svarer for begge, og hjulet står til den har gjort det.
+      if (!isGone && !hasBundle.current && mySeq < seq.current) return;
       appliedSeq.current = mySeq;
       setErrorText(messageOf(err));
-      if (err instanceof GameNotFoundError) {
+      setNotFound(isGone);
+      if (isGone) {
         // #1954 Del B: borte er borte, også når en eldre kopi ligger lagret.
         gone.current = true;
-        setNotFound(true);
         setBundle(null);
         void forgetGameBundle(gameId).catch((forgetErr: unknown) => {
           console.error('[gameBundle] kunne ikke glemme spillet', forgetErr);
         });
-      } else {
-        setNotFound(false);
-      }
-    } finally {
-      clearTimeout(run.timer);
-      inFlight.current.delete(run);
-      if (alive.current && idRef.current === gameId && mySeq >= appliedSeq.current) {
-        setLoading(false);
-        setAnswered(true);
       }
     }
-  }, [gameId]);
+    setLoading(false);
+    setAnswered(true);
+  }, [gameId, fetchOnce]);
 
   useEffect(() => {
     let cancelled = false;
-    void loadGameBundle(gameId)
+    storedRead.current = loadGameBundle(gameId)
       .then((cached) => {
         if (cancelled || !cached || gone.current) return;
+        hasBundle.current = true;
         setBundle((current) => current ?? cached);
         setLoading(false);
       })
@@ -196,7 +221,11 @@ export function useGameBundle(gameId: string): GameBundleState {
 
   useFocusEffect(
     useCallback(() => {
+      focused.current = true;
       void refresh();
+      return () => {
+        focused.current = false;
+      };
     }, [refresh]),
   );
   useOnResume(refresh);

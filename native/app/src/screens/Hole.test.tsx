@@ -39,7 +39,7 @@ import { loadSunlight, setSunlight } from '../lib/sunlight';
 import type { ScreenProps } from '../navigation';
 import { stackNavigation } from '../test/stackNavigation';
 import { strokesLine } from '../components/hole/FlightRow';
-import { fireForeground, fireOnline } from '../test/syncTriggersMock';
+import { fireForeground, fireOnline, isDeviceOnline } from '../test/syncTriggersMock';
 import { Hole } from './Hole';
 import { rangeForSegment, type NamedSegment } from '../../../../lib/scoring/holeSegment';
 
@@ -500,6 +500,7 @@ describe('Hole', () => {
   // #1954 D2: uten lagret kopi og uten svar (tidstaket) sto bare «Fikk ikke
   // tak i spillet.», uten en vei videre. Nå har den «Prøv igjen», som Spill-hjem.
   it('spillet kom ikke, og ingenting er lagret: «Prøv igjen» henter på nytt', async () => {
+    isDeviceOnline.mockReturnValueOnce(false); // ellers prøver siden én gang til av seg selv
     const { loadGameBundle, refreshGameBundle } = require('../data/gameBundle') as {
       loadGameBundle: jest.Mock;
       refreshGameBundle: jest.Mock;

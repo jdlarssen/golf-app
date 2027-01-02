@@ -19,7 +19,7 @@ import { soloBoardFor } from '../lib/soloBoard';
 import { teamBoardFor } from '../lib/teamBoard';
 import type { ScreenProps } from '../navigation';
 import { stackNavigation } from '../test/stackNavigation';
-import { fireForeground } from '../test/syncTriggersMock';
+import { fireForeground, isDeviceOnline } from '../test/syncTriggersMock';
 import { Leaderboard, LeaderboardBody } from './Leaderboard';
 import { patsomeBoardFor } from '../lib/patsomeBoard';
 import { expectBarFollowsTheRule } from '../test/fixedBar';
@@ -729,6 +729,7 @@ describe('Leaderboard — Wolf-valgene (#2255 PR 3b)', () => {
   // #1954 D2: uten lagret kopi og uten svar (tidstaket) sto bare «Fikk ikke
   // tak i spillet.», uten en vei videre. Nå har den «Prøv igjen», som Spill-hjem.
   it('spillet kom ikke, og ingenting er lagret: «Prøv igjen» henter på nytt', async () => {
+    isDeviceOnline.mockReturnValueOnce(false); // ellers prøver siden én gang til av seg selv
     const { loadGameBundle, refreshGameBundle } = require('../data/gameBundle') as {
       loadGameBundle: jest.Mock;
       refreshGameBundle: jest.Mock;
