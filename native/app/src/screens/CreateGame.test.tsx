@@ -3808,7 +3808,7 @@ describe('CreateGame: Byttelag (#3209)', () => {
     /** Fremdriften i toppen, `undefined` uten stripe. */
     const progress = () => {
       const { header } = (navigation.setOptions as unknown as jest.Mock).mock.calls.at(-1)![0];
-      return header({ navigation, options: {} }).props.children.props.progress;
+      return header({ navigation, options: {} }).props.children.props.children.props.progress;
     };
     const stepFour = progress();
     expect(stepFour).toBeGreaterThan(0);
