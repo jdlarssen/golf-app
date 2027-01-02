@@ -10,7 +10,7 @@ import { expireGameCache } from '@/lib/games/expireGameCache';
 import { getGameByShortId } from '@/lib/games/getGameByShortId';
 import { joinTeeGenders } from '@/lib/games/joinTeeGenders';
 import { oldRequestAnswer } from '@/lib/games/oldRequestAnswer';
-import { hasAcceptedTeamInvite } from '@/lib/games/teamCaptaincy';
+import { leavesWithoutYes } from '@/lib/games/teamCaptaincy';
 import { writeSignupTeamName } from '@/lib/games/signupTeamName';
 import { acceptedAtForActor } from '@/lib/games/participantAcceptance';
 import {
@@ -897,9 +897,7 @@ export async function declineTeamInviteCore(
         game_name: game.name,
         withdrawn_player_name: declinerName,
         team_name: captainReq.team_name ?? req.team_name,
-        // #3192: a request that still waits was never a yes, also when the
-        // organiser gave the player the seat. Never a guest: they have no account.
-        ...(req.status !== 'pending' && hasAcceptedTeamInvite(req, acceptedAt, false) ? {} : { said_no: true }),
+        ...(leavesWithoutYes(req, acceptedAt) ? { said_no: true } : {}),
       },
     }).catch((err) => console.error('[declineTeamInvite] notify failed', err));
   }

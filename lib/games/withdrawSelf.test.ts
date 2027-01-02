@@ -394,6 +394,43 @@ describe('withdrawSelf', () => {
     );
   });
 
+  // #3192: kapteinen hører «takket nei» når spilleren aldri hadde sagt ja, som fra lagsiden.
+  it.each([
+    ['plassen er bekreftet', 'approved', '2026-12-01T10:00:00Z', CAPTAIN_ID, undefined],
+    ['spilleren sa ja selv', 'approved', null, USER_ID, undefined],
+    ['kapteinen satte spilleren på laget, uten svar', 'approved', null, CAPTAIN_ID, true],
+    ['arrangøren ga plassen, og invitasjonen venter', 'pending', '2026-12-01T10:00:00Z', null, true],
+  ])('varselet til kapteinen: %s', async (_what, status, acceptedAt, decidedBy, saidNo) => {
+    adminMock = buildSupabaseMock([], {}, {
+      byTable: {
+        games: [{ data: { id: GAME_ID, name: 'Sommercup', short_id: 'abc12345', status: 'scheduled', game_mode: 'best_ball' }, error: null }],
+        game_players: [
+          { data: { user_id: USER_ID, team_number: 1, accepted_at: acceptedAt }, error: null },
+          { data: [{ user_id: TEAMMATE_ID }], error: null },
+          { data: null, error: null },
+        ],
+        game_registration_requests: [
+          {
+            data: {
+              id: MY_REQ_ID, user_id: USER_ID, status, decided_by_user_id: decidedBy,
+              team_name: 'Bjørka', team_request_id: CAPTAIN_REQ_ID, is_team_captain: false,
+            },
+            error: null,
+          },
+          { data: { user_id: CAPTAIN_ID }, error: null },
+          { data: null, error: null },
+        ],
+        users: [{ data: { name: 'Per Spiller', nickname: null, email: 'per@example.test' }, error: null }],
+      },
+    });
+    const { withdrawSelf } = await import('./withdrawSelf');
+
+    expect(await withdrawSelf(GAME_ID, USER_ID)).toEqual({ ok: true, kept: false });
+    const [sent] = notifyMock.mock.calls.map(([n]) => n as { kind: string; payload: { said_no?: true } });
+    expect(sent!.kind).toBe('team_member_withdrew');
+    expect(sent!.payload.said_no).toBe(saidNo);
+  });
+
   it.each([
     ['DB-feil ved DELETE', { code: '12345', message: 'sql crashed' }, 'db_error'],
     ['minicupen startet i mellomtiden (0282)', { code: 'P0001', message: 'mini_cup_roster_locked' }, 'game_locked'],
