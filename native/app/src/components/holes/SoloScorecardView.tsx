@@ -246,7 +246,7 @@ function HoleCard({
 const styles = StyleSheet.create({
   standing: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   standingName: { flexDirection: 'row', alignItems: 'baseline', gap: 8, flexShrink: 1 },
-  rank: { width: 18 },
+  rank: { minWidth: 18 },
   standingRight: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   chip: { fontSize: 12, fontFamily: FONTS.sans },
   total: { ...fraunces(600, 20), minWidth: 28, textAlign: 'right' },
@@ -267,5 +267,5 @@ const styles = StyleSheet.create({
   subtotalName: { flexShrink: 1, maxWidth: 120 },
   /** Tallet i pillen er et scoretall, som webbens `score-num`. */
   subtotalSum: { ...fraunces(600, 12) },
-  dash: { width: 24, textAlign: 'center' },
+  dash: { minWidth: 24, textAlign: 'center' },
 });

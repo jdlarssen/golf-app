@@ -34,6 +34,7 @@ import { nameLookup, shortNameLookup } from '../../lib/leaderboardModel';
 import { NASSAU_BOARD_TEXT, NASSAU_CARD_KICKER } from '../../lib/nassauBoardCopy';
 import { DISC_TEXT_CAP, FONTS, fraunces, interLine, TAP, useTheme, winCoin } from '../../theme';
 import { ChevronIcon, TilbakeIcon } from '../icons/Icons';
+import { RESULT_TEXT_CAP } from '../leaderboard/resultTextCap';
 import { HolesFooter } from './holesShared';
 
 /** Navnene skjermen bruker, med den som ser på som «Du»/«Deg». */
@@ -205,7 +206,7 @@ function MatchCard({
         accessibilityLabel={[kicker, name, sum].filter(Boolean).join(', ')}
         testID={`nassau-match-${match.key}-line`}
       >
-        <Text style={[styles.matchLabel, { color: colors.muted }]}>{kicker}</Text>
+        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.matchLabel, { color: colors.muted }]}>{kicker}</Text>
         {winner !== null ? (
           <View style={[styles.matchCoin, { backgroundColor: won.fill }]} testID={`nassau-match-${match.key}-coin`}>
             <Text maxFontSizeMultiplier={DISC_TEXT_CAP} style={[styles.initials, { color: won.ink }]}>{names.initials(winner)}</Text>
@@ -523,7 +524,7 @@ const styles = StyleSheet.create({
   cardGap: { marginTop: 10 },
   card: { borderWidth: 1, borderRadius: 16, padding: 12 },
   matchLine: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 28 },
-  matchLabel: { ...interLine(12, 15), fontFamily: FONTS.sansSemiBold, width: 52 },
+  matchLabel: { ...interLine(12, 15), fontFamily: FONTS.sansSemiBold, minWidth: 52 },
   matchCoin: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   // Fornavnet brekker heller enn å kortes (320 pt).
   matchName: { ...interLine(15, 19), fontFamily: FONTS.sansSemiBold, flex: 1, minWidth: 0 },
@@ -562,7 +563,7 @@ const styles = StyleSheet.create({
   // 40 + kanten: CSS legger kanten utenpå `min-height`, Yoga regner den med.
   playerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 41, borderTopWidth: 1 },
   playerName: { ...interLine(14, 17), fontFamily: FONTS.sans, flex: 1, minWidth: 0 },
-  scoreCol: { width: 26, alignItems: 'center' },
+  scoreCol: { minWidth: 26, alignItems: 'center' },
   scoreDisc: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   scoreDiscText: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold, fontVariant: ['tabular-nums'] },
   score: { ...interLine(14, 17), fontFamily: FONTS.sans, fontVariant: ['tabular-nums'], textAlign: 'center' },
